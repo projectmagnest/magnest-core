@@ -67,6 +67,15 @@ class ServerInfoIntegrationTest(
     }
 
     @Test
+    @Tag("CORE-START-6")
+    fun `forwarded headers from an untrusted address are ignored`() {
+        // No magnest.trusted-proxies here: a client that claims HTTPS is not believed.
+        val status = ApiClient(port, mapOf("X-Forwarded-Proto" to "https")).get("/api/v1/setup")
+
+        status.body.contains("\"httpsRequired\":true") shouldBe true
+    }
+
+    @Test
     fun `health is up`() {
         val status =
             client

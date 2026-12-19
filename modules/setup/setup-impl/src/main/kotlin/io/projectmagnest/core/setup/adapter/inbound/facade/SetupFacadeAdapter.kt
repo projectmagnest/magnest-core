@@ -11,4 +11,6 @@ class SetupFacadeAdapter(
     private val settings: InstallationSettings,
 ) : SetupFacade {
     override fun installationType(): InstallationType = settings.installationType
+
+    override fun requiresHttps(): Boolean = settings.requiresHttps
 }

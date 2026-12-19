@@ -2,7 +2,7 @@
 
 [Back to documentation index](../../../docs/index.md)
 
-Status: **not built yet.** Gradle modules, packages and the architecture test exist.
+Status: **media folder check built** (CORE-START-1). Stored files are not built yet.
 
 ## Responsibility
 
@@ -31,8 +31,15 @@ Based on: [Backend: image files](https://github.com/projectmagnest/magnest-prd/b
 
 - Files are never changed after they are saved, only added or removed; this keeps incremental backups simple.
 - A file is removed only when nothing uses it any more.
-- The storage location is configurable (`MAGNEST_MEDIA_DIR` in compose, mounted at `/var/lib/magnest/media`).
+- The storage location is configurable: `magnest.storage.media-dir` (`MAGNEST_STORAGE_MEDIA_DIR`, default
+  `/var/lib/magnest/media`). In Docker, `MAGNEST_MEDIA_DIR` in `.env` chooses the host folder mounted there.
 - Image processing is CPU work: run it with coroutines on a bounded dispatcher, never on request threads.
+
+## Built so far
+
+| Topic | Where | Notes |
+| --- | --- | --- |
+| Media folder on start | `config/StorageProperties`, `adapter/outbound/file/MediaFolder`, `config/StorageModuleConfiguration` | Created if missing and checked for writing while the server starts (CORE-START-1). If it cannot be written, the server refuses to start; `MediaFolderFailureAnalyzer` names the folder and the setting. Test: `MediaFolderTest`. |
 
 ## Endpoints
 

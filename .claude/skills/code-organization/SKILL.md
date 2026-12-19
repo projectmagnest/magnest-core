@@ -55,6 +55,11 @@ allowed in `application`.
   Prefer events when the publisher should not know who reacts (e.g. `UserDeleted`).
 - No dependency cycles between contexts, also not through `-api` (A12). A cycle means: use an event instead.
 - Gradle: `implementation(project(":modules:<other>:<other>-api"))` in your `-impl` build file. Never another `-impl`.
+  When your own `-api` types expose another context's `-api` types, the `-api` build file uses
+  `api(project(...))` (e.g. `auth-api` → `users-api` for `MagnestPrincipal.user: UserSummary`).
+- Your `domain` may not use the other context's types (A2): keep their ids as `UUID` (or your own value class)
+  and convert in the use case or adapter. The facade call goes through a port in `application/port` with an
+  outbound adapter (e.g. setup's `FirstAdminCreator` → `UsersFacadeFirstAdminCreator`).
 
 ## 5. Database
 

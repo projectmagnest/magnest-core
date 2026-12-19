@@ -1,19 +1,92 @@
 {
   "app": {
-    "name": "Magnest"
+    "name": "Magnest",
+    "unreachableTitle": "Magnest",
+    "unreachable": "The server can't be reached. Check that it is running, then reload the page."
+  },
+  "authWindow": {
+    "footer": "Magnest · Artwork “Nest”",
+    "footerWithVersion": "Magnest v{{version}} · Artwork “Nest”",
+    "artworkAlt": "Release artwork “Nest”: a girl with feathers in her hair sitting in a nest of cables"
+  },
+  "setup": {
+    "eyebrow": "First start",
+    "title": "Set up Magnest",
+    "descriptionHome": "Create the admin account for this server. You can invite other people once you are in.",
+    "descriptionPublic": "This server is public, so setup needs the one-time code from the server log first.",
+    "code": "Setup code",
+    "codeHint": "Find it in the server log, on the line that starts with “Setup code”.",
+    "username": "Username",
+    "usernameHint": "Used to sign in. No @ sign.",
+    "usernamePlaceholder": "yourname",
+    "displayName": "Display name",
+    "displayNameHint": "Shown to other people on this server.",
+    "displayNamePlaceholder": "Your name",
+    "password": "Password",
+    "email": "Email address (optional)",
+    "emailHint": "You can sign in with it instead of your username. You can add it later.",
+    "emailPlaceholder": "you@example.com",
+    "submit": "Create admin account",
+    "creating": "Creating admin account…",
+    "errors": {
+      "codeRequired": "Enter the setup code from the server log.",
+      "wrongCode": "This code is not right. Copy it again from the server log.",
+      "tooManyTitle": "Too many wrong codes",
+      "tooManyText_one": "Wait {{count}} second, then try again. Check the server log for the current code.",
+      "tooManyText_other": "Wait {{count}} seconds, then try again. Check the server log for the current code.",
+      "usernameRequired": "Enter a username.",
+      "usernameInvalid": "Use up to 64 characters, without @ and without spaces.",
+      "displayNameRequired": "Enter a display name.",
+      "displayNameInvalid": "Use up to 100 characters.",
+      "passwordRequired": "Enter a password.",
+      "emailInvalid": "Enter a valid email address, or leave the field empty.",
+      "alreadyCompleted": "This server is set up already. Reload the page to sign in.",
+      "generic": "Something went wrong. Try again in a moment."
+    }
+  },
+  "protectAccount": {
+    "eyebrow": "Almost done",
+    "title": "Your server is ready",
+    "description": "Welcome, {{name}}. One more step is recommended: add a second factor, so that your password alone is not enough to get into the admin account.",
+    "anyApp": "Works with any authenticator app, such as Google Authenticator or 1Password.",
+    "recoveryCodes": "You get 10 recovery codes in case you lose your phone.",
+    "duration": "Takes about a minute.",
+    "addSecondFactor": "Add a second factor",
+    "skip": "Skip for now",
+    "later": "You can turn it on later in Settings › Security."
+  },
+  "httpsRequired": {
+    "title": "This server needs a secure connection",
+    "description": "It is set up as a public server, so setup and signing in work only over HTTPS. This keeps passwords from being read on the way.",
+    "openWithHttps": "Open it with https instead",
+    "proxyHint": "Behind a reverse proxy? Make sure it serves HTTPS and passes the original address on to Magnest.",
+    "homeHint": "If this server only runs at home, set the installation type to <value>home</value> in the settings file."
+  },
+  "signIn": {
+    "title": "Sign in",
+    "comingSoon": "Signing in with a password comes in the next version of Magnest. Until then, the browser that set up this server stays signed in as long as it is used at least once every 30 days."
+  },
+  "securitySettings": {
+    "title": "Second factor",
+    "comingSoon": "Turning on a second factor comes in the next version of Magnest. Come back here once it is there.",
+    "home": "Go to the start page"
+  },
+  "home": {
+    "title": "Welcome, {{name}}",
+    "description": "Your Magnest server is running. Your library comes next.",
+    "httpBannerTitle": "Passwords are sent unencrypted.",
+    "httpBanner": "This server is opened over plain HTTP. That is fine inside your home network. From outside, use a VPN or a reverse proxy with HTTPS.",
+    "signOut": "Sign out",
+    "signOutFailed": "Signing out did not work. Try again."
   },
   "serverInfo": {
-    "title": "Your nest is ready",
-    "description": "This Magnest server is running. Signing in comes next.",
     "serverVersion": "Server version",
     "apiVersion": "API version",
     "installationType": "Installation",
     "installation": {
       "home": "Home",
       "public": "Public"
-    },
-    "loading": "Connecting to the server…",
-    "error": "The server can't be reached. Check that it is running, then reload the page."
+    }
   },
   "notFound": {
     "title": "Page not found",

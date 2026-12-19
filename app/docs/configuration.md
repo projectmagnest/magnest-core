@@ -12,6 +12,9 @@ In Docker they come from `docker/.env` (see `docker/.env.example`).
 | `MAGNEST_DB_URL` | `spring.datasource.url` | `jdbc:postgresql://localhost:5432/magnest` | Database. |
 | `MAGNEST_DB_USER` | `spring.datasource.username` | `magnest` | |
 | `MAGNEST_DB_PASSWORD` | `spring.datasource.password` | `magnest` | The database is reachable only by Magnest. |
+| `MAGNEST_DATA_DIR` | `magnest.data-dir` | `/var/lib/magnest/data` | Small files: the server secret key. See [secret key](../../modules/setup/docs/secret-key.md). |
+| `MAGNEST_STORAGE_MEDIA_DIR` | `magnest.storage.media-dir` | `/var/lib/magnest/media` | Media files. Must be writable, or the server does not start. In Docker choose the host folder with `MAGNEST_MEDIA_DIR` instead. |
+| `MAGNEST_TRUSTED_PROXIES` | `magnest.trusted-proxies` | empty | Reverse proxies whose `X-Forwarded-*` headers are believed (addresses or CIDR, comma-separated). See [HTTPS](../../modules/setup/docs/https.md). |
 
 Fixed choices in `application.yml`:
 
@@ -20,6 +23,10 @@ Fixed choices in `application.yml`:
 - jOOQ dialect `postgres`.
 - Only `/actuator/health` is exposed (with liveness and readiness probes); other actuator paths are denied.
 - Graceful shutdown.
+- `server.forward-headers-strategy: none`: forwarded headers are handled by `TrustedProxyFilter` only.
+
+Profiles for running on a developer machine, `local` and `local-https`, are described in
+[running locally](running-locally.md). Never use them on a real server.
 
 When adding a setting: give it a safe default, add it to this table and to `docker/.env.example` if admins
 may need it, and bind it with a `@ConfigurationProperties` class in the owning context's `config` package.

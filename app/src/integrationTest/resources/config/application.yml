@@ -1,0 +1,6 @@
+# Integration tests: merged over the server's application.yml (classpath:/config/ wins).
+# Files the server writes go to a temporary folder instead of /var/lib/magnest.
+magnest:
+  data-dir: ${java.io.tmpdir}/magnest-integration-test/data
+  storage:
+    media-dir: ${java.io.tmpdir}/magnest-integration-test/media

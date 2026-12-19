@@ -17,16 +17,20 @@ at `../magnest-docs`). The mockups are the visual target; match them.
 2. **Feature folder** `src/features/<feature>/` (PRD feature name, kebab case): `api.ts` with TanStack Query
    hooks (`useQuery`/`useMutation`, `api.GET/POST` + `unwrap`, query key constants, invalidate related keys
    after mutations), `<Name>Page.tsx`, local components, `index.ts` exporting only what others need.
-3. **Route** in `src/app/router.tsx`.
+3. **Route** in `src/app/router.tsx`, inside the `SetupGate` route. A page that needs a signed-in user reads
+   `useSignedInUser()` (`@/features/signing-in`) and redirects to `/sign-in` on `null`.
 4. **Texts** in `src/i18n/locales/en/common.json` (or a new namespace file per large feature), keys grouped by
    feature. Follow the PRD voice: short plain sentences, sentence case, buttons start with a verb, no "!" or
    emoji. Error messages: map `ApiError.code` to `errors.<code>` keys.
-5. **UI kit**: compose pages from `src/shared/ui`. If a kit component is missing (Button, TextField, Toggle,
-   Card, Tabs, ...), build it in `src/shared/ui` from the PRD kit description and `ui-kit.css` reference,
+5. **UI kit**: compose pages from `src/shared/ui` (`AuthWindow` for sign-in-like screens with the artwork,
+   `Page`, `Button`, `TextField`, `Alert`, `Tag`, `Logo`). If a kit component is missing (Toggle, Card, Tabs, ...), build it in `src/shared/ui` from the PRD kit description and `ui-kit.css` reference,
    export it from `index.ts`, add it to `web/docs/ui-kit.md`. Never style with raw colours or pixel values that
    have a token; use `var(--token)`.
 6. **States**: every data view handles loading, error (with `Alert`), empty and data. Mutations disable their
-   button while pending and show the outcome.
+   button while pending and show the outcome. Forms: required fields checked in the browser, server field codes
+   shown at their field, other codes in an `Alert`, focus to the first invalid field after a failed submit.
+   Navigate after a mutation from the component (or from state the component renders), not after a cache
+   update another route guard reacts to: guards re-render first and may redirect elsewhere.
 7. **Small screens**: check ≤768px (sidebar becomes a menu button, panels full width, tables scroll sideways).
 8. **Accessibility**: semantic elements (`button`, `label` + `input`, headings in order), visible focus
    (global `:focus-visible`), 44px touch targets, `role="alert"` for errors, alt text for images.
@@ -38,6 +42,7 @@ at `../magnest-docs`). The mockups are the visual target; match them.
 
 - TypeScript strict; no `any`, no non-null `!` on API data; narrow instead.
 - No `fetch` outside `src/shared/api`. No server state in `useState`; it lives in TanStack Query.
+- CSRF is handled by the API client (`X-XSRF-TOKEN` on state-changing calls); never call the API another way.
 - One filled primary button per view (PRD). Dark theme only.
 - Fonts and assets are bundled; never load from a CDN.
 - Images of users are content: no coloured fills or overlays behind them.

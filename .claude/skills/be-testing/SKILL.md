@@ -36,6 +36,14 @@ the happy path across contexts.
 - Constructor injection: `class XComponentTest(@Autowired private val mockMvc: MockMvc)`.
 - HTTP via MockMvc Kotlin DSL (`mockMvc.get("/api/v1/...").andExpect { status { isOk() } ... }`). Protected
   endpoints: `@WithMockUser`. Public ones must be declared as `PublicEndpoint` beans, otherwise expect 401.
+- POST/PUT/PATCH/DELETE need CSRF (403 otherwise). Prefer the real flow: GET once, send the `XSRF-TOKEN` cookie
+  back as cookie and `X-XSRF-TOKEN` header. spring-security-test's `csrf()` works too, but it replaces the token
+  repository in the cached context, so never use it in a module that also tests the CSRF cookie (auth).
+- Several `Set-Cookie` headers: `header { string(...) }` checks only the first; read
+  `response.getHeaders("Set-Cookie")` and assert with kotest.
+- A module whose own security chain is under test (auth) uses its own annotation without the component-test
+  security (`@AuthComponentTest`).
+- Data and media folders point to the temp folder (`application-test.yml` in `platform:testing`).
 - Other contexts are not on the classpath: provide fakes of their `-api` facades as `@TestConfiguration`
   beans (preferred) or `@MockkBean` (springmockk).
 - The database is shared by tests in the same Spring context: create your own data with unique values and
@@ -44,7 +52,15 @@ the happy path across contexts.
 ## Integration tests
 
 - `@SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["magnest.installation-type=..."])` +
-  `@Import(PostgresTestcontainerConfiguration::class)`; call with `RestClient` on `@LocalServerPort`.
+  `@Import(PostgresTestcontainerConfiguration::class)`; call with `ApiClient` (`app/src/integrationTest/.../ApiClient.kt`:
+  keeps cookies, sends the CSRF header, `Reply.shouldMatchContract`) on `@LocalServerPort`.
+- The whole app shares one database per Spring context: start tests that need a fresh installation with
+  `dataSource.resetToFreshInstallation()`.
+- Two requests at the same moment: run them on two threads with a `CountDownLatch` and assert the set of
+  statuses (`FirstStartIntegrationTest`).
+- A restart: start a second application with `SpringApplicationBuilder(...).run("--prop=value", ...)` (command line
+  args; default properties lose against `application.yml`) on the same database and data folder.
+- Log output (e.g. the setup code): `@ExtendWith(OutputCaptureExtension::class)` and `CapturedOutput`.
 - Validate every new endpoint's responses with the OpenAPI validator (see `ServerInfoIntegrationTest`,
   `contractValidator.validateResponse(...)`; `report.messages shouldBe emptyList()`).
 

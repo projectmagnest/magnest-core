@@ -1,5 +1,7 @@
 package io.projectmagnest.core.common.error
 
+import java.time.Duration
+
 /**
  * Base for expected business errors. The REST layer turns them into RFC 9457 problem details:
  * [code] becomes the stable `code` field that clients (and the web app's translations) rely on.
@@ -43,4 +45,14 @@ open class RuleViolationException(
 open class ForbiddenException(
     code: String,
     message: String,
+) : MagnestException(code, message)
+
+/**
+ * Too many failed attempts from the same place; the caller has to wait [retryAfter]. HTTP 429 with a
+ * `Retry-After` header and the `retryAfterSeconds` property.
+ */
+open class TooManyAttemptsException(
+    code: String,
+    message: String,
+    val retryAfter: Duration,
 ) : MagnestException(code, message)

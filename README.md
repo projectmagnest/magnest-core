@@ -20,7 +20,8 @@ The Magnest server and web app. Magnest is a self-hosted system for collecting, 
 ./gradlew spotlessApply    # format Kotlin code
 ```
 
-Running the server: [app](app/docs/index.md) and [docker](docker/docs/index.md).
+Running the server: [running locally](app/docs/running-locally.md) (IDE, Gradle, Docker for PostgreSQL),
+[app](app/docs/index.md) and [docker](docker/docs/index.md).
 
 ## License
 

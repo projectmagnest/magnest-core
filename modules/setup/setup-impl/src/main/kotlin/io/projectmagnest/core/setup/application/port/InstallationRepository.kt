@@ -1,6 +1,7 @@
 package io.projectmagnest.core.setup.application.port
 
 import io.projectmagnest.core.setup.domain.Installation
+import java.time.Instant
 
 /** Stores the single [Installation] row. */
 interface InstallationRepository {
@@ -8,4 +9,12 @@ interface InstallationRepository {
 
     /** Saves [installation] unless one exists already. Returns the stored one; safe when called concurrently. */
     fun saveIfAbsent(installation: Installation): Installation
+
+    /**
+     * Reads the installation and locks its row until the current transaction ends, so that two setup requests
+     * run one after the other (CORE-START-5). Must be called inside a transaction.
+     */
+    fun lockForSetup(): Installation?
+
+    fun markSetupCompleted(at: Instant)
 }

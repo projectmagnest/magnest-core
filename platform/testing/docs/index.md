@@ -11,4 +11,16 @@ Shared test infrastructure for the `componentTest` and `integrationTest` suites.
 | `PostgresTestcontainerConfiguration` | `postgres:18-alpine` container connected through `@ServiceConnection`. One container per cached Spring context. |
 | `ComponentTestSecurityConfiguration` | Same contract as the real security (auth-impl): `PublicEndpoint` beans are open, everything else needs a user (401 otherwise). Use `@WithMockUser` for protected endpoints. |
 
+| `application-test.yml` | Profile `test`: data and media folders under `${java.io.tmpdir}/magnest-component-test/`, so modules that create files on start (secret key, media folder) work in component tests. |
+
 Docker must be running for component and integration tests.
+
+## Testing behind the real security
+
+`ComponentTestSecurityConfiguration` uses the same CSRF setup as production (`csrf.spa()`). For POST, PUT, PATCH
+and DELETE, either do a GET first and send the `XSRF-TOKEN` cookie back as cookie and `X-XSRF-TOKEN` header, or
+use spring-security-test's `csrf()`, but never in a module whose tests also check the CSRF cookie: `csrf()`
+replaces the token repository in the cached Spring context for all later tests.
+
+A context that tests its own security chain (auth) declares its own annotation without
+`ComponentTestSecurityConfiguration`, e.g. `@AuthComponentTest` in `auth-impl`.

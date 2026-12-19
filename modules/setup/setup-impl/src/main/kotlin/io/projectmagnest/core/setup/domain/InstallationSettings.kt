@@ -6,6 +6,17 @@ import io.projectmagnest.core.setup.api.InstallationType
 data class InstallationSettings(
     val installationType: InstallationType,
 ) {
+    /**
+     * A public server accepts passwords and the setup code only over HTTPS (CORE-START-6). A home server also
+     * works over plain HTTP; the admin area then shows a hint.
+     */
+    val requiresHttps: Boolean get() = installationType == InstallationType.PUBLIC
+
+    /** A public server protects its setup page with a one-time code from the log (CORE-START-4). */
+    val requiresSetupCode: Boolean get() = installationType == InstallationType.PUBLIC
+
+    fun refusesConnection(secure: Boolean): Boolean = requiresHttps && !secure
+
     companion object {
         /**
          * Reads the installation type from the raw setting. There is no default on purpose: a public server

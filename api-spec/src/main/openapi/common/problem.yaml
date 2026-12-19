@@ -30,6 +30,10 @@ components:
           type: string
           description: Stable error code, `<context>.<error>`. Clients translate this.
           example: users.username-taken
+        retryAfterSeconds:
+          type: integer
+          format: int32
+          description: Only for status 429. Seconds to wait before trying again; the same as the `Retry-After` header.
   responses:
     Problem:
       description: An error, as problem details.

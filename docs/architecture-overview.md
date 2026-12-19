@@ -62,6 +62,18 @@ flowchart TB
 | storage | Stored files, storage layer (disk, later S3), image processing | [backend](https://github.com/projectmagnest/magnest-prd/blob/main/architecture/backend.md#image-files) |
 | backup | Planned after the first MVP slice | [backup](https://github.com/projectmagnest/magnest-prd/blob/main/architecture/backup.md) |
 
+Calls between contexts so far (always through `-api` facades):
+
+| From | To | Why |
+| --- | --- | --- |
+| `setup-impl` | `users-api` `UsersFacade` | Create the first admin. |
+| `setup-impl` | `auth-api` `WebSessionFacade` | Sign the first admin in. |
+| `auth-impl` | `users-api` `UsersFacade` | Find the user of a session. |
+| `auth-api` | `users-api` | `MagnestPrincipal` carries a `UserSummary`. |
+
+Facade calls run in the caller's transaction: setup creates the admin, closes setup and starts the session in one
+transaction, although the tables live in three schemas.
+
 ## Main decisions
 
 1. **Modular monolith, enforced.** Each context has an `-api` module (facades, DTOs, events) and an `-impl`

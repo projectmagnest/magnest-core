@@ -27,12 +27,13 @@ Through Gradle (nothing to install):
 | `./gradlew :web:check` | Lint, Prettier, typecheck, Vitest |
 | `./gradlew :web:webBuild` | Production bundle in `web/dist` |
 | `./gradlew :web:e2eTest` | Playwright against the Docker image |
+| `./gradlew :web:dev` | Vite with hot reload on 5173; `-Pmagnest.server=https://localhost:8443` for the local public server. See [running locally](../../app/docs/running-locally.md). |
 
 Directly with pnpm (put Gradle's Node on the PATH, or install Node 26 and pnpm 12):
 
 ```bash
 export PATH="$PWD/.gradle/nodejs/$(ls .gradle/nodejs)/bin:$PWD/.gradle/pnpm/pnpm-v12.30.1/bin:$PATH"
-pnpm dev          # Vite on http://localhost:5173, proxies /api to the server on 8080
+pnpm dev          # Vite on http://localhost:5173, proxies /api to MAGNEST_SERVER (default http://localhost:8080)
 pnpm test:watch
 pnpm format
 ```

@@ -1,0 +1,6 @@
+# Profile "test" of component tests (@ComponentTest). Comes from platform:testing, so every module gets it.
+# Files the server writes go to a temporary folder instead of /var/lib/magnest.
+magnest:
+  data-dir: ${java.io.tmpdir}/magnest-component-test/data
+  storage:
+    media-dir: ${java.io.tmpdir}/magnest-component-test/media

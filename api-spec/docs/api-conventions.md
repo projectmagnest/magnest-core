@@ -20,6 +20,12 @@
 - Times are `string`, `format: date-time`, always UTC. Ids are `string`, `format: uuid`.
 - Every operation has a `default` response pointing to `common/problem.yaml#/components/responses/Problem`.
   Errors are RFC 9457 problem details with a stable `code` (see `platform/common/docs/index.md`).
+  Spring's own errors (malformed request, missing field) use the code `request.http-<status>`, e.g.
+  `request.http-400`. A 429 also has the `Retry-After` header and `retryAfterSeconds`.
 - Public operations say `security: []` and explain why in `description`.
+- Signed-in calls from the web app use the `magnest_session` cookie. State-changing calls (POST, PUT, PATCH,
+  DELETE) also need the `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` cookie, public ones included
+  (see [web session](../../modules/auth/docs/web-session.md#csrf)). A 201 that signs someone in sets the cookie
+  with `Set-Cookie`.
 - Describe every property; descriptions end up in the clients of other repositories.
 - Lists that can grow are paginated (decided with the first list endpoint; document it here).

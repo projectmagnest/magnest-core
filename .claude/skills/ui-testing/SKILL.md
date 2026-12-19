@@ -9,7 +9,10 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 
 ## Component tests (Vitest)
 
-- File next to the component: `Thing.test.tsx`. Render with `renderWithProviders` from `@/test/render`.
+- File next to the component: `Thing.test.tsx`. Render with `renderWithProviders` from `@/test/render`, or a
+  whole route with `renderApp('/path')` (real routes and `SetupGate`) for pages, redirects and navigation.
+- Standard fakes in `src/test/handlers.ts`: `fakeServer({ setup, user, info })` (setup status, "who am I",
+  server info; defaults: open home setup, signed out) and `problem(status, code)`.
 - Fake the network with MSW: `server.use(http.get('*/api/v1/...', () => HttpResponse.json(data)))`; type data as
   `Schemas['Name']`. Unhandled requests fail the test, so declare every call the component makes.
 - Cover: loading, data, empty, error (`HttpResponse.error()` or a problem JSON with status), and user actions with
@@ -22,9 +25,13 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 - `web/e2e/<feature>.spec.ts`; titles start with the story id: `test('CORE-USER-2: joins with an invitation', ...)`.
 - Every story with a screen gets at least one E2E test of its main path. Edge cases stay in component tests.
 - Use role-based locators and web-first assertions (`await expect(locator).toBeVisible()`), never fixed waits.
-- Tests run on `desktop` and `phone` projects; keep them independent of each other and of order.
+- The server can be set up only once, so projects run in stages (`playwright.config.ts`): `setup-open.spec.ts`
+  (desktop + phone, setup open, nothing submitted) → `first-start.spec.ts` (creates the admin, serial) →
+  `after-setup.spec.ts` (desktop + phone). Put new specs in the stage whose state they need (add a `testMatch`
+  if you add a file). Within a stage, tests are independent of each other and of order.
 - Run everything: `./gradlew :web:e2eTest` (builds the image, starts compose on port 18080, runs, tears down).
-- Against a running server: `MAGNEST_E2E_URL=http://localhost:8080 pnpm e2e` in `web/`.
+- Against a running, freshly installed home server: `MAGNEST_E2E_URL=http://localhost:8080 pnpm e2e` in `web/`
+  (reset first: `./gradlew :app:localReset`).
 - Failure artefacts: `web/test-results/` (trace, screenshot); `pnpm exec playwright show-trace <trace.zip>`.
 
 ## Verifying a UI change yourself (before saying "done")
@@ -32,12 +39,17 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 Unit tests do not show whether a page looks right. For any visible change:
 
 1. Build and start the real server: `./gradlew :web:e2eUp` (image + compose on http://localhost:18080).
-   For fast iteration instead: run the server (`app/docs/index.md`) and `pnpm dev` (http://localhost:5173).
+   For fast iteration instead: the local run (`app/docs/running-locally.md`): `./gradlew :app:localDbUp
+   :app:bootRun -Pmagnest.profiles=local` in the background (http://localhost:8080), `./gradlew :app:localReset`
+   for a fresh first start, `-Pmagnest.profiles=local,local-https` for a public server on https://localhost:8443
+   (setup code in the log). Stop what you started afterwards.
 2. Take screenshots at desktop and phone size (from `web/`, with Gradle's Node on the PATH, see `web/docs/index.md`):
    ```bash
    node scripts/screenshot.mjs /<path> <scratchpad>/shots http://localhost:18080
    ```
-   It prints the PNG paths; open them with the Read tool.
+   It prints the PNG paths; open them with the Read tool. For a flow (submit, next page), write a short
+   Playwright script in the scratchpad that waits for each page's heading before its screenshot (a screenshot
+   right after navigation may show an empty page that is still loading).
 3. Compare with the PRD mockup of that screen (open the mockup HTML the same way if needed): layout, spacing,
    colours, texts, states. Check keyboard focus and the phone layout.
 4. Stop the environment: `./gradlew :web:e2eDown`.

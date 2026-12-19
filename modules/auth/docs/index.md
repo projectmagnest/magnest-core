@@ -2,7 +2,9 @@
 
 [Back to documentation index](../../../docs/index.md)
 
-Status: **skeleton.** Only the HTTP security rules exist; signing in is not built yet.
+Status: **foundation built.** HTTP security rules, web sessions (cookie, 30 days idle), CSRF protection, "who am
+I" and signing out work. Signing in with a password (CORE-AUTH-1), the second factor and app tokens are not built
+yet; the only way to get a session today is creating the first admin (CORE-START-3).
 
 ## Responsibility
 
@@ -36,14 +38,40 @@ Based on: [Users and access](https://github.com/projectmagnest/magnest-prd/blob/
 
 ## Built so far
 
-- `SecurityConfiguration` with the `PublicEndpoint` contract and 401 for unauthenticated API calls.
+| Topic | Where | Details |
+| --- | --- | --- |
+| HTTP security rules | `config/SecurityConfiguration` | `PublicEndpoint` beans are open, the rest of `/api` needs a session (401), static files are open. Stateless: no `HttpSession`. |
+| Web sessions | `domain/WebSession`, `domain/SessionToken`, `application/usecase/*WebSession*`, `adapter/outbound/persistence/JooqWebSessionRepository`, `adapter/inbound/rest/WebSessionAuthenticationFilter` | [web-session.md](web-session.md) |
+| CSRF | `SecurityConfiguration` (`csrf.spa()`), `adapter/inbound/rest/CsrfCookieFilter` | [web-session.md](web-session.md#csrf) |
+| "Who am I", sign out | `adapter/inbound/rest/SessionController` | `GET`/`DELETE /api/v1/auth/session` |
+| Facade | `adapter/inbound/facade/WebSessionFacadeAdapter` | `WebSessionFacade.startSession` for setup (and later sign in). |
+| Users | `adapter/outbound/users/UsersFacadeUserDirectory` | Looks up the session's user through `users-api`; a disabled or deleted user ends the session. |
+
+`auth-api` holds `PublicEndpoint`, `WebSessionFacade`, `SessionCookie` and `MagnestPrincipal` (the signed-in user
+as the Spring Security principal: `@AuthenticationPrincipal principal: MagnestPrincipal`). It depends on
+`users-api` for `UserSummary`.
 
 ## Notes for the implementation
 
-- `auth-api` holds `PublicEndpoint`: every module declares the endpoints anyone may call as a bean. `SecurityConfiguration` (auth-impl, `config` package) opens exactly those, requires sign-in for the rest of `/api`, and leaves the web app's static files open.
-- Passwords: Argon2id through an established library. Tokens, sessions, links and codes are stored only as hashes.
-- CSRF protection is decided together with web sessions (CORE-AUTH-3). Until then no state-changing endpoint exists.
+- Passwords: Argon2id (users context, Spring Security's `Argon2PasswordEncoder` with Bouncy Castle). Tokens,
+  sessions, links and codes are stored only as hashes.
+- The domain keeps the user id as a plain `UUID` (rule A2: no other context's types in the domain); use cases and
+  adapters convert to `UserId`.
+
+## Tests
+
+| Level | Test | Covers |
+| --- | --- | --- |
+| Unit | `SessionTokenTest`, `WebSessionTest`, `WebSessionUseCasesTest` | Token format and hash, 30-day expiry, renewal, ending |
+| Component | `SessionControllerComponentTest` (`@AuthComponentTest`, `FakeUsersFacade`) | Real security chain: cookie sign-in, 401, CSRF cookie and header, sign out, expired and disabled users |
+| Architecture | `ArchitectureTest` (impl and api) | Rules A1 to A11 |
+| Integration | `app`: `FirstStartIntegrationTest` | Session from setup, "who am I", sign out over real HTTP |
 
 ## Endpoints
 
-None yet. Endpoints are defined first in `api-spec/src/main/openapi/auth/auth.yaml` (API-first).
+Spec: `api-spec/src/main/openapi/auth/auth.yaml`.
+
+| Method and path | Access | Result |
+| --- | --- | --- |
+| `GET /api/v1/auth/session` | Signed in | `SignedInUser`: id, username, display name, roles, `secureConnection`. 401 when signed out. |
+| `DELETE /api/v1/auth/session` | Signed in, CSRF token | 204; ends this browser's session and clears the cookie. |

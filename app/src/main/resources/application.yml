@@ -24,6 +24,13 @@ spring:
 magnest:
   # Required, no default: home or public (CORE-START-2). The server refuses to start without it.
   installation-type: ${MAGNEST_INSTALLATION_TYPE:}
+  # The server's own small files, e.g. its secret key (CORE-START-1). Part of the system backup.
+  data-dir: ${MAGNEST_DATA_DIR:/var/lib/magnest/data}
+  # Reverse proxies whose X-Forwarded-Proto/-For headers are believed (CORE-START-6). Empty: none.
+  trusted-proxies: ${MAGNEST_TRUSTED_PROXIES:}
+  storage:
+    # Media files (CORE-START-1). In Docker the folder from MAGNEST_MEDIA_DIR is mounted here.
+    media-dir: ${MAGNEST_STORAGE_MEDIA_DIR:/var/lib/magnest/media}
 
 management:
   endpoints:
@@ -37,3 +44,5 @@ management:
 
 server:
   shutdown: graceful
+  # Forwarded headers are handled by platform:web's TrustedProxyFilter, only for magnest.trusted-proxies.
+  forward-headers-strategy: none

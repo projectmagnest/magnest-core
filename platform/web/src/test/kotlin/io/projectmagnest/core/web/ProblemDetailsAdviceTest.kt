@@ -3,21 +3,42 @@ package io.projectmagnest.core.web
 import io.kotest.matchers.shouldBe
 import io.projectmagnest.core.common.error.ConflictException
 import io.projectmagnest.core.common.error.NotFoundException
+import io.projectmagnest.core.common.error.TooManyAttemptsException
 import org.junit.jupiter.api.Test
+import java.time.Duration
 
 class ProblemDetailsAdviceTest {
     private val advice = ProblemDetailsAdvice()
 
     @Test
     fun `maps a not found error to 404 with its code`() {
-        val problem = advice.handle(NotFoundException("users.not-found", "No such user"))
+        val response = advice.handle(NotFoundException("users.not-found", "No such user"))
 
-        problem.status shouldBe 404
-        problem.properties?.get("code") shouldBe "users.not-found"
+        response.statusCode.value() shouldBe 404
+        response.body!!.properties?.get("code") shouldBe "users.not-found"
+        response.body!!.type.toString() shouldBe "about:blank"
     }
 
     @Test
     fun `maps a conflict to 409`() {
-        advice.handle(ConflictException("users.username-taken", "Taken")).status shouldBe 409
+        advice.handle(ConflictException("users.username-taken", "Taken")).statusCode.value() shouldBe 409
+    }
+
+    @Test
+    fun `tells how long to wait after too many attempts`() {
+        val response =
+            advice.handle(TooManyAttemptsException("setup.too-many-attempts", "Wait", Duration.ofSeconds(30)))
+
+        response.statusCode.value() shouldBe 429
+        response.headers.getFirst("Retry-After") shouldBe "30"
+        response.body!!.properties?.get("retryAfterSeconds") shouldBe 30L
+    }
+
+    @Test
+    fun `rounds the wait up to whole seconds`() {
+        val response =
+            advice.handle(TooManyAttemptsException("setup.too-many-attempts", "Wait", Duration.ofMillis(29_001)))
+
+        response.headers.getFirst("Retry-After") shouldBe "30"
     }
 }

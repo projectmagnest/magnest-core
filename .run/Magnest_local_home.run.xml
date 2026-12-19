@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Magnest local (home)" type="CompoundRunConfigurationType" folderName="Magnest local">
+    <toRun name="Magnest server (home)" type="GradleRunConfiguration" />
+    <toRun name="Magnest web (Vite)" type="GradleRunConfiguration" />
+    <method v="2" />
+  </configuration>
+</component>

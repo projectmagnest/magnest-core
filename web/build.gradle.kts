@@ -2,6 +2,8 @@
 // check: lint + typecheck + Vitest. assemble: production bundle in dist/, packaged into :app as static files.
 // e2eTest: Playwright against the real server in Docker (not part of check). See web/docs/index.md.
 import com.github.gradle.node.pnpm.task.PnpmTask
+import io.projectmagnest.build.dockerExecutable
+import io.projectmagnest.build.dockerSearchPath
 
 plugins {
     base
@@ -68,6 +70,15 @@ val webBuild =
     }
 
 tasks.named("check") { dependsOn(webLint, webTypecheck, webTest) }
+
+// Development server on http://localhost:5173 with hot reload; /api goes to the local server.
+// ./gradlew :web:dev (server on http://localhost:8080) or -Pmagnest.server=https://localhost:8443 (public, HTTPS).
+registerPnpm("dev", listOf("run", "dev")) {
+    group = "local"
+    description = "Vite development server on http://localhost:5173 (see app/docs/running-locally.md)."
+    environment.put("MAGNEST_SERVER", providers.gradleProperty("magnest.server").orElse("http://localhost:8080"))
+    outputs.upToDateWhen { false }
+}
 tasks.named("assemble") { dependsOn(webBuild) }
 tasks.named<Delete>("clean") { delete("dist") }
 
@@ -78,7 +89,7 @@ artifacts { add(webDist.name, layout.projectDirectory.dir("dist")) { builtBy(web
 // --- End-to-end tests ----------------------------------------------------------------------------
 val compose =
     listOf(
-        "docker",
+        dockerExecutable(),
         "compose",
         "-p",
         "magnest-e2e",
@@ -99,12 +110,14 @@ val e2eUp = tasks.register<Exec>("e2eUp") {
     description = "Starts Magnest + PostgreSQL in Docker for the E2E tests (port 18080)."
     dependsOn(":app:dockerImage")
     environment(e2eEnvironment)
+    environment("PATH", dockerSearchPath())
     commandLine(compose + listOf("up", "-d", "--wait", "--force-recreate", "--renew-anon-volumes"))
 }
 val e2eDown = tasks.register<Exec>("e2eDown") {
     group = "verification"
     description = "Stops the E2E environment and removes its data."
     environment(e2eEnvironment)
+    environment("PATH", dockerSearchPath())
     commandLine(compose + listOf("down", "-v"))
 }
 val playwrightInstall =
@@ -115,6 +128,10 @@ registerPnpm("e2eTest", listOf("exec", "playwright", "test")) {
     group = "verification"
     description = "Playwright E2E tests against the real server in Docker."
     dependsOn(e2eUp, playwrightInstall)
+    // Lets the first-start test recreate the server container with the same settings (CORE-START-1).
+    environment.putAll(
+        e2eEnvironment + ("MAGNEST_E2E_COMPOSE" to compose.joinToString(" ")) + ("PATH" to dockerSearchPath()),
+    )
     finalizedBy(e2eDown)
     outputs.upToDateWhen { false }
 }

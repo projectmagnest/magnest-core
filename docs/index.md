@@ -18,13 +18,13 @@ This repository documents how they are built.
 
 | Context | Status | Documentation |
 | --- | --- | --- |
-| setup | Walking slice: installation type, server info | [modules/setup](modules/setup/index.md) |
-| users | Planned | [modules/users](modules/users/index.md) |
-| auth | Security rules only | [modules/auth](modules/auth/index.md) |
+| setup | Built: first start, setup page, setup code, secret key, HTTPS rules (CORE-START-1 to 6) | [modules/setup](modules/setup/index.md) |
+| users | First slice: accounts, roles, first admin | [modules/users](modules/users/index.md) |
+| auth | Foundation: security rules, web sessions, CSRF, sign out | [modules/auth](modules/auth/index.md) |
 | content | Planned | [modules/content](modules/content/index.md) |
 | canvas | Planned | [modules/canvas](modules/canvas/index.md) |
 | sharing | Planned | [modules/sharing](modules/sharing/index.md) |
-| storage | Planned | [modules/storage](modules/storage/index.md) |
+| storage | Media folder check on start | [modules/storage](modules/storage/index.md) |
 
 ## Shared modules
 

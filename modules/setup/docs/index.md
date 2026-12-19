@@ -2,8 +2,8 @@
 
 [Back to documentation index](../../../docs/index.md)
 
-Status: **walking slice built.** Installation type, the installation record and the server-info endpoint work
-end to end. Creating the first admin (CORE-START-3 to 5) and HTTPS rules (CORE-START-6) are not built yet.
+Status: **built** (CORE-START-1 to 6). The first start, the setup page for the first admin, the setup code on
+public servers, the server secret key and the HTTPS rules work end to end.
 
 ## Responsibility
 
@@ -23,10 +23,19 @@ reverse-proxy rules. It also answers public questions about the server, such as 
 | Topic | Where | Details |
 | --- | --- | --- |
 | Installation type | `domain/InstallationSettings`, `config/SetupModuleConfiguration` | [installation-type.md](installation-type.md) |
-| Installation record | `application/usecase/RecordFirstStartUseCase`, `adapter/inbound/startup/FirstStartRecorder`, `adapter/outbound/persistence/JooqInstallationRepository` | Written once on the first start; later starts keep it. |
+| Installation record | `application/usecase/RecordFirstStartUseCase`, `adapter/inbound/startup/FirstStartRecorder`, `adapter/outbound/persistence/JooqInstallationRepository` | Written once on the first start; later starts keep it (CORE-START-1). |
+| Server secret key | `domain/ServerSecretKey`, `application/usecase/EnsureSecretKeyUseCase`, `adapter/outbound/file/FileSecretKeyStore` | [secret-key.md](secret-key.md) |
+| First admin | `application/usecase/CompleteSetupUseCase`, `CheckSetupAccessUseCase`, `adapter/inbound/rest/SetupController` | [first-admin.md](first-admin.md) |
+| Setup code | `domain/SetupCode`, `domain/FailedAttempts`, `CheckSetupAccessUseCase`, `adapter/outbound/memory/*` | [setup-code.md](setup-code.md) |
+| HTTPS and reverse proxies | `domain/InstallationSettings.refusesConnection`, `platform:web` `TrustedProxyFilter` | [https.md](https.md) |
+| Startup message | `application/usecase/AnnounceSetupUseCase`, `FirstStartRecorder` | Logs whether setup is open, and the setup code on public servers. |
 | Server info | `application/usecase/GetServerInfoUseCase`, `adapter/inbound/rest/ServerInfoController` | `GET /api/v1/server/info`, public. |
+| Public endpoints | `config/SetupPublicEndpoints` | The three `PublicEndpoint` beans below. |
 | Server version | `adapter/outbound/buildinfo/BuildInfoServerVersionProvider` | From `META-INF/build-info.properties` of the `:app` build; `dev` in tests. |
-| Facade | `adapter/inbound/facade/SetupFacadeAdapter` | Other contexts ask for the installation type here. |
+| Facade | `adapter/inbound/facade/SetupFacadeAdapter` | Installation type and `requiresHttps()` for other contexts. |
+
+Setup uses other contexts only through their `-api` facades, behind its own ports: `FirstAdminCreator`
+(`users-api` `UsersFacade`) and `SessionStarter` (`auth-api` `WebSessionFacade`).
 
 ## Owned database schema
 
@@ -34,26 +43,39 @@ Postgres schema `setup`. Migrations in `setup-impl/src/main/resources/db/migrati
 
 | Table | Columns | Purpose |
 | --- | --- | --- |
-| `installation` | `singleton` (PK, always true), `id`, `first_started_at` | Exactly one row describing this installation. |
+| `installation` | `singleton` (PK, always true), `id`, `first_started_at`, `setup_completed_at` | Exactly one row describing this installation. `setup_completed_at` set closes setup for good. |
 
 ## Endpoints
 
 | Method and path | Access | Spec |
 | --- | --- | --- |
 | `GET /api/v1/server/info` | Public (`PublicEndpoint` bean) | `api-spec/src/main/openapi/setup/setup.yaml` |
+| `GET /api/v1/setup` | Public | Setup status: open, code required, HTTPS required, secure connection |
+| `POST /api/v1/setup` | Public, CSRF token | Creates the first admin and signs them in (201 + `magnest_session` cookie) |
 
-Apps and extensions call it when they connect, to check the address and the API version. A version difference
-never blocks the user (see [versioning](../../../api-spec/docs/versioning.md)).
+Apps and extensions call the server info when they connect, to check the address and the API version. A version
+difference never blocks the user (see [versioning](../../../api-spec/docs/versioning.md)).
+
+## Error codes
+
+| Code | Status | When |
+| --- | --- | --- |
+| `setup.already-completed` | 409 | The admin exists (also: someone else submitted a moment earlier). |
+| `setup.https-required` | 403 | Public server reached over plain HTTP. |
+| `setup.wrong-code` | 422 | Setup code missing or wrong (public servers). |
+| `setup.too-many-attempts` | 429 | Too many wrong codes; `Retry-After` and `retryAfterSeconds` say how long to wait. |
+| `users.*-invalid` | 422 | From the users context: username, display name, password or email not allowed. |
 
 ## Tests
 
 | Level | Test | Covers |
 | --- | --- | --- |
-| Unit | `InstallationSettingsTest`, `RecordFirstStartUseCaseTest`, `GetServerInfoUseCaseTest`, `InvalidInstallationTypeFailureAnalyzerTest` | Domain rules, use cases with fakes |
-| Component | `ServerInfoControllerComponentTest`, `JooqInstallationRepositoryComponentTest` | REST adapter with security, jOOQ against PostgreSQL |
+| Unit | `InstallationSettingsTest`, `RecordFirstStartUseCaseTest`, `GetServerInfoUseCaseTest`, `InvalidInstallationTypeFailureAnalyzerTest`, `SetupCodeTest`, `FailedAttemptsTest`, `ServerSecretKeyTest`, `FileSecretKeyStoreTest`, `SecretKeyFailureAnalyzerTest`, `CompleteSetupUseCaseTest`, `SetupStatusAndAnnouncementTest` | Domain rules, use cases with fakes (`Fakes.kt`) |
+| Component | `ServerInfoControllerComponentTest`, `JooqInstallationRepositoryComponentTest`, `SetupControllerComponentTest`, `PublicSetupControllerComponentTest` | REST adapter with security and CSRF, jOOQ against PostgreSQL; other contexts faked (`FakeOtherContexts.kt`) |
 | Architecture | `ArchitectureTest` (impl and api) | Rules A1 to A11 |
-| Integration | `app`: `ServerInfoIntegrationTest`, `StartupIntegrationTest` | Real HTTP, contract check, refusing to start |
-| E2E | `web/e2e/server-info.spec.ts` | Start page against the Docker image |
+| Unit (`app`) | `DockerComposeTest` | Compose file: database not reachable from the network, data in volumes, media folder setting, only the installation type required |
+| Integration | `app`: `FirstStartIntegrationTest`, `PublicFirstStartIntegrationTest`, `ServerInfoIntegrationTest`, `StartupIntegrationTest` | Real HTTP and contract check: whole first start, two submits at once, restart keeps setup closed and the key, setup code from the log and new on restart, refusing to start |
+| E2E | `web/e2e/setup-open.spec.ts`, `first-start.spec.ts`, `after-setup.spec.ts` | Setup page on desktop and phone, the whole first start in a browser, container recreated |
 
 ## Requirements
 
@@ -63,8 +85,5 @@ CORE-START-1 to CORE-START-6. Based on
 
 ## Next
 
-- CORE-START-3/5: setup page for the first admin (needs `users-api` to create the account; only one admin even
-  when two people submit at once).
-- CORE-START-4: one-time setup code in the log on public servers, new on every restart, slowed down when wrong.
-- Server secret key created on the first start, stored in `/var/lib/magnest/data`, never in the database.
-- CORE-START-6: HTTPS required on public servers; trusted reverse proxy setting.
+- Signing in with a password (CORE-AUTH-1) replaces the sign-in placeholder the setup page leads to.
+- "Add a second factor" on the recommendation page links to the security settings placeholder until CORE-AUTH-4.

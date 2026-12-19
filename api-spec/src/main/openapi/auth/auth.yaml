@@ -1,0 +1,63 @@
+# Endpoints owned by the auth context (signing in and out, sessions, access tokens).
+openapi: 3.0.3
+info:
+  title: Magnest API - auth
+  version: 1.0.0
+paths:
+  /api/v1/auth/session:
+    get:
+      operationId: getCurrentSession
+      tags: [auth]
+      summary: The signed-in user of this browser
+      description: |
+        Answers 401 when nobody is signed in. The web app calls it to decide between its signed-in pages and
+        the sign-in page. Using it counts as using Magnest, which keeps the browser signed in (CORE-AUTH-3).
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignedInUser'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    delete:
+      operationId: signOut
+      tags: [auth]
+      summary: Sign out this browser
+      description: Ends the session of this browser at once and clears its cookie (CORE-AUTH-3).
+      responses:
+        '204':
+          description: Signed out.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+components:
+  schemas:
+    SignedInUser:
+      type: object
+      required: [userId, username, displayName, roles, secureConnection]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Id of the user.
+        username:
+          type: string
+          description: Username, used to sign in.
+        displayName:
+          type: string
+          description: Name shown to other people.
+        roles:
+          type: array
+          description: Server roles. Every user is a member; some are also admins.
+          items:
+            $ref: '#/components/schemas/Role'
+        secureConnection:
+          type: boolean
+          description: |
+            True when this request arrived over HTTPS. On a home server over plain HTTP the web app shows admins a
+            hint that passwords are sent unencrypted (CORE-START-6).
+    Role:
+      type: string
+      description: A server role.
+      enum: [admin, member]

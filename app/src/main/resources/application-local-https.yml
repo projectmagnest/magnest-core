@@ -1,0 +1,20 @@
+# Profile "local-https", together with "local": a public server on https://localhost:8443 with a self-signed
+# certificate from ./gradlew :app:localTlsCertificate. Shows the setup code in the log (CORE-START-4) and requires
+# HTTPS (CORE-START-6). Browsers warn about the certificate once. See app/docs/running-locally.md.
+magnest:
+  installation-type: public
+
+server:
+  port: 8443
+  ssl:
+    bundle: magnest-local
+
+spring:
+  ssl:
+    bundle:
+      jks:
+        magnest-local:
+          keystore:
+            location: file:build/local/tls/localhost.p12
+            password: magnest-local
+            type: PKCS12

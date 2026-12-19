@@ -15,6 +15,15 @@ dependencies. Versions live in `gradle/libs.versions.toml`.
 | `magnest.spring-library` | `platform:web`, `platform:testing` | Kotlin + Spring plugin + `java-library`. |
 | `magnest.spring-app` | `:app` | Spring Boot plugin, build info, `integrationTest` suite (with the bundled OpenAPI description). |
 
+## Running docker from tasks (`Docker.kt`)
+
+Tasks that run `docker` (`:app:dockerImage`, `:app:local*`, `:web:e2e*`) use `dockerExecutable()` and set
+`PATH` to `dockerSearchPath()`. An IDE started from the macOS Dock gives Gradle a minimal PATH without
+`/usr/local/bin`, so a plain `"docker"` fails there with "A problem occurred starting process 'command
+'docker''". The helper looks on the PATH, then in the folders of Docker Desktop, Homebrew, OrbStack and Rancher
+Desktop. Use both for any new task that runs docker; use the JDK's own tools by absolute path
+(`System.getProperty("java.home")`) for the same reason.
+
 ## jOOQ code generation (`generateJooq`)
 
 `JooqCodegenTask` starts `postgres:18-alpine` with Testcontainers, applies the module's migrations from

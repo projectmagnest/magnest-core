@@ -1,5 +1,7 @@
 // The runnable Magnest server: wires all contexts, owns application.yml and serves the web app.
 // The only module allowed to depend on -impl modules. See app/docs/index.md.
+import io.projectmagnest.build.dockerExecutable
+import io.projectmagnest.build.dockerSearchPath
 import io.projectmagnest.build.libs
 
 plugins {
@@ -42,5 +44,76 @@ tasks.register<Exec>("dockerImage") {
     description = "Builds the Docker image projectmagnest/magnest:dev from the boot jar."
     dependsOn(tasks.bootJar)
     workingDir = rootDir
-    commandLine("docker", "build", "-f", "docker/Dockerfile", "-t", "projectmagnest/magnest:dev", ".")
+    environment("PATH", dockerSearchPath())
+    commandLine(dockerExecutable(), "build", "-f", "docker/Dockerfile", "-t", "projectmagnest/magnest:dev", ".")
+}
+
+// --- Running locally (see app/docs/running-locally.md) ----------------------------------------------
+// Profiles for bootRun: ./gradlew :app:bootRun -Pmagnest.profiles=local (or local,local-https).
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    providers.gradleProperty("magnest.profiles").orNull?.let { systemProperty("spring.profiles.active", it) }
+}
+
+val devCompose = listOf(dockerExecutable(), "compose", "-f", "docker/compose.dev.yaml")
+val localDir = layout.buildDirectory.dir("local")
+
+val localReset =
+    tasks.register<Exec>("localReset") {
+        group = "local"
+        description = "Removes the local database and app/build/local: the next run is a first start."
+        workingDir = rootDir
+        commandLine(devCompose + listOf("down", "-v"))
+        val dir = localDir.get().asFile
+        doLast { dir.deleteRecursively() }
+    }
+
+tasks.register<Exec>("localDbUp") {
+    group = "local"
+    description = "Starts PostgreSQL for local runs (docker/compose.dev.yaml, 127.0.0.1:5433)."
+    mustRunAfter(localReset)
+    workingDir = rootDir
+    environment("PATH", dockerSearchPath())
+    commandLine(devCompose + listOf("up", "-d", "--wait"))
+}
+
+tasks.register<Exec>("localDbDown") {
+    group = "local"
+    description = "Stops the local PostgreSQL. Its data is kept."
+    workingDir = rootDir
+    environment("PATH", dockerSearchPath())
+    commandLine(devCompose + listOf("down"))
+}
+
+tasks.register<Exec>("localTlsCertificate") {
+    group = "local"
+    description = "Creates a self-signed certificate for https://localhost:8443 (profile local-https)."
+    mustRunAfter(localReset)
+    val keystore = localDir.get().file("tls/localhost.p12").asFile
+    outputs.file(keystore)
+    onlyIf { !keystore.exists() }
+    doFirst { keystore.parentFile.mkdirs() }
+    // The keytool of the JDK that runs Gradle: an IDE's PATH may not have one.
+    val keytool = File(System.getProperty("java.home"), "bin/keytool").absolutePath
+    commandLine(
+        keytool,
+        "-genkeypair",
+        "-alias",
+        "localhost",
+        "-keyalg",
+        "RSA",
+        "-keysize",
+        "2048",
+        "-validity",
+        "3650",
+        "-storetype",
+        "PKCS12",
+        "-storepass",
+        "magnest-local",
+        "-dname",
+        "CN=localhost",
+        "-ext",
+        "SAN=dns:localhost,ip:127.0.0.1",
+        "-keystore",
+        keystore.absolutePath,
+    )
 }

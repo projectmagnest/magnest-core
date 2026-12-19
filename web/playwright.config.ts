@@ -1,7 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// E2E tests run against a real server (Docker Compose, see docker/compose.e2e.yaml).
-// Gradle (:web:e2eTest) starts it; locally you can point MAGNEST_E2E_URL at any running server.
+// E2E tests run against a real, freshly installed server (Docker Compose, see docker/compose.e2e.yaml).
+// Gradle (:web:e2eTest) starts it; locally you can point MAGNEST_E2E_URL at any server that was just installed.
+//
+// The server can be set up only once, so the projects run in stages (dependencies):
+//   1. setup-desktop, setup-phone: the setup page while setup is open (nothing is submitted)
+//   2. first-start: creates the admin and walks through the first start (desktop)
+//   3. desktop, phone: everything after setup
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -14,7 +19,25 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'setup-desktop', testMatch: /setup-open\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'setup-phone', testMatch: /setup-open\.spec\.ts/, use: { ...devices['Pixel 7'] } },
+    {
+      name: 'first-start',
+      testMatch: /first-start\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['setup-desktop', 'setup-phone'],
+    },
+    {
+      name: 'desktop',
+      testMatch: /after-setup\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['first-start'],
+    },
+    {
+      name: 'phone',
+      testMatch: /after-setup\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+      dependencies: ['first-start'],
+    },
   ],
 });

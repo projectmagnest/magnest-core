@@ -2,7 +2,11 @@ import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-// In development the web app runs on Vite (5173) and calls the server on 8080 through the proxy.
+// In development the web app runs on Vite (5173) and calls the server through the proxy: by default on
+// http://localhost:8080, or MAGNEST_SERVER (e.g. https://localhost:8443 with its self-signed certificate).
+const server = process.env['MAGNEST_SERVER'] ?? 'http://localhost:8080';
+const proxy = { target: server, secure: false };
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -10,8 +14,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/actuator': 'http://localhost:8080',
+      '/api': proxy,
+      '/actuator': proxy,
     },
   },
   build: {

@@ -24,14 +24,28 @@ never loads anything from Google (PRD rule).
 
 | Component | UI kit | Notes |
 | --- | --- | --- |
-| `Page` | Login window, simplified | Centred panel with the logo. Full screen on small screens. |
+| `Page` | Login window, simplified | Centred panel with the logo. Full screen on small screens. Used by the start page. |
+| `AuthWindow` | Login artwork | 1120×720 window (shorter on short screens; the form pane scrolls): logo, eyebrow, optional 48px icon, title, description, content, footer with version, release artwork on the right. Full screen without artwork up to 768px. Setup, recommendation, sign-in pages. |
+| `Button` | Button | Variants `primary` (teal, one per view), `secondary`, `quiet`; `block` for full width; 44px. |
+| `TextField` | Input | Label, 44px input, hint or error (`aria-invalid`, `aria-describedby`); `mono` for codes. |
 | `Logo` | Logo | Temporary mark plus "Magnest" in Space Grotesk 600. |
 | `Tag` | Tag | Tones: primary, secondary, accent, success, warning, danger. |
 | `Alert` | Alert | Tones: success, warning, danger. `role="alert"` for danger. |
 
-Still to build as features need them: Button, TextField, Checkbox, Toggle, Card, Tabs, the app shell with the
-sidebar, and the sign-in window with the release artwork. Build each to match the PRD mockup of the screen
+Still to build as features need them: Checkbox, Toggle, Card, Tabs and the app shell with the sidebar. Build each to match the PRD mockup of the screen
 that needs it, add it to this table and export it from `src/shared/ui/index.ts`.
+
+## Forms
+
+- Check required fields in the browser and name each missing one at its field; send nothing then.
+- Show server errors by `code`: field codes at their field, everything else in an `Alert` above the form.
+- After a failed submit, move focus to the first invalid field (or scroll the alert into view), so it is visible
+  on small screens and screen readers know where to go (see `SetupPage`).
+
+## Artwork
+
+The release artwork comes from the PRD (`design/artworks/`). It is stored as a JPEG of at most 1400px width in
+`src/assets/artworks/` (`sips -s format jpeg -Z 1400 ...`), to keep the bundle small.
 
 ## Principles (from the PRD)
 

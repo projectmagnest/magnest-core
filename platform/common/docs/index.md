@@ -9,7 +9,8 @@ on nothing.
 
 | Package | Content |
 | --- | --- |
-| `io.projectmagnest.core.common.error` | `MagnestException` and its kinds: `NotFoundException` (404), `ConflictException` (409), `RuleViolationException` (422), `ForbiddenException` (403). |
+| `io.projectmagnest.core.common.error` | `MagnestException` and its kinds: `NotFoundException` (404), `ConflictException` (409), `RuleViolationException` (422), `ForbiddenException` (403), `TooManyAttemptsException` (429, carries `retryAfter`). |
+| `io.projectmagnest.core.common.net` | `NetworkAddress` (parses IPv4/IPv6 literals only, never DNS; `attemptKey()` groups IPv6 by /64 for counting failed attempts), `AddressRange` (CIDR, `contains`). Used for trusted proxies and attempt counting. |
 
 ## Error codes
 

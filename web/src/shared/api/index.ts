@@ -1,2 +1,2 @@
-export { api, ApiError, unwrap } from './client';
+export { api, ApiError, readCookie, unwrap } from './client';
 export type { Schemas } from './client';

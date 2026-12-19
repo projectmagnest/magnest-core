@@ -1,7 +1,6 @@
 package io.projectmagnest.core.setup.application.usecase
 
 import io.kotest.matchers.shouldBe
-import io.projectmagnest.core.setup.application.port.InstallationRepository
 import io.projectmagnest.core.setup.domain.Installation
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -38,15 +37,5 @@ class RecordFirstStartUseCaseTest {
 
         // then
         installation shouldBe first
-    }
-
-    /** Fake port: preferred over mocks for repositories (see be-testing skill). */
-    private class InMemoryInstallationRepository : InstallationRepository {
-        private var stored: Installation? = null
-
-        override fun find(): Installation? = stored
-
-        override fun saveIfAbsent(installation: Installation): Installation =
-            stored ?: installation.also { stored = it }
     }
 }

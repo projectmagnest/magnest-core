@@ -1,13 +1,19 @@
 package io.projectmagnest.core.auth.config
 
+import io.projectmagnest.core.auth.adapter.inbound.rest.CsrfCookieFilter
+import io.projectmagnest.core.auth.adapter.inbound.rest.WebSessionAuthenticationFilter
 import io.projectmagnest.core.auth.api.PublicEndpoint
+import io.projectmagnest.core.auth.application.usecase.AuthenticateWebSessionUseCase
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
+import org.springframework.security.web.csrf.CsrfFilter
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 
 /**
@@ -17,8 +23,10 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  *   user and answers 401 otherwise.
  * - Paths under `/actuator/health`: open, for the Docker health check.
  * - Everything else is the web app (static files and client routes): open, the web app itself asks the API.
- *
- * Sign-in (sessions, access tokens) is not built yet; see modules/auth/docs/index.md.
+ * - Signed in means: a valid `magnest_session` cookie ([WebSessionAuthenticationFilter]). Spring's own HTTP
+ *   session is never created.
+ * - CSRF: every state-changing request, public ones included, needs the token from the `XSRF-TOKEN` cookie in the
+ *   `X-XSRF-TOKEN` header (Spring Security's single-page-app mode).
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
@@ -26,6 +34,7 @@ class SecurityConfiguration {
     fun securityFilterChain(
         http: HttpSecurity,
         publicEndpoints: List<PublicEndpoint>,
+        authenticateWebSession: AuthenticateWebSessionUseCase,
     ): SecurityFilterChain {
         val paths = PathPatternRequestMatcher.withDefaults()
         return http
@@ -40,9 +49,17 @@ class SecurityConfiguration {
                 auth.requestMatchers(paths.matcher("/actuator/health/**")).permitAll()
                 auth.requestMatchers(paths.matcher("/actuator/**")).denyAll()
                 auth.anyRequest().permitAll()
-            }.exceptionHandling { it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)) }
-            // No state-changing endpoints exist yet. CSRF protection is decided with web sessions (CORE-AUTH-3).
-            .csrf { it.disable() }
+            }.addFilterBefore(
+                WebSessionAuthenticationFilter(authenticateWebSession),
+                AnonymousAuthenticationFilter::class.java,
+            ).addFilterAfter(CsrfCookieFilter(), CsrfFilter::class.java)
+            .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+            .exceptionHandling { it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)) }
+            .csrf { it.spa() }
+            .formLogin { it.disable() }
+            .httpBasic { it.disable() }
+            .logout { it.disable() }
+            .requestCache { it.disable() }
             .build()
     }
 }

@@ -22,8 +22,8 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
    `UUID` ids, `JSONB` only for document-like data (media metadata, canvas layout). Run
    `./gradlew :modules:<context>:<context>-impl:generateJooq` (Docker must run).
 4. **Domain**: value objects and entities with their rules and invariants, in plain Kotlin. Business errors are
-   subclasses of `NotFoundException` / `ConflictException` / `RuleViolationException` / `ForbiddenException`
-   with a code `<context>.<error>` (`platform/common/docs/index.md`).
+   subclasses of `NotFoundException` / `ConflictException` / `RuleViolationException` / `ForbiddenException` /
+   `TooManyAttemptsException` (429, with `retryAfter`) with a code `<context>.<error>` (`platform/common/docs/index.md`).
 5. **Ports**: interfaces in `application/port` for everything outside (repository, other contexts, clock,
    password hasher, file storage).
 6. **Use case**: `application/usecase/<Verb><Noun>UseCase` with `fun execute(command): Result`. Orchestrates
@@ -33,9 +33,17 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
      Business logic never lives here.
    - Persistence: `adapter/outbound/persistence/Jooq<Thing>Repository` with the generated jOOQ classes and
      `DSLContext`. Map records to domain objects; never return jOOQ records from the adapter.
-   - Other contexts: inject their `-api` facade in an outbound adapter that implements your port.
+   - Other contexts: inject their `-api` facade in an outbound adapter that implements your port
+     (e.g. setup's `FirstAdminCreator` → `UsersFacade`). The domain never sees another context's types (A2):
+     keep their ids as `UUID` in the domain and convert in the use case or adapter.
+   - The signed-in user in a controller: `@AuthenticationPrincipal principal: MagnestPrincipal` (`auth-api`).
+     The client's address and HTTPS: `request.remoteAddr` and `request.isSecure` (already corrected for trusted
+     proxies by `TrustedProxyFilter`); never read `X-Forwarded-*` yourself.
+   - Starting files or checks on startup: an `ApplicationRunner` or a bean that fails fast, plus a
+     `FailureAnalyzer` in `META-INF/spring.factories` that tells the admin what to do (see setup's
+     `SecretKeyFailureAnalyzer`, storage's `MediaFolderFailureAnalyzer`).
 8. **Wiring**: `config/<Context>ModuleConfiguration`: `@Bean` per use case; `PublicEndpoint` beans for public
-   endpoints (everything else needs sign-in); `@ConfigurationProperties` for settings (add them to
+   endpoints (everything else needs sign-in; state-changing calls also need the CSRF header, public or not); `@ConfigurationProperties` for settings (add them to
    `app/docs/configuration.md` and, for admins, `docker/.env.example`).
 9. **Events**: define the event in your `-api`, publish with `ApplicationEventPublisher` from the use case's
    adapter or use case port; consume in `adapter/inbound/event` with `@TransactionalEventListener` when the
@@ -52,7 +60,11 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
   parallel work (image processing, backup jobs) on a bounded dispatcher, never `GlobalScope`; bridge with
   `runBlocking` only at the adapter edge.
 - **Races named in the PRD** (last admin, setup page submitted twice, one-time links): solve them in the
-  database (row locks, unique constraints, `INSERT ... ON CONFLICT`), not with in-memory locks.
+  database (row locks, unique constraints, `INSERT ... ON CONFLICT`), not with in-memory locks. Example: setup's
+  `lockForSetup()` (`SELECT ... FOR UPDATE`, `Propagation.MANDATORY`) in `CompleteSetupUseCase`. Facades of other
+  contexts join the caller's transaction, so one use case can write to several schemas atomically.
+- **Throttling** (wrong codes, password guessing): count per network address with `NetworkAddress.attemptKey()`
+  (`platform:common`, IPv6 per /64) and answer with a `TooManyAttemptsException` subclass.
 - **Texts**: user-facing text belongs to the web app's locale files; the server returns error codes.
 - **Logging**: SLF4J (`LoggerFactory.getLogger`), parameterized messages; INFO for lifecycle, WARN for
   recoverable problems, ERROR only when an admin must act.
@@ -60,8 +72,9 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
 
 ## Example
 
-The setup context's server info is the reference slice: `modules/setup/docs/index.md` lists every file from
-the spec to the E2E test.
+The setup context is the reference: `modules/setup/docs/index.md` lists every file from the spec to the E2E
+test. Server info is the smallest slice (public GET); the first admin (`first-admin.md`) shows a write across
+contexts with a row lock, a session cookie and throttling.
 
 ## Keep in sync
 

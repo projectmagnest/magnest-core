@@ -13,7 +13,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 /**
  * Security for component tests, where the auth module is not present. It follows the same contract as
  * the real configuration in auth-impl: [PublicEndpoint] beans are open, every other request needs a
- * signed-in user. Use `@WithMockUser` (spring-security-test) for endpoints that need one.
+ * signed-in user, and CSRF is on (single-page-app mode, like the real one). Use `@WithMockUser`
+ * (spring-security-test) for endpoints that need a user and `with(csrf())` for state-changing requests.
  */
 @TestConfiguration(proxyBeanMethods = false)
 class ComponentTestSecurityConfiguration {
@@ -33,6 +34,6 @@ class ComponentTestSecurityConfiguration {
                 }
                 auth.anyRequest().authenticated()
             }.exceptionHandling { it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)) }
-            .csrf { it.disable() }
+            .csrf { it.spa() }
             .build()
 }
