@@ -1,0 +1,46 @@
+package io.projectmagnest.core.common.error
+
+/**
+ * Base for expected business errors. The REST layer turns them into RFC 9457 problem details:
+ * [code] becomes the stable `code` field that clients (and the web app's translations) rely on.
+ *
+ * Codes are lowercase, dot separated and start with the context, e.g. `users.username-taken`.
+ * Never change a published code; add a new one instead.
+ */
+sealed class MagnestException(
+    val code: String,
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause) {
+    init {
+        require(CODE_FORMAT.matches(code)) { "Error code '$code' must match $CODE_FORMAT" }
+    }
+
+    private companion object {
+        val CODE_FORMAT = Regex("^[a-z]+(\\.[a-z0-9-]+)+$")
+    }
+}
+
+/** The requested thing does not exist, or the caller may not know that it exists. HTTP 404. */
+open class NotFoundException(
+    code: String,
+    message: String,
+) : MagnestException(code, message)
+
+/** The request conflicts with the current state, e.g. a taken username. HTTP 409. */
+open class ConflictException(
+    code: String,
+    message: String,
+) : MagnestException(code, message)
+
+/** The request is well-formed but breaks a business rule. HTTP 422. */
+open class RuleViolationException(
+    code: String,
+    message: String,
+) : MagnestException(code, message)
+
+/** The caller is signed in but not allowed to do this. HTTP 403. */
+open class ForbiddenException(
+    code: String,
+    message: String,
+) : MagnestException(code, message)

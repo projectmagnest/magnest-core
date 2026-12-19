@@ -1,0 +1,51 @@
+# magnest-core documentation
+
+The navigator for this repository. Every document lives next to the code it describes (`<module>/docs/`);
+the folders below are **symlinks** to those places, so the whole documentation can be browsed from here.
+
+Requirements, concepts and designs are in the PRD repository
+[magnest-prd](https://github.com/projectmagnest/magnest-prd) ([index](https://github.com/projectmagnest/magnest-prd/blob/main/index.md)).
+This repository documents how they are built.
+
+## Start here
+
+- [Architecture overview](architecture-overview.md): modules, dependencies, layers and the main decisions
+- [Architecture rules](platform/architecture-rules/rules.md): what the build and ArchUnit enforce
+- [Test levels](platform/testing/test-levels.md): unit, component, integration, contract and E2E tests
+- [Build](build-logic/index.md): convention plugins, code generation and quality gates
+
+## Bounded contexts
+
+| Context | Status | Documentation |
+| --- | --- | --- |
+| setup | Walking slice: installation type, server info | [modules/setup](modules/setup/index.md) |
+| users | Planned | [modules/users](modules/users/index.md) |
+| auth | Security rules only | [modules/auth](modules/auth/index.md) |
+| content | Planned | [modules/content](modules/content/index.md) |
+| canvas | Planned | [modules/canvas](modules/canvas/index.md) |
+| sharing | Planned | [modules/sharing](modules/sharing/index.md) |
+| storage | Planned | [modules/storage](modules/storage/index.md) |
+
+## Shared modules
+
+| Module | Documentation |
+| --- | --- |
+| `platform:common`: shared kernel, error codes | [platform/common](platform/common/index.md) |
+| `platform:web`: problem details, clock | [platform/web](platform/web/index.md) |
+| `platform:architecture-rules`: ArchUnit rules | [platform/architecture-rules](platform/architecture-rules/index.md) |
+| `platform:testing`: test infrastructure | [platform/testing](platform/testing/index.md) |
+| `api-spec`: the HTTP API contract | [api-spec](api-spec/index.md), [conventions](api-spec/api-conventions.md), [versioning](api-spec/versioning.md) |
+
+## Application, web and running
+
+| Module | Documentation |
+| --- | --- |
+| `app`: the runnable server | [app](app/index.md), [configuration](app/configuration.md) |
+| `web`: React web app | [web](web/index.md), [structure](web/structure.md), [UI kit](web/ui-kit.md), [testing](web/testing.md) |
+| Docker image and Compose | [docker](docker/index.md) |
+
+## Writing documentation
+
+See the `docs` skill (`.claude/skills/docs/SKILL.md`). In short: document every feature, rule and decision in
+the module that owns it, add the page to that module's `index.md`, and add new modules to this page with a
+symlink.

@@ -1,0 +1,23 @@
+# Magnest server image. Built from the boot jar: ./gradlew :app:dockerImage (see docker/README.md).
+# The jar already contains the web app.
+FROM eclipse-temurin:25-jre-alpine AS extract
+WORKDIR /work
+COPY app/build/libs/magnest.jar magnest.jar
+RUN java -Djarmode=tools -jar magnest.jar extract --layers --launcher --destination extracted
+
+FROM eclipse-temurin:25-jre-alpine
+RUN addgroup -S magnest && adduser -S -G magnest magnest \
+    && mkdir -p /var/lib/magnest/data /var/lib/magnest/media \
+    && chown -R magnest:magnest /var/lib/magnest
+WORKDIR /opt/magnest
+# Layers from least to most often changed, so updates download little.
+COPY --from=extract /work/extracted/dependencies/ ./
+COPY --from=extract /work/extracted/spring-boot-loader/ ./
+COPY --from=extract /work/extracted/snapshot-dependencies/ ./
+COPY --from=extract /work/extracted/application/ ./
+USER magnest
+EXPOSE 8080
+VOLUME ["/var/lib/magnest/data", "/var/lib/magnest/media"]
+HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=3 \
+    CMD wget -qO- http://localhost:8080/actuator/health/liveness > /dev/null || exit 1
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]

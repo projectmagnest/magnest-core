@@ -1,0 +1,7 @@
+node_modules/
+dist/
+src/shared/api/generated/
+src/design/generated/
+test-results/
+playwright-report/
+blob-report/

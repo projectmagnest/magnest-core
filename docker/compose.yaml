@@ -1,0 +1,55 @@
+# The one official way to run Magnest (architecture/installation.md in the PRD):
+# two containers, Magnest and PostgreSQL. Settings go into .env next to this file (see .env.example).
+name: magnest
+
+services:
+  magnest:
+    image: ${MAGNEST_IMAGE:-projectmagnest/magnest:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Required, no default (CORE-START-2): compose refuses to start without it.
+      MAGNEST_INSTALLATION_TYPE: ${MAGNEST_INSTALLATION_TYPE:?Add MAGNEST_INSTALLATION_TYPE=home or MAGNEST_INSTALLATION_TYPE=public to .env next to compose.yaml}
+      MAGNEST_DB_URL: jdbc:postgresql://postgres:5432/magnest
+      MAGNEST_DB_USER: magnest
+      MAGNEST_DB_PASSWORD: ${MAGNEST_DB_PASSWORD:-magnest}
+    ports:
+      - "${MAGNEST_PORT:-8080}:8080"
+    volumes:
+      # Server secret key and other small files. Part of the system backup.
+      - magnest-data:/var/lib/magnest/data
+      # Media files. Set MAGNEST_MEDIA_DIR to a folder on a large disk; default is a Docker volume.
+      - ${MAGNEST_MEDIA_DIR:-magnest-media}:/var/lib/magnest/media
+    networks:
+      - frontend
+      - backend
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: magnest
+      POSTGRES_USER: magnest
+      POSTGRES_PASSWORD: ${MAGNEST_DB_PASSWORD:-magnest}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U magnest -d magnest"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # No published ports and an internal network: only Magnest can reach the database (CORE-START-1).
+    networks:
+      - backend
+
+networks:
+  frontend: {}
+  backend:
+    internal: true
+
+volumes:
+  magnest-data: {}
+  magnest-media: {}
+  postgres-data: {}

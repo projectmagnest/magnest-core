@@ -1,0 +1,45 @@
+# Endpoints owned by the setup context (installation, first start, server information).
+openapi: 3.0.3
+info:
+  title: Magnest API - setup
+  version: 1.0.0
+paths:
+  /api/v1/server/info:
+    get:
+      operationId: getServerInfo
+      tags: [server]
+      summary: Server information
+      description: |
+        Public. Apps and extensions call this when they connect, to check that the address belongs to a
+        Magnest server and which API version it speaks. A version difference never blocks the user;
+        a client only turns off the features the server does not have yet.
+      security: []
+      responses:
+        '200':
+          description: Server information.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerInfo'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+components:
+  schemas:
+    ServerInfo:
+      type: object
+      required: [apiVersion, serverVersion, installationType]
+      properties:
+        apiVersion:
+          type: string
+          description: Version of this API description (info.version), semantic versioning.
+          example: 1.0.0
+        serverVersion:
+          type: string
+          description: Version of the Magnest server.
+          example: 0.1.0
+        installationType:
+          $ref: '#/components/schemas/InstallationType'
+    InstallationType:
+      type: string
+      description: How the server is installed. `public` servers can be reached from the internet.
+      enum: [home, public]

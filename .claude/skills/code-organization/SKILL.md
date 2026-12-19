@@ -1,0 +1,85 @@
+---
+name: code-organization
+description: Where code goes in magnest-core and which dependencies are allowed - bounded-context modules (-api/-impl), hexagonal packages, naming, database schema ownership and the ArchUnit rules A1-A12. Use before creating or moving any Kotlin class, package, module dependency or migration, and when an ArchitectureTest or a Gradle dependency check fails.
+---
+
+# Code organization
+
+The rules are documented in `platform/architecture-rules/docs/rules.md` (source of truth) and enforced by the
+Gradle convention plugins and ArchUnit (`platform/architecture-rules/src/main/kotlin/.../MagnestRules.kt`).
+Read that file when in doubt. This skill is the decision guide.
+
+## 1. Which context owns it?
+
+Pick the context from `docs/architecture-overview.md` (table "Modules"). If the code serves a PRD story, the
+story's feature file names the area (CORE-START → setup, CORE-AUTH → auth, CORE-USER → users). If two contexts
+seem to own it, the one that owns the **data** owns the code; the other calls its `-api` facade or reacts to its
+event. Never create a "shared" or "utils" context.
+
+## 2. Which module?
+
+| You are writing | Module | Package |
+| --- | --- | --- |
+| Something another context needs to call or receive (facade interface, DTO, event, id type) | `<context>-api` | `io.projectmagnest.core.<context>.api` |
+| Anything else of the context | `<context>-impl` | `io.projectmagnest.core.<context>.<layer>` |
+| Spring wiring of all contexts, application.yml, static web hosting | `:app` | `io.projectmagnest.core.app` |
+| Error base classes, used by every context, no business meaning | `:platform:common` (ask first) | `io.projectmagnest.core.common` |
+| Spring web infrastructure for every module | `:platform:web` | `io.projectmagnest.core.web` |
+| Test infrastructure | `:platform:testing` | `io.projectmagnest.core.testing` |
+
+`-api` modules: plain Kotlin only (A10). Keep them small: an `-api` is a promise to other contexts.
+
+## 3. Which package inside `-impl`?
+
+```
+domain/                    entities, value objects, rules, domain exceptions — no Spring, no jOOQ (A2)
+application/usecase/       <Verb><Noun>UseCase (+ <..>Command / Query / Result) — no web/jOOQ/Jackson (A3, A9)
+application/port/          interfaces the use cases need — interfaces only (A9)
+adapter/inbound/rest/      <Thing>Controller : generated <Tag>Api (A6, A7, A9)
+adapter/inbound/facade/    implements the context's -api facade
+adapter/inbound/event/     @EventListener / @TransactionalEventListener for other contexts' events
+adapter/inbound/startup/   ApplicationRunner
+adapter/outbound/persistence/  Jooq<Thing>Repository : port (A5); generated classes in .jooq
+adapter/outbound/<name>/   other outbound adapters: other contexts' facades, build info, files, clock...
+config/                    @Configuration: @Bean for every use case, @ConfigurationProperties, PublicEndpoint beans
+```
+
+Dependencies point inwards: config → adapter → application → domain (A1). Use cases are plain classes created
+in `config` (no `@Service`); `@Transactional` on a use case method or repository is the only Spring annotation
+allowed in `application`.
+
+## 4. Talking to another context
+
+- Call its `-api` facade interface (inject it). Never import its `domain`, `application`, `adapter` or `config` (A4).
+- Or publish/consume an event class defined in the publisher's `-api` (Spring `ApplicationEventPublisher`).
+  Prefer events when the publisher should not know who reacts (e.g. `UserDeleted`).
+- No dependency cycles between contexts, also not through `-api` (A12). A cycle means: use an event instead.
+- Gradle: `implementation(project(":modules:<other>:<other>-api"))` in your `-impl` build file. Never another `-impl`.
+
+## 5. Database
+
+- Your context owns the Postgres schema named like the context; migrations in
+  `<context>-impl/src/main/resources/db/migration/<context>/V<yyyyMMddHHmm>__<context>_<what>.sql`.
+- Never touch another context's schema. **No foreign keys across schemas**; store the other context's id.
+- `CREATE SCHEMA IF NOT EXISTS <context>;` in the context's first migration.
+- Never edit a migration that may have run anywhere; add a new one.
+
+## 6. Naming
+
+Use cases `<Verb><Noun>UseCase` with `fun execute(...)`; controllers `<Thing>Controller`; jOOQ repositories
+`Jooq<Thing>Repository`; facades `<Context>Facade` (api) / `<Context>FacadeAdapter` (impl); fakes in tests
+`InMemory<Port>`. Files are named after their single class (ktlint).
+
+## When a check fails
+
+- `... must not depend on :modules:x:x-impl` → depend on `x-api`, add a facade method or event there.
+- `A1`/`A3` → move the class to the right layer, or introduce a port in `application/port` with an adapter.
+- `A4` → you imported another context's internals; go through its `-api`.
+- `A9` → rename (or move data classes next to the use case as `...Result`/`Command`/`Query`).
+Do not weaken a rule to make code pass. If a rule is wrong, change it in `MagnestRules.kt`, `rules.md` and
+this skill together, and say so to the user.
+
+## Keep in sync
+
+When the module layout, packages or rules change, update `platform/architecture-rules/docs/rules.md`,
+`MagnestRules.kt`/`ArchitectureTests.kt`, this skill and the `new-module` skill in the same change.

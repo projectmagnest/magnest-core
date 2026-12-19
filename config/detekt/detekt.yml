@@ -1,0 +1,9 @@
+# Project overrides on top of detekt's default config (buildUponDefaultConfig = true).
+# Keep this list short and explain every override.
+naming:
+  FunctionNaming:
+    # Test names use backticks: fun `returns 404 when ...`(). The architecture test base classes are tests too.
+    excludes: ['**/test/**', '**/componentTest/**', '**/integrationTest/**', '**/ArchitectureTests.kt']
+style:
+  MagicNumber:
+    excludes: ['**/test/**', '**/componentTest/**', '**/integrationTest/**']

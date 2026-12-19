@@ -1,0 +1,103 @@
+openapi: 3.0.3
+info:
+  description: "HTTP API of a Magnest server, used by the web app, the browser extension\
+    \ and the mobile apps."
+  title: Magnest API
+  version: 1.0.0
+servers:
+- url: /
+tags:
+- description: Information about the server itself. Owned by the setup context.
+  name: server
+paths:
+  /api/v1/server/info:
+    get:
+      description: |
+        Public. Apps and extensions call this when they connect, to check that the address belongs to a
+        Magnest server and which API version it speaks. A version difference never blocks the user;
+        a client only turns off the features the server does not have yet.
+      operationId: getServerInfo
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerInfo"
+          description: Server information.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: Server information
+      tags:
+      - server
+components:
+  responses:
+    Problem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: "An error, as problem details."
+  schemas:
+    ServerInfo:
+      example:
+        apiVersion: 1.0.0
+        serverVersion: 0.1.0
+        installationType: home
+      properties:
+        apiVersion:
+          description: "Version of this API description (info.version), semantic versioning."
+          example: 1.0.0
+          type: string
+        serverVersion:
+          description: Version of the Magnest server.
+          example: 0.1.0
+          type: string
+        installationType:
+          $ref: "#/components/schemas/InstallationType"
+      required:
+      - apiVersion
+      - installationType
+      - serverVersion
+      type: object
+    InstallationType:
+      description: How the server is installed. `public` servers can be reached from
+        the internet.
+      enum:
+      - home
+      - public
+      type: string
+    Problem:
+      description: RFC 9457 problem details.
+      properties:
+        type:
+          description: URI that identifies the problem type. `about:blank` when there
+            is no extra documentation.
+          example: about:blank
+          type: string
+        title:
+          description: "Short English summary, for logs and developers. Not shown\
+            \ to users."
+          type: string
+        status:
+          description: HTTP status code.
+          format: int32
+          type: integer
+        detail:
+          description: "English explanation of this occurrence, for logs and developers."
+          type: string
+        code:
+          description: "Stable error code, `<context>.<error>`. Clients translate\
+            \ this."
+          example: users.username-taken
+          type: string
+      required:
+      - code
+      - status
+      - title
+      - type
+      type: object

@@ -1,0 +1,36 @@
+# Docker
+
+[Back to documentation index](../../docs/index.md)
+
+Docker Compose is the one official way to run Magnest
+([PRD: installing](https://github.com/projectmagnest/magnest-prd/blob/main/architecture/installation.md#installing)).
+
+| File | Content |
+| --- | --- |
+| `docker/Dockerfile` | Image from the boot jar: Temurin 25 JRE on Alpine, layered (dependencies change rarely), runs as user `magnest`, health check on `/actuator/health/liveness`. |
+| `docker/compose.yaml` | Magnest + PostgreSQL 18. The database is only on an internal network without published ports. Volumes for data, media and the database. |
+| `docker/compose.e2e.yaml` | Overrides for E2E tests: database in memory. |
+| `docker/.env.example` | Settings for admins. Copy to `docker/.env` (ignored by git). |
+| `.dockerignore` | Only `app/build/libs/magnest.jar` enters the build context. |
+
+## Build and run
+
+```bash
+./gradlew :app:dockerImage                       # builds projectmagnest/magnest:dev
+cp docker/.env.example docker/.env               # set MAGNEST_INSTALLATION_TYPE
+MAGNEST_IMAGE=projectmagnest/magnest:dev docker compose -f docker/compose.yaml up -d
+```
+
+Without `MAGNEST_INSTALLATION_TYPE`, Compose refuses to start and says what to add (CORE-START-2).
+
+## Volumes
+
+| Volume | Mounted at | Content |
+| --- | --- | --- |
+| `magnest-data` | `/var/lib/magnest/data` | Server secret key and small files (system backup). |
+| `magnest-media` or `MAGNEST_MEDIA_DIR` | `/var/lib/magnest/media` | Media files (media backup). Point it at a large disk. |
+| `postgres-data` | `/var/lib/postgresql` | Database. |
+
+## Not built yet
+
+Publishing images, the update command (with a backup first), the Proxmox script and backups. See the PRD.
