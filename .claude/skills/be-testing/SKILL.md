@@ -1,0 +1,74 @@
+---
+name: be-testing
+description: How to write and run backend tests in magnest-core - unit (no Spring, fakes), component (@ComponentTest, one module, MockMvc, PostgreSQL in Testcontainers), integration (full app over HTTP with OpenAPI contract validation), architecture (ArchUnit) and the Kover coverage gate, with naming and story-id tagging. Use when adding or changing Kotlin code, when a test fails, or when asked about test coverage.
+---
+
+# Backend testing
+
+Strategy and table of levels: `platform/testing/docs/test-levels.md`. Test infrastructure:
+`platform/testing/docs/index.md`. Docker must run for component and integration tests.
+
+## Choose the level
+
+| What you test | Level | Where |
+| --- | --- | --- |
+| A domain rule, a value object, a use case | Unit | `<context>-impl/src/test/kotlin/<same package>` |
+| A controller (status, JSON, security), a jOOQ repository, a migration, Spring wiring of one context | Component | `<context>-impl/src/componentTest/kotlin/<same package>` |
+| A story across contexts, startup behaviour, the HTTP contract | Integration | `app/src/integrationTest/kotlin/io/projectmagnest/core/app` |
+| Layering, dependencies, naming | Architecture | already present: `ArchitectureTest` per module |
+
+Test each acceptance criterion at the lowest level that can prove it; add one integration test per story for
+the happy path across contexts.
+
+## Unit tests
+
+- JUnit 5 + Kotest assertions (`shouldBe`, `shouldThrow<...>`), no Spring.
+- Replace ports with hand-written fakes (`private class InMemoryXRepository : XRepository`), see
+  `RecordFirstStartUseCaseTest`. Use MockK only when a fake is impractical; never mock domain classes.
+- Time: `Clock.fixed(Instant.parse("..."), ZoneOffset.UTC)`. Ids: pass a generator lambda.
+- `@ParameterizedTest` for value lists (`InstallationSettingsTest`).
+
+## Component tests
+
+- Annotate with `@ComponentTest`. The module needs one
+  `src/componentTest/kotlin/io/projectmagnest/core/<context>/<Context>ComponentTestApplication.kt` with
+  `@SpringBootApplication` (copy from setup).
+- Constructor injection: `class XComponentTest(@Autowired private val mockMvc: MockMvc)`.
+- HTTP via MockMvc Kotlin DSL (`mockMvc.get("/api/v1/...").andExpect { status { isOk() } ... }`). Protected
+  endpoints: `@WithMockUser`. Public ones must be declared as `PublicEndpoint` beans, otherwise expect 401.
+- Other contexts are not on the classpath: provide fakes of their `-api` facades as `@TestConfiguration`
+  beans (preferred) or `@MockkBean` (springmockk).
+- The database is shared by tests in the same Spring context: create your own data with unique values and
+  do not assume an empty table, or clean up what you create.
+
+## Integration tests
+
+- `@SpringBootTest(webEnvironment = RANDOM_PORT, properties = ["magnest.installation-type=..."])` +
+  `@Import(PostgresTestcontainerConfiguration::class)`; call with `RestClient` on `@LocalServerPort`.
+- Validate every new endpoint's responses with the OpenAPI validator (see `ServerInfoIntegrationTest`,
+  `contractValidator.validateResponse(...)`; `report.messages shouldBe emptyList()`).
+
+## Conventions (all levels)
+
+- Names: ``fun `refuses a missing installation type`()`` — a sentence about behaviour.
+- `// given` / `// when` / `// then` comments when there is more than one step.
+- `@Tag("CORE-XXX-N")` on tests (class or method) that prove a PRD story's acceptance criteria.
+- One behaviour per test; assertions on results, not on interactions, unless the interaction is the behaviour.
+
+## Run
+
+```bash
+./gradlew :modules:<ctx>:<ctx>-impl:test            # unit + architecture
+./gradlew :modules:<ctx>:<ctx>-impl:componentTest
+./gradlew :app:integrationTest
+./gradlew check                                      # everything + Kover gate (80% domain/application)
+```
+
+Reports: `<module>/build/reports/tests/<suite>/index.html`, failures in `build/test-results/<suite>/*.xml`.
+Coverage: `./gradlew :modules:<ctx>:<ctx>-impl:koverHtmlReport`.
+
+Never delete or weaken a failing test to make the build pass; fix the code or ask the user.
+
+## Keep in sync
+
+When test infrastructure or conventions change, update `platform/testing/docs/*.md` and this skill together.

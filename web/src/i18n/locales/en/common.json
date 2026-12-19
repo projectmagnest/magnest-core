@@ -1,0 +1,23 @@
+{
+  "app": {
+    "name": "Magnest"
+  },
+  "serverInfo": {
+    "title": "Your nest is ready",
+    "description": "This Magnest server is running. Signing in comes next.",
+    "serverVersion": "Server version",
+    "apiVersion": "API version",
+    "installationType": "Installation",
+    "installation": {
+      "home": "Home",
+      "public": "Public"
+    },
+    "loading": "Connecting to the server…",
+    "error": "The server can't be reached. Check that it is running, then reload the page."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "This address does not lead anywhere in Magnest.",
+    "home": "Go to the start page"
+  }
+}

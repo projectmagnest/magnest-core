@@ -1,0 +1,7 @@
+# pnpm settings (pnpm 10+ reads them here, not from package.json).
+
+# pnpm refuses package versions younger than its minimum release age (supply-chain protection).
+# Exceptions for versions that were very new when added; remove them once they are older.
+minimumReleaseAgeExclude:
+  - msw@3.0.12
+  - react-i18next@18.0.4

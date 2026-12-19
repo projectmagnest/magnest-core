@@ -1,0 +1,28 @@
+# api-spec
+
+[Back to documentation index](../../docs/index.md)
+
+The HTTP API contract, written first (API-first). Code is generated from it; it is never generated from code.
+
+## Files
+
+| Path | Content |
+| --- | --- |
+| `src/main/openapi/magnest-api.yaml` | Root: `info.version`, tags, and a `$ref` per path into the context files. |
+| `src/main/openapi/<context>/<context>.yaml` | The context's paths and schemas. A valid OpenAPI document on its own. |
+| `src/main/openapi/common/problem.yaml` | The shared `Problem` schema and response. |
+| `baseline/magnest-api.yaml` | The description of the last release, for the compatibility check. |
+
+## What the build does
+
+| Task | Result |
+| --- | --- |
+| `generateOpenApi<Context>` | Kotlin Spring interfaces and DTOs in `io.projectmagnest.core.openapi.<context>.{api,model}` (openapi-generator `kotlin-spring`, Spring Boot 4, Jackson 3, interface only). |
+| `generateApiVersion` | `io.projectmagnest.core.openapi.ApiVersion.CURRENT` from `info.version`. |
+| `bundleOpenApi` | One self-contained file, `build/openapi/magnest-api.yaml`, published for other repositories (`openApiElements` configuration). |
+| `checkOpenApiCompatibility` (part of `check`) | Fails on breaking changes against the baseline; report in `build/reports/openapi/changes.md`. |
+| `updateOpenApiBaseline` | Release step: the current description becomes the baseline. |
+
+The web app generates its TypeScript types from the same source (`web`: `pnpm generate`).
+
+More: [API conventions](api-conventions.md), [versioning and compatibility](versioning.md).

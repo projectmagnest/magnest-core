@@ -3,11 +3,53 @@
   <component name="GradleSettings">
     <option name="linkedExternalProjectsSettings">
       <GradleProjectSettings>
+        <compositeConfiguration>
+          <compositeBuild compositeDefinitionSource="SCRIPT">
+            <builds>
+              <build path="$PROJECT_DIR$/build-logic" name="build-logic">
+                <projects>
+                  <project path="$PROJECT_DIR$/build-logic" />
+                </projects>
+              </build>
+            </builds>
+          </compositeBuild>
+        </compositeConfiguration>
         <option name="externalProjectPath" value="$PROJECT_DIR$" />
         <option name="gradleHome" value="" />
         <option name="modules">
           <set>
             <option value="$PROJECT_DIR$" />
+            <option value="$PROJECT_DIR$/api-spec" />
+            <option value="$PROJECT_DIR$/app" />
+            <option value="$PROJECT_DIR$/build-logic" />
+            <option value="$PROJECT_DIR$/modules" />
+            <option value="$PROJECT_DIR$/modules/auth" />
+            <option value="$PROJECT_DIR$/modules/auth/auth-api" />
+            <option value="$PROJECT_DIR$/modules/auth/auth-impl" />
+            <option value="$PROJECT_DIR$/modules/canvas" />
+            <option value="$PROJECT_DIR$/modules/canvas/canvas-api" />
+            <option value="$PROJECT_DIR$/modules/canvas/canvas-impl" />
+            <option value="$PROJECT_DIR$/modules/content" />
+            <option value="$PROJECT_DIR$/modules/content/content-api" />
+            <option value="$PROJECT_DIR$/modules/content/content-impl" />
+            <option value="$PROJECT_DIR$/modules/setup" />
+            <option value="$PROJECT_DIR$/modules/setup/setup-api" />
+            <option value="$PROJECT_DIR$/modules/setup/setup-impl" />
+            <option value="$PROJECT_DIR$/modules/sharing" />
+            <option value="$PROJECT_DIR$/modules/sharing/sharing-api" />
+            <option value="$PROJECT_DIR$/modules/sharing/sharing-impl" />
+            <option value="$PROJECT_DIR$/modules/storage" />
+            <option value="$PROJECT_DIR$/modules/storage/storage-api" />
+            <option value="$PROJECT_DIR$/modules/storage/storage-impl" />
+            <option value="$PROJECT_DIR$/modules/users" />
+            <option value="$PROJECT_DIR$/modules/users/users-api" />
+            <option value="$PROJECT_DIR$/modules/users/users-impl" />
+            <option value="$PROJECT_DIR$/platform" />
+            <option value="$PROJECT_DIR$/platform/architecture-rules" />
+            <option value="$PROJECT_DIR$/platform/common" />
+            <option value="$PROJECT_DIR$/platform/testing" />
+            <option value="$PROJECT_DIR$/platform/web" />
+            <option value="$PROJECT_DIR$/web" />
           </set>
         </option>
       </GradleProjectSettings>

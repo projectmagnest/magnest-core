@@ -1,0 +1,11 @@
+dist
+node_modules
+pnpm-lock.yaml
+src/shared/api/generated
+src/design/generated
+src/design/tokens.json
+test-results
+playwright-report
+docs
+.gradle
+build

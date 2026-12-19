@@ -1,0 +1,19 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.{kt,kts}]
+# ktlint (via Spotless) and detekt both read this. Keep equal to detekt's MaxLineLength (120).
+max_line_length = 120
+ktlint_code_style = ktlint_official
+# Test names in backticks are long by nature.
+ktlint_ignore_back_ticked_identifier = true
+
+[*.{ts,tsx,js,mjs,cjs,json,css,html,yaml,yml,md}]
+indent_size = 2

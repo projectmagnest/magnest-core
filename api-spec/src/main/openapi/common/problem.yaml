@@ -1,0 +1,39 @@
+# Shared error format: RFC 9457 problem details with a stable machine-readable `code`.
+# Referenced by every context file. Clients translate `code`, never `title` or `detail`.
+openapi: 3.0.3
+info:
+  title: Common schemas
+  version: 1.0.0
+paths: {}
+components:
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          description: URI that identifies the problem type. `about:blank` when there is no extra documentation.
+          example: about:blank
+        title:
+          type: string
+          description: Short English summary, for logs and developers. Not shown to users.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: English explanation of this occurrence, for logs and developers.
+        code:
+          type: string
+          description: Stable error code, `<context>.<error>`. Clients translate this.
+          example: users.username-taken
+  responses:
+    Problem:
+      description: An error, as problem details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

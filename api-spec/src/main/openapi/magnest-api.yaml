@@ -1,0 +1,16 @@
+# Root of the Magnest HTTP API. This file is the contract; Kotlin interfaces and the TypeScript client are
+# generated from it. Each context owns its own file (<context>/<context>.yaml), referenced from here.
+# Rules: api-spec/docs/api-conventions.md. Versioning and compatibility: api-spec/docs/versioning.md.
+openapi: 3.0.3
+info:
+  title: Magnest API
+  description: HTTP API of a Magnest server, used by the web app, the browser extension and the mobile apps.
+  version: 1.0.0
+servers:
+  - url: /
+tags:
+  - name: server
+    description: Information about the server itself. Owned by the setup context.
+paths:
+  /api/v1/server/info:
+    $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1info'
