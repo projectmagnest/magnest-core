@@ -14,6 +14,47 @@ interface UsersFacade {
 
     /** The user if it exists and may use Magnest (not disabled, not deleted); otherwise `null`. */
     fun findActiveUser(id: UserId): UserSummary?
+
+    /** The active user with this username, ignoring case; `null` if there is none. For the server command. */
+    fun findActiveUserByUsername(username: String): UserSummary?
+
+    /** Every active admin, by username. For the server command (CORE-AUTH-12). */
+    fun listActiveAdmins(): List<UserSummary>
+
+    /**
+     * The id of the account whose username or email address is [login], ignoring case and surrounding spaces;
+     * disabled and deleted accounts included. Used to count wrong passwords per account (CORE-AUTH-2), so the
+     * username and the email address share one count.
+     */
+    fun findAccountId(login: String): UserId?
+
+    /**
+     * The user if [login] (username or email address, ignoring case) names an active account and [password] is its
+     * password; otherwise `null`, with no hint why (CORE-AUTH-1). Takes about the same time whether or not the
+     * account exists, so the answer time does not reveal it either.
+     */
+    fun checkPassword(
+        login: String,
+        password: String,
+    ): UserSummary?
+
+    /**
+     * Whether [password] is the password of the active user [id]; for actions that ask for it again (CORE-AUTH-4,
+     * 6, 9).
+     */
+    fun verifyPassword(
+        id: UserId,
+        password: String,
+    ): Boolean
+
+    /**
+     * Sets a new password for the active user [id] (CORE-AUTH-9). The caller checked the current one. Throws
+     * `users.password-invalid` when it is empty. Ending other sessions is up to the caller.
+     */
+    fun changePassword(
+        id: UserId,
+        newPassword: String,
+    )
 }
 
 /** Input for a new account, as typed by the person. The users context validates it. */

@@ -5,7 +5,7 @@
 Story: [CORE-START-1](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/first-start.md#core-start-1-start-the-server).
 
 On the first start the server creates its own secret key: 256 random bits. It will encrypt sensitive values in
-the database (second factor secrets). Nobody chooses or enters it.
+the database (second factor secrets, through [derived keys](#derived-keys)). Nobody chooses or enters it.
 
 | Fact | Value |
 | --- | --- |
@@ -28,3 +28,16 @@ the database (second factor secrets). Nobody chooses or enters it.
 
 Code: `domain/ServerSecretKey`, `application/port/SecretKeyStore`, `adapter/outbound/file/FileSecretKeyStore`,
 `config/SecretKeyFailureAnalyzer`.
+
+## Derived keys
+
+The key itself is never used to encrypt anything. `ServerSecretKey.derive(purpose)` makes a 32-byte key per purpose
+with HKDF-SHA256 (RFC 5869, the JDK's `KDF` API; salt `magnest-server-key`, the purpose as info): the same purpose
+always gives the same key, different purposes give unrelated ones.
+
+Other contexts get derived keys through `auth-api` `ServerKeys`, provided by `adapter/inbound/facade/SecretKeyServerKeys`.
+It is declared in `auth-api` because setup already depends on `auth-api` (rule A12). Purposes in use:
+
+| Purpose | Used by |
+| --- | --- |
+| `auth.totp-secret` | auth: second factor secrets, AES-256-GCM ([second factor](../../../modules/auth/docs/second-factor.md#secret)) |

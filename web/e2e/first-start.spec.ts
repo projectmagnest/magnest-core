@@ -30,8 +30,8 @@ test('CORE-START-3: creates the first admin, signs them in and recommends the se
   await page.goto('/setup');
   await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
 
-  // CORE-AUTH-3: signing out ends access in this browser.
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  // CORE-AUTH-3: signing out (side menu) ends access in this browser.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in$/);

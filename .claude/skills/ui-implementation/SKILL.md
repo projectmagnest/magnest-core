@@ -17,13 +17,17 @@ at `../magnest-docs`). The mockups are the visual target; match them.
 2. **Feature folder** `src/features/<feature>/` (PRD feature name, kebab case): `api.ts` with TanStack Query
    hooks (`useQuery`/`useMutation`, `api.GET/POST` + `unwrap`, query key constants, invalidate related keys
    after mutations), `<Name>Page.tsx`, local components, `index.ts` exporting only what others need.
-3. **Route** in `src/app/router.tsx`, inside the `SetupGate` route. A page that needs a signed-in user reads
-   `useSignedInUser()` (`@/features/signing-in`) and redirects to `/sign-in` on `null`.
+3. **Route** in `src/app/router.tsx`, inside the `SetupGate` route. A page that needs a signed-in user goes under
+   `RequireSignedIn` → `AppShell` (side menu) and uses `AppPage` for its title; it reads the user with
+   `useSignedInUser()`. Add a menu entry in `src/app/shell/AppShell.tsx` when the page should be reachable from the
+   menu (only pages that exist are listed). Sign-in-like pages use `AuthWindow` and stay outside the shell.
 4. **Texts** in `src/i18n/locales/en/common.json` (or a new namespace file per large feature), keys grouped by
    feature. Follow the PRD voice: short plain sentences, sentence case, buttons start with a verb, no "!" or
    emoji. Error messages: map `ApiError.code` to `errors.<code>` keys.
 5. **UI kit**: compose pages from `src/shared/ui` (`AuthWindow` for sign-in-like screens with the artwork,
-   `Page`, `Button`, `TextField`, `Alert`, `Tag`, `Logo`). If a kit component is missing (Toggle, Card, Tabs, ...), build it in `src/shared/ui` from the PRD kit description and `ui-kit.css` reference,
+   `AppPage`, `Page`, `Button`, `TextField`, `Alert` (tone `info` with a `title` for notices), `Tag`, `Logo`, `Card`
+   for settings sections, `Dialog` for confirmations that ask for a password or code). Something a signed-in user must
+   see before anything else (account notices) is a redirect in `RequireSignedIn`, never shown on the sign-in page. If a kit component is missing (Toggle, Tabs, ...), build it in `src/shared/ui` from the PRD kit description and `ui-kit.css` reference,
    export it from `index.ts`, add it to `web/docs/ui-kit.md`. Never style with raw colours or pixel values that
    have a token; use `var(--token)`.
 6. **States**: every data view handles loading, error (with `Alert`), empty and data. Mutations disable their

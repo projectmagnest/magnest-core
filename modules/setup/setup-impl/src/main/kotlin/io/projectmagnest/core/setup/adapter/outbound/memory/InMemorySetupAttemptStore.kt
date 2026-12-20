@@ -1,7 +1,7 @@
 package io.projectmagnest.core.setup.adapter.outbound.memory
 
+import io.projectmagnest.core.common.throttle.FailedAttempts
 import io.projectmagnest.core.setup.application.port.SetupAttemptStore
-import io.projectmagnest.core.setup.domain.FailedAttempts
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap

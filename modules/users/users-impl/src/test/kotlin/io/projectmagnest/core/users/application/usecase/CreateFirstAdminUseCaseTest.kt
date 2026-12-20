@@ -6,10 +6,8 @@ import io.kotest.matchers.shouldBe
 import io.projectmagnest.core.users.api.NewAccount
 import io.projectmagnest.core.users.api.Role
 import io.projectmagnest.core.users.api.UserId
-import io.projectmagnest.core.users.application.port.UserRepository
 import io.projectmagnest.core.users.domain.AdminExistsException
 import io.projectmagnest.core.users.domain.InvalidAccountDetailsException
-import io.projectmagnest.core.users.domain.User
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -23,7 +21,7 @@ class CreateFirstAdminUseCaseTest {
     private val id = UUID.fromString("00000000-0000-0000-0000-000000000007")
     private val repository = InMemoryUserRepository()
     private val useCase =
-        CreateFirstAdminUseCase(repository, { "hash(${it.value})" }, Clock.fixed(now, ZoneOffset.UTC)) { id }
+        CreateFirstAdminUseCase(repository, FakePasswordHasher(), Clock.fixed(now, ZoneOffset.UTC)) { id }
 
     @Test
     fun `creates an admin who is also a member, with a hashed password`() {
@@ -58,20 +56,5 @@ class CreateFirstAdminUseCaseTest {
         shouldThrow<InvalidAccountDetailsException> { useCase.execute(NewAccount("ro@bin", "Robin", "secret", null)) }
 
         repository.users.shouldBeEmpty()
-    }
-
-    private class InMemoryUserRepository : UserRepository {
-        val users = mutableListOf<Pair<User, String>>()
-
-        override fun anyAdminExists(): Boolean = users.any { Role.ADMIN in it.first.roles }
-
-        override fun insert(
-            user: User,
-            passwordHash: String,
-        ) {
-            users += user to passwordHash
-        }
-
-        override fun findActive(id: UserId): User? = users.firstOrNull { it.first.id == id }?.first
     }
 }

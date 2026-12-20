@@ -64,20 +64,59 @@
   },
   "signIn": {
     "title": "Sign in",
-    "comingSoon": "Signing in with a password comes in the next version of Magnest. Until then, the browser that set up this server stays signed in as long as it is used at least once every 30 days."
-  },
-  "securitySettings": {
-    "title": "Second factor",
-    "comingSoon": "Turning on a second factor comes in the next version of Magnest. Come back here once it is there.",
-    "home": "Go to the start page"
+    "description": "Welcome back to your nest.",
+    "login": "Username or email",
+    "password": "Password",
+    "submit": "Sign in",
+    "signingIn": "Signing in…",
+    "invitationHint": "Got an invite link? Open it to create your account.",
+    "errors": {
+      "loginRequired": "Enter your username or email address.",
+      "passwordRequired": "Enter your password.",
+      "wrongLoginTitle": "Wrong username or password",
+      "wrongLoginText": "Check both and try again.",
+      "tooManyTitle": "Too many attempts",
+      "tooManyTextSeconds_one": "Wait {{count}} second before you try again. You can still sign in from devices where you are already signed in.",
+      "tooManyTextSeconds_other": "Wait {{count}} seconds before you try again. You can still sign in from devices where you are already signed in.",
+      "tooManyTextMinutes_one": "Wait {{count}} minute before you try again. You can still sign in from devices where you are already signed in.",
+      "tooManyTextMinutes_other": "Wait {{count}} minutes before you try again. You can still sign in from devices where you are already signed in.",
+      "generic": "Signing in did not work. Try again in a moment.",
+      "wrongCode": "This code is not right. Check the app and try again.",
+      "wrongRecoveryCode": "This recovery code is not right, or it was used already.",
+      "expired": "Signing in took too long. Enter your password again.",
+      "codeRequired": "Enter the code.",
+      "recoveryCodeRequired": "Enter a recovery code."
+    },
+    "secondFactor": {
+      "title": "Enter your code",
+      "description": "Open your authenticator app and enter the 6-digit code for Magnest.",
+      "code": "Code",
+      "submit": "Continue",
+      "checking": "Checking…",
+      "lostPhone": "Lost your phone?",
+      "useRecoveryCode": "Use a recovery code",
+      "backToSignIn": "Back to sign in"
+    },
+    "recoveryCode": {
+      "title": "Use a recovery code",
+      "description": "Enter one of the recovery codes you saved when you turned on the second factor. Each code works once.",
+      "code": "Recovery code",
+      "noCodesLeft": "No codes left? Ask your admin to turn off your second factor.",
+      "useApp": "Use the authenticator app instead"
+    },
+    "passwordSaved": "Your new password is saved. Sign in with it."
   },
   "home": {
     "title": "Welcome, {{name}}",
     "description": "Your Magnest server is running. Your library comes next.",
     "httpBannerTitle": "Passwords are sent unencrypted.",
     "httpBanner": "This server is opened over plain HTTP. That is fine inside your home network. From outside, use a VPN or a reverse proxy with HTTPS.",
-    "signOut": "Sign out",
-    "signOutFailed": "Signing out did not work. Try again."
+    "secondFactorTitle": "Add a second factor",
+    "secondFactorText": "So that your password alone is not enough to get into your account.",
+    "secondFactorAdminTitle": "Your admin account has no second factor",
+    "secondFactorAdminText": "Anyone who learns your password can manage this server.",
+    "secondFactorAdd": "Add a second factor",
+    "secondFactorDismiss": "Not now"
   },
   "serverInfo": {
     "serverVersion": "Server version",
@@ -92,5 +131,143 @@
     "title": "Page not found",
     "description": "This address does not lead anywhere in Magnest.",
     "home": "Go to the start page"
+  },
+  "shell": {
+    "menu": "Menu",
+    "mainMenu": "Main",
+    "library": "Library",
+    "settings": "Settings",
+    "security": "Security",
+    "roleAdmin": "Admin",
+    "roleMember": "Member",
+    "userLine": "{{username}} · {{role}}",
+    "signOut": "Sign out",
+    "signOutFailed": "Signing out did not work. Try again.",
+    "devices": "Devices"
+  },
+  "security": {
+    "title": "Security",
+    "description": "Password, second factor and recovery codes.",
+    "loadFailed": "Your security settings could not be loaded. Reload the page to try again.",
+    "adminWithoutTitle": "Your admin account has no second factor",
+    "adminWithoutText": "Anyone who learns your password can manage this server. Add a second factor below.",
+    "secondFactor": "Second factor",
+    "on": "On",
+    "off": "Off",
+    "offText": "Add an authenticator app so that your password alone is not enough to get in. Recommended for every account, and especially for admins.",
+    "add": "Add a second factor",
+    "addedOn": "Authenticator app, added on {{date}}.",
+    "recoveryCodes": "Recovery codes",
+    "codesLeft": "{{left}} of 10 left. Creating new ones makes the old set stop working.",
+    "createCodes": "Create new codes",
+    "turnOff": "Turn off",
+    "turnedOff": "Your second factor is off.",
+    "password": "Password",
+    "passwordText": "Changing it signs you out on all other browsers, apps and extensions.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "changePassword": "Change password",
+    "changingPassword": "Changing…",
+    "passwordChanged": "Your password is changed. All other browsers, apps and extensions are signed out.",
+    "errors": {
+      "currentPasswordRequired": "Enter your current password.",
+      "newPasswordRequired": "Enter a new password.",
+      "wrongPassword": "This password is not right.",
+      "wrongCode": "This code is not right.",
+      "codeRequired": "Enter the code from the app, or a recovery code.",
+      "tooMany_one": "Too many wrong attempts. Wait {{count}} second, then try again.",
+      "tooMany_other": "Too many wrong attempts. Wait {{count}} seconds, then try again.",
+      "generic": "That did not work. Try again in a moment."
+    }
+  },
+  "turnOn": {
+    "title": "Add a second factor",
+    "description": "Two steps, about a minute.",
+    "scanTitle": "Scan the code",
+    "qrLabel": "QR code for your authenticator app",
+    "scanText": "Scan it with any authenticator app, such as Google Authenticator or 1Password.",
+    "cantScan": "Can't scan? Enter this key in the app instead:",
+    "copy": "Copy",
+    "copied": "Copied",
+    "codeTitle": "Enter the code from the app",
+    "code": "Code",
+    "submit": "Turn on",
+    "cancel": "Cancel",
+    "onlyAfterCode": "The second factor starts working only after a correct code.",
+    "alreadyOn": "Your second factor is on already.",
+    "backToSecurity": "Back to security"
+  },
+  "recoveryCodes": {
+    "title": "Recovery codes",
+    "description": "Your second factor is on.",
+    "heading": "Your recovery codes",
+    "secondFactorOn": "Second factor on",
+    "onceTitle": "Shown only once",
+    "onceText": "Save them somewhere safe, such as a password manager. Each code works once if you lose your phone.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "download": "Download",
+    "saved": "I have saved them",
+    "fileHeader": "Magnest recovery codes for {{username}}. Each code works once."
+  },
+  "turnOff": {
+    "title": "Turn off your second factor?",
+    "text": "After this, your password alone is enough to sign in. Your recovery codes stop working too.",
+    "password": "Password",
+    "code": "Code from your authenticator app",
+    "lostPhone": "Lost your phone? Use a recovery code instead of the code from the app.",
+    "cancel": "Cancel",
+    "submit": "Turn off"
+  },
+  "newCodes": {
+    "title": "Create new recovery codes?",
+    "text": "Your current recovery codes stop working. Enter your password to go on.",
+    "password": "Password",
+    "cancel": "Cancel",
+    "submit": "Create new codes"
+  },
+  "devices": {
+    "title": "Devices",
+    "description": "Browsers, apps and extensions signed in to your account. Signing one out ends its access at once.",
+    "signedIn": "Signed in",
+    "signOutOthers": "Sign out all others",
+    "signOut": "Sign out",
+    "thisBrowser": "This browser",
+    "activeNow": "Active now",
+    "browserOn": "{{browser}} on {{os}}",
+    "unknownBrowser": "Unknown browser",
+    "unknownSystem": "an unknown system",
+    "onlyThis": "You are signed in only here.",
+    "loadFailed": "The devices could not be loaded. Reload the page to try again.",
+    "signOutFailed": "Signing out did not work. Try again."
+  },
+  "dateLocale": "en-GB",
+  "resetPassword": {
+    "title": "Set a new password",
+    "description": "For {{username}}. After this you will be signed out on all other devices.",
+    "secondFactorStaysOn": "Your second factor stays on.",
+    "newPassword": "New password",
+    "repeatPassword": "Repeat new password",
+    "submit": "Save password",
+    "saving": "Saving…",
+    "expiredTitle": "This link no longer works",
+    "expiredText": "Reset links work once and expire after 24 hours. Ask your admin for a new one.",
+    "backToSignIn": "Back to sign in",
+    "errors": {
+      "passwordRequired": "Enter a new password.",
+      "noMatch": "The two passwords are not the same.",
+      "generic": "The password could not be saved. Try again in a moment."
+    }
+  },
+  "accountNotice": {
+    "title": "Your account was changed",
+    "description": "This happened since you last signed in.",
+    "passwordResetTitle": "Your password was reset",
+    "passwordResetText": "An admin created a reset link for your account and a new password was set. If that was not you, tell your admin.",
+    "secondFactorOffTitle": "Your second factor was turned off",
+    "secondFactorOffText": "An admin turned it off, for example after a lost phone. Your password alone is now enough to sign in.",
+    "turnOn": "Turn on the second factor",
+    "continue": "Continue to Magnest",
+    "shownOnce": "This page is shown once."
   }
 }

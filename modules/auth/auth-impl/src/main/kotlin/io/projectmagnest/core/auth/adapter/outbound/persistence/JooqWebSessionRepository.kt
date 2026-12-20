@@ -49,6 +49,37 @@ class JooqWebSessionRepository(
         dsl.deleteFrom(WEB_SESSION).where(WEB_SESSION.ID.eq(id)).execute()
     }
 
+    override fun findByUser(userId: UUID): List<WebSession> =
+        dsl
+            .selectFrom(WEB_SESSION)
+            .where(WEB_SESSION.USER_ID.eq(userId))
+            .orderBy(WEB_SESSION.LAST_USED_AT.desc())
+            .fetch()
+            .map { it.toDomain() }
+
+    override fun deleteByUserExcept(
+        userId: UUID,
+        keep: UUID?,
+    ): Int =
+        dsl
+            .deleteFrom(WEB_SESSION)
+            .where(WEB_SESSION.USER_ID.eq(userId))
+            .apply { if (keep != null) and(WEB_SESSION.ID.ne(keep)) }
+            .execute()
+
+    override fun deleteOfUser(
+        id: UUID,
+        userId: UUID,
+    ): Boolean =
+        dsl
+            .deleteFrom(WEB_SESSION)
+            .where(WEB_SESSION.ID.eq(id))
+            .and(WEB_SESSION.USER_ID.eq(userId))
+            .execute() == 1
+
+    override fun deleteUnusedSince(before: Instant): Int =
+        dsl.deleteFrom(WEB_SESSION).where(WEB_SESSION.LAST_USED_AT.lt(before.atOffset(ZoneOffset.UTC))).execute()
+
     private fun WebSessionRecord.toDomain() =
         WebSession(
             id = id,

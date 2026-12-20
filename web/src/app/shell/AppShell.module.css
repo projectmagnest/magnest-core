@@ -1,0 +1,270 @@
+/* App shell from the PRD mockups (design/screens/signing-in/settings-security.html): side menu 220–240px. */
+.shell {
+  min-height: 100vh;
+  display: flex;
+  background: var(--bg);
+}
+
+.top {
+  display: none;
+}
+
+.side {
+  flex: 0 0 240px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-6) var(--space-4);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.sideLogo {
+  padding: 0 var(--space-3) var(--space-4);
+}
+
+.mainLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line-height);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.mainLink svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.mainLink:hover,
+.group summary:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.mainLink[aria-current='page'] {
+  background: var(--primary-soft);
+}
+
+.separator {
+  height: 1px;
+  margin: var(--space-3) var(--space-3) 0;
+  background: var(--border);
+}
+
+.group {
+  margin-top: var(--space-3);
+}
+
+.group summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line-height);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.group summary::-webkit-details-marker {
+  display: none;
+}
+
+.chevron {
+  display: flex;
+  transition: transform 0.15s;
+}
+
+.group[open] .chevron {
+  transform: rotate(90deg);
+}
+
+.groupLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+}
+
+.subLink {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.subLink:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.subLink[aria-current='page'] {
+  font-weight: 600;
+  color: var(--text);
+  background: var(--primary-soft);
+}
+
+.user {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.userRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--space-3);
+}
+
+.avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--secondary-soft);
+  color: var(--secondary);
+  font-size: var(--type-body-sm-size);
+  font-weight: 600;
+}
+
+.names {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.displayName {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.username {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line-height);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signOut {
+  margin-left: auto;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.signOut:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.signOut:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 40px var(--space-12);
+}
+
+.scrim {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .shell {
+    display: block;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: 56px;
+    padding: 0 var(--space-2);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .menuButton {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .side {
+    display: none;
+  }
+
+  .side.open {
+    display: flex;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 280px;
+    height: auto;
+    z-index: 3;
+  }
+
+  .sideLogo {
+    display: none;
+  }
+
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    background: rgb(4 6 12 / 62%);
+  }
+
+  .main {
+    padding: var(--space-6) var(--space-4);
+  }
+}

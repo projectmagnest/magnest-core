@@ -1,12 +1,13 @@
-package io.projectmagnest.core.setup.domain
+package io.projectmagnest.core.common.throttle
 
 import java.time.Duration
 import java.time.Instant
 
 /**
- * Wrong setup codes from one network address (CORE-START-4). After [FREE_ATTEMPTS] wrong codes in a row, each
- * further attempt has to wait: 30 seconds, then twice as long each time, up to 15 minutes. Counted per address, so a
- * stranger cannot block the owner; kept in memory, because a restart creates a new code anyway.
+ * Wrong attempts in a row from one place: setup codes per network address (CORE-START-4), passwords and second
+ * factor codes per account and network address (CORE-AUTH-2). After [FREE_ATTEMPTS] wrong attempts, each further
+ * attempt has to wait: 30 seconds, then twice as long each time, up to 15 minutes. Where the count is kept (memory or
+ * database) is up to the caller.
  */
 data class FailedAttempts(
     val count: Int,

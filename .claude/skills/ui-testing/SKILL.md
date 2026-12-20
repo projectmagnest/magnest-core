@@ -27,8 +27,17 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 - Use role-based locators and web-first assertions (`await expect(locator).toBeVisible()`), never fixed waits.
 - The server can be set up only once, so projects run in stages (`playwright.config.ts`): `setup-open.spec.ts`
   (desktop + phone, setup open, nothing submitted) → `first-start.spec.ts` (creates the admin, serial) →
-  `after-setup.spec.ts` (desktop + phone). Put new specs in the stage whose state they need (add a `testMatch`
-  if you add a file). Within a stage, tests are independent of each other and of order.
+  `after-setup.spec.ts` (desktop + phone) → `account.spec.ts` (serial; changes the admin's own second factor and
+  password, so it runs alone after everything else that signs in, and puts the account back). Put new specs in the
+  stage whose state they need (add a `testMatch` if you add a file). Within the parallel stages, tests are
+  independent of each other and of order.
+- Server-side steps (the admin command): run `<MAGNEST_E2E_COMPOSE> exec -T magnest magnest-admin ...` with `execSync`,
+  skipped without `MAGNEST_E2E_COMPOSE` (see `account.spec.ts`).
+- MSW: when the page changes server state (notices marked seen), let the handler call `fakeServer` again with the
+  new state, as the real server would; otherwise a refetch brings the old state back.
+- Authenticator codes: compute them in the test (`totp()` in `account.spec.ts`, `node:crypto`); a code works once,
+  so use the next 30-second step (`totp(secret, 1)`) for a second sign-in in the same half minute. After a click
+  that signs in, wait for the next page before `page.goto`, or the navigation races the cookie.
 - Run everything: `./gradlew :web:e2eTest` (builds the image, starts compose on port 18080, runs, tears down).
 - Against a running, freshly installed home server: `MAGNEST_E2E_URL=http://localhost:8080 pnpm e2e` in `web/`
   (reset first: `./gradlew :app:localReset`).

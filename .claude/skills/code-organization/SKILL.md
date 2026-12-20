@@ -39,6 +39,7 @@ adapter/inbound/rest/      <Thing>Controller : generated <Tag>Api (A6, A7, A9)
 adapter/inbound/facade/    implements the context's -api facade
 adapter/inbound/event/     @EventListener / @TransactionalEventListener for other contexts' events
 adapter/inbound/startup/   ApplicationRunner
+adapter/inbound/schedule/  @Scheduled jobs (scheduling is switched on in :app), which only call a use case
 adapter/outbound/persistence/  Jooq<Thing>Repository : port (A5); generated classes in .jooq
 adapter/outbound/<name>/   other outbound adapters: other contexts' facades, build info, files, clock...
 config/                    @Configuration: @Bean for every use case, @ConfigurationProperties, PublicEndpoint beans
@@ -53,10 +54,20 @@ allowed in `application`.
 - Call its `-api` facade interface (inject it). Never import its `domain`, `application`, `adapter` or `config` (A4).
 - Or publish/consume an event class defined in the publisher's `-api` (Spring `ApplicationEventPublisher`).
   Prefer events when the publisher should not know who reacts (e.g. `UserDeleted`).
-- No dependency cycles between contexts, also not through `-api` (A12). A cycle means: use an event instead.
+- No dependency cycles between contexts, also not through `-api` (A12). A cycle means: use an event instead, or
+  turn the dependency around: the context that needs something declares an interface in its own `-api`, and the
+  context that knows the answer provides the bean (e.g. `auth-api` `HttpsRequirement` and `ServerKeys`, implemented
+  by setup, because setup already depends on auth; like `PublicEndpoint`).
+- The users context cannot use `auth-api` (`auth-api` uses `users-api`, so that would be a cycle): an HTTP endpoint
+  about users' accounts that needs `PublicEndpoint`, `HttpsRequirement` or `MagnestPrincipal` lives in auth and calls a
+  users facade (e.g. reset links: auth's `PasswordController` → `users-api` `AccountRecoveryFacade`).
+- Code that drives several contexts at once without belonging to any (e.g. the admin command) lives in `:app` and
+  uses only `-api` facades.
 - Gradle: `implementation(project(":modules:<other>:<other>-api"))` in your `-impl` build file. Never another `-impl`.
   When your own `-api` types expose another context's `-api` types, the `-api` build file uses
   `api(project(...))` (e.g. `auth-api` → `users-api` for `MagnestPrincipal.user: UserSummary`).
+- `domain` uses only Kotlin, `java.*`, its own `-api` and `platform:common` (A2): `javax.crypto` is not allowed there;
+  use `platform:common` `crypto/Hmac` or put the crypto in an outbound adapter behind a port (auth's `SecretCipher`).
 - Your `domain` may not use the other context's types (A2): keep their ids as `UUID` (or your own value class)
   and convert in the use case or adapter. The facade call goes through a port in `application/port` with an
   outbound adapter (e.g. setup's `FirstAdminCreator` → `UsersFacadeFirstAdminCreator`).

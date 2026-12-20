@@ -28,6 +28,27 @@ class FakeUsersFacade : UsersFacade {
     }
 
     override fun findActiveUser(id: UserId): UserSummary? = null
+
+    override fun findAccountId(login: String): UserId? = null
+
+    override fun checkPassword(
+        login: String,
+        password: String,
+    ): UserSummary? = null
+
+    override fun findActiveUserByUsername(username: String): UserSummary? = null
+
+    override fun listActiveAdmins(): List<UserSummary> = emptyList()
+
+    override fun verifyPassword(
+        id: UserId,
+        password: String,
+    ): Boolean = false
+
+    override fun changePassword(
+        id: UserId,
+        newPassword: String,
+    ) = Unit
 }
 
 /** The auth context is not on the classpath of setup's component tests. */

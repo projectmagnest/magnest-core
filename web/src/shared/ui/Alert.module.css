@@ -5,6 +5,11 @@
   line-height: var(--type-body-sm-line-height);
 }
 
+.info {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
 .success {
   background: var(--success-soft);
   color: var(--success);
@@ -18,4 +23,28 @@
 .danger {
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.body {
+  color: var(--text);
+}
+
+.body p {
+  margin: 0;
+}
+
+.title {
+  display: block;
 }

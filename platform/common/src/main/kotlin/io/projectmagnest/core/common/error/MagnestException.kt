@@ -41,6 +41,15 @@ open class RuleViolationException(
     message: String,
 ) : MagnestException(code, message)
 
+/**
+ * The caller could not be signed in, e.g. a wrong login or password. HTTP 401. Not for "signed out": Spring
+ * Security answers that one itself.
+ */
+open class UnauthenticatedException(
+    code: String,
+    message: String,
+) : MagnestException(code, message)
+
 /** The caller is signed in but not allowed to do this. HTTP 403. */
 open class ForbiddenException(
     code: String,

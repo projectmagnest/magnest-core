@@ -29,6 +29,7 @@ io.projectmagnest.core.<context>
 │   ├── inbound/facade/         implementation of the context's -api facade
 │   ├── inbound/event/          listeners for other contexts' events
 │   ├── inbound/startup/        ApplicationRunners
+│   ├── inbound/schedule/       @Scheduled jobs that call a use case
 │   └── outbound/persistence/   jOOQ repositories implementing ports (+ generated jooq/ package)
 │       outbound/<other>/       other outbound adapters (build info, other contexts' facades, files)
 └── config/                     Spring @Configuration: creates use cases, declares PublicEndpoints, properties
@@ -51,7 +52,7 @@ io.projectmagnest.core.<context>
 | A9 | Top-level classes in `application.usecase` end with `UseCase`, `Command`, `Query` or `Result`; `@RestController`s end with `Controller`; top-level types in `application.port` are interfaces. | Predictable names. |
 | A10 | `-api` modules depend only on `-api` packages, `platform:common`, Kotlin and Java. | A contract has no implementation dependencies. |
 | A11 | Every class of a module lives under its root package (`io.projectmagnest.core.<context>` or `.<context>.api`). | No stray classes. |
-| A12 | No cycles between top-level packages of `io.projectmagnest.core` (checked in `:app`). | A cycle means two contexts are one, or one needs an event. |
+| A12 | No cycles between top-level packages of `io.projectmagnest.core` (checked in `:app`). | A cycle means two contexts are one, or one needs an event, or the dependency turned around (an interface in the needing context's `-api`, implemented by the other, like `HttpsRequirement` and `ServerKeys`). |
 
 ## Database
 

@@ -17,4 +17,22 @@ interface WebSessionRepository {
     )
 
     fun delete(id: UUID)
+
+    /** All sessions of a user, most recently used first. */
+    fun findByUser(userId: UUID): List<WebSession>
+
+    /** Deletes every session of [userId] except [keep] (if given). Returns how many. */
+    fun deleteByUserExcept(
+        userId: UUID,
+        keep: UUID?,
+    ): Int
+
+    /** Deletes the session [id] if it belongs to [userId]. Returns whether it did. */
+    fun deleteOfUser(
+        id: UUID,
+        userId: UUID,
+    ): Boolean
+
+    /** Deletes sessions last used before [before]. Returns how many. */
+    fun deleteUnusedSince(before: Instant): Int
 }

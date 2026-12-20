@@ -39,9 +39,15 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
    - The signed-in user in a controller: `@AuthenticationPrincipal principal: MagnestPrincipal` (`auth-api`).
      The client's address and HTTPS: `request.remoteAddr` and `request.isSecure` (already corrected for trusted
      proxies by `TrustedProxyFilter`); never read `X-Forwarded-*` yourself.
+   - Jobs on a timer: `adapter/inbound/schedule/<Thing>Job` with `@Scheduled(cron = "\${magnest.<context>.<x>-cron:...}")`
+     that only calls a use case (example: auth's `SignInCleanupJob`). `:app` switches scheduling on; component tests
+     call the job directly. Document the cron setting in `app/docs/configuration.md`.
    - Starting files or checks on startup: an `ApplicationRunner` or a bean that fails fast, plus a
      `FailureAnalyzer` in `META-INF/spring.factories` that tells the admin what to do (see setup's
-     `SecretKeyFailureAnalyzer`, storage's `MediaFolderFailureAnalyzer`).
+     `SecretKeyFailureAnalyzer`, storage's `MediaFolderFailureAnalyzer`). A setting check that must come before
+     the database or any other bean is a static `@Bean` `BeanFactoryPostProcessor` reading the `Environment`
+     (setup's `checkInstallationType`); never rely on the order in which beans are created, and never use `@Lazy`
+     to keep an order.
 8. **Wiring**: `config/<Context>ModuleConfiguration`: `@Bean` per use case; `PublicEndpoint` beans for public
    endpoints (everything else needs sign-in; state-changing calls also need the CSRF header, public or not); `@ConfigurationProperties` for settings (add them to
    `app/docs/configuration.md` and, for admins, `docker/.env.example`).
@@ -63,8 +69,23 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
   database (row locks, unique constraints, `INSERT ... ON CONFLICT`), not with in-memory locks. Example: setup's
   `lockForSetup()` (`SELECT ... FOR UPDATE`, `Propagation.MANDATORY`) in `CompleteSetupUseCase`. Facades of other
   contexts join the caller's transaction, so one use case can write to several schemas atomically.
-- **Throttling** (wrong codes, password guessing): count per network address with `NetworkAddress.attemptKey()`
-  (`platform:common`, IPv6 per /64) and answer with a `TooManyAttemptsException` subclass.
+- **Throttling** (wrong codes, password guessing): the rule is `platform:common` `FailedAttempts`; count per network
+  address with `NetworkAddress.attemptKey()` (IPv6 per /64) and answer with a `TooManyAttemptsException` subclass.
+  Check the wait **before** the secret. Counts that must survive a restart go to the database with a row lock
+  (auth's `JooqFailedSignInStore`); a failure that is counted and then thrown needs
+  `@Transactional(noRollbackFor = [...])` so the count is kept. In auth, wrap any secret check in
+  `CountFailedAttemptsUseCase.attempt(key, address) { check }`; asking a signed-in user for the password again goes
+  through `ConfirmPasswordUseCase` (counted like sign-in).
+- **Secrets at rest** (TOTP secrets and similar): encrypt with a key from `auth-api` `ServerKeys.derive("<context>.<purpose>")`
+  (HKDF from the server's secret key file, provided by setup), never with the key file itself; add the purpose to
+  `modules/setup/docs/secret-key.md`. One-time codes and tokens are stored as hashes instead.
+- **One-time links and tokens** (reset links, later invitations): 32 random bytes, Base64url, only the SHA-256
+  stored; use a link with one conditional `UPDATE … WHERE used_at IS NULL … RETURNING`; send tokens in request
+  bodies, never in API paths (users' `LinkToken`, `JooqOneTimeLinkRepository`).
+- **Admin commands** (things an admin runs on the server, never over the network): a `@Lazy @Component` in
+  `:app` `command/`, dispatched by `AdminCommandRunner` from `--magnest.command=<name>`; `magnest-admin <name> ...`
+  in the image (`docker/magnest-admin`). Command mode does not start the web server (`server.port=-1`) or the jobs.
+  Print only what the admin needs; return an exit code. See `app/docs/admin-command.md`.
 - **Texts**: user-facing text belongs to the web app's locale files; the server returns error codes.
 - **Logging**: SLF4J (`LoggerFactory.getLogger`), parameterized messages; INFO for lifecycle, WARN for
   recoverable problems, ERROR only when an admin must act.

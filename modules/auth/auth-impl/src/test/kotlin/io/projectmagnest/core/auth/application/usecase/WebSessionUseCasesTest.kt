@@ -3,19 +3,13 @@ package io.projectmagnest.core.auth.application.usecase
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.projectmagnest.core.auth.application.port.WebSessionRepository
-import io.projectmagnest.core.auth.domain.TokenHash
-import io.projectmagnest.core.auth.domain.WebSession
 import io.projectmagnest.core.users.api.Role
 import io.projectmagnest.core.users.api.UserId
 import io.projectmagnest.core.users.api.UserSummary
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.UUID
 
 @Tag("CORE-AUTH-3")
@@ -41,7 +35,8 @@ class WebSessionUseCasesTest {
         repository.sessions.values
             .single()
             .browser shouldBe "Firefox"
-        authenticate.execute(started.token.value) shouldBe AuthenticateWebSessionResult.SignedIn(user, renewed = false)
+        authenticate.execute(started.token.value) shouldBe
+            AuthenticateWebSessionResult.SignedIn(user, started.session.id, renewed = false)
     }
 
     @Test
@@ -54,7 +49,7 @@ class WebSessionUseCasesTest {
         val result = authenticate.execute(started.token.value)
 
         // then
-        result shouldBe AuthenticateWebSessionResult.SignedIn(user, renewed = true)
+        result shouldBe AuthenticateWebSessionResult.SignedIn(user, started.session.id, renewed = true)
         repository.sessions.values
             .single()
             .lastUsedAt shouldBe clock.now
@@ -101,37 +96,5 @@ class WebSessionUseCasesTest {
         authenticate.execute(null) shouldBe AuthenticateWebSessionResult.SignedOut
         authenticate.execute("garbage") shouldBe AuthenticateWebSessionResult.SignedOut
         end.execute("garbage")
-    }
-
-    private class MutableClock(
-        var now: Instant,
-    ) : Clock() {
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-
-        override fun withZone(zone: ZoneId): Clock = this
-
-        override fun instant(): Instant = now
-    }
-
-    private class InMemoryWebSessionRepository : WebSessionRepository {
-        val sessions = mutableMapOf<UUID, WebSession>()
-
-        override fun insert(session: WebSession) {
-            sessions[session.id] = session
-        }
-
-        override fun findByTokenHash(hash: TokenHash): WebSession? =
-            sessions.values.firstOrNull { it.tokenHash == hash }
-
-        override fun recordUse(
-            id: UUID,
-            at: Instant,
-        ) {
-            sessions.computeIfPresent(id) { _, session -> session.copy(lastUsedAt = at) }
-        }
-
-        override fun delete(id: UUID) {
-            sessions.remove(id)
-        }
     }
 }

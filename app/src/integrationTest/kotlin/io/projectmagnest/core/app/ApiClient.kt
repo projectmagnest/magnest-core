@@ -89,12 +89,20 @@ class ApiClient(
     }
 }
 
-/** Puts the database back to a server that was just installed: no users, no sessions, setup open. */
+/**
+ * Puts the database back to a server that was just installed: no users, no sessions, no counts of wrong attempts, no
+ * second factors, setup open.
+ */
 fun DataSource.resetToFreshInstallation() {
     connection.use { connection ->
         connection.createStatement().use {
             it.execute("TRUNCATE users.app_user CASCADE")
             it.execute("TRUNCATE auth.web_session")
+            it.execute("TRUNCATE auth.failed_sign_in")
+            it.execute("TRUNCATE auth.second_factor")
+            it.execute("TRUNCATE auth.recovery_code")
+            it.execute("TRUNCATE auth.pending_sign_in")
+            it.execute("TRUNCATE users.one_time_link, users.account_notice")
             it.execute("UPDATE setup.installation SET setup_completed_at = NULL")
         }
     }
@@ -111,3 +119,6 @@ fun DataSource.countUsers(): Int =
     }
 
 const val ADMIN_FORM = """{"username":"robin","displayName":"Robin","password":"secret","email":"robin@example.com"}"""
+
+/** Signs in the admin of [ADMIN_FORM]. */
+const val SIGN_IN_ROBIN = """{"login":"robin","password":"secret"}"""

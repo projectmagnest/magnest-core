@@ -1,0 +1,45 @@
+# Admin command
+
+[Back to app](index.md)
+
+Story: [CORE-AUTH-12](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/signing-in.md#core-auth-12-restore-access-for-a-locked-out-admin)
+(restore access for a locked-out admin).
+
+```bash
+docker compose exec magnest magnest-admin reset-admin <username>
+docker compose exec magnest magnest-admin reset-admin <username> --turn-off-second-factor
+```
+
+It prints the path of a [reset link](../../modules/users/docs/reset-links.md), for example
+`/reset-password/25gYBBqz…`, and when it expires (24 hours). The admin opens it at the address they use for Magnest:
+the server may not know the address it is reached at (reverse proxy, VPN), so it prints only the path. With
+`--turn-off-second-factor` the admin's second factor and recovery codes are deleted first; after signing in, the admin
+sees a notice and is offered to add it again.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Link printed. |
+| 1 | No active admin with that username (ignoring case). The admins are listed. |
+| 2 | Wrong usage (no username, more than one, unknown option). Usage and admins are printed. |
+
+The output is English text for the admin's terminal, like the server log; it is not user interface, so it is not
+in the web app's locale files.
+
+## How it works
+
+- `docker/magnest-admin` (in the image as `/usr/local/bin/magnest-admin`) starts the server's own jar again with
+  `--magnest.command=<command>` and the remaining arguments. It inherits the container's settings, so it uses the same
+  database and data folder.
+- `MagnestApplication.main` sees `--magnest.command` and calls `command/AdminCommandLine`: no banner, only warnings
+  logged, `--server.port=-1` (the web server is not started: nothing listens on a port, so the command cannot be
+  reached over the network), and `SchedulingConfiguration` is off (no jobs).
+- `AdminCommandRunner` (an `ApplicationRunner`, only with `magnest.command`) runs the command and returns its exit
+  code. Spring settings among the arguments (`--spring.x=…`, names with a dot) are not passed on to the command.
+- `ResetAdminCommand` uses only `-api` facades: `UsersFacade` (find the admin), `AuthApi`'s `SecondFactorFacade`
+  (turn off, adds the notice) and `AccountRecoveryFacade` (create the link).
+- The process needs the database and a second JVM (25 % of the container's memory) for a few seconds; the running
+  server is not touched.
+
+Tests: `AdminCommandIntegrationTest` (output, link works over HTTP, second factor off or kept, only admins, wrong
+usage, command mode starts no web server and no jobs); the E2E test in `account.spec.ts` runs the real script with
+`docker compose exec`.

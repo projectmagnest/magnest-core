@@ -7,7 +7,7 @@ interface SetupFacade {
 
     /**
      * Whether a request that sends a password must arrive over HTTPS (CORE-START-6): true on public servers.
-     * Signing in (CORE-AUTH-1) asks this too.
+     * The auth context gets the same answer through `auth-api`'s `HttpsRequirement`, provided by setup.
      */
     fun requiresHttps(): Boolean
 }

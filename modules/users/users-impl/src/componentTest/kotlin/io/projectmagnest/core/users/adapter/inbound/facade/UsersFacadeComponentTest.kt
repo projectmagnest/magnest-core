@@ -87,4 +87,52 @@ class UsersFacadeComponentTest(
         users.findActiveUser(admin.id).shouldBeNull()
         users.findActiveUser(UserId(UUID.randomUUID())).shouldBeNull()
     }
+
+    @Test
+    @Tag("CORE-AUTH-1")
+    fun `signing in works with username or email in any case`() {
+        // given
+        val admin = users.createFirstAdmin(NewAccount("Robin", "Robin", "secret", "Robin@Example.com"))
+
+        // then
+        users.checkPassword("ROBIN", "secret") shouldBe admin
+        users.checkPassword("robin@EXAMPLE.com", "secret") shouldBe admin
+        users.checkPassword("robin", "wrong").shouldBeNull()
+        users.checkPassword("nobody", "secret").shouldBeNull()
+        users.findAccountId("robin@example.com") shouldBe admin.id
+        users.findAccountId("nobody").shouldBeNull()
+    }
+
+    @Test
+    @Tag("CORE-AUTH-1")
+    fun `disabled and deleted accounts cannot sign in`() {
+        // given
+        val admin = users.createFirstAdmin(NewAccount("robin", "Robin", "secret", null))
+
+        // when disabled
+        dsl.execute("UPDATE users.app_user SET disabled_at = now() WHERE id = ?", admin.id.value)
+        // then
+        users.checkPassword("robin", "secret").shouldBeNull()
+
+        // when deleted
+        dsl.execute("UPDATE users.app_user SET disabled_at = NULL, deleted_at = now() WHERE id = ?", admin.id.value)
+        // then
+        users.checkPassword("robin", "secret").shouldBeNull()
+        users.findAccountId("robin") shouldBe admin.id
+    }
+
+    @Test
+    @Tag("CORE-AUTH-9")
+    fun `a changed password is stored as a new hash`() {
+        // given
+        val admin = users.createFirstAdmin(NewAccount("robin", "Robin", "old", null))
+
+        // when
+        users.changePassword(admin.id, "new password")
+
+        // then
+        users.verifyPassword(admin.id, "new password") shouldBe true
+        users.verifyPassword(admin.id, "old") shouldBe false
+        users.checkPassword("robin", "new password") shouldBe admin
+    }
 }

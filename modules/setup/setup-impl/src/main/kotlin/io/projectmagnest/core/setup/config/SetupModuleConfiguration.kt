@@ -17,9 +17,11 @@ import io.projectmagnest.core.setup.application.usecase.GetSetupStatusUseCase
 import io.projectmagnest.core.setup.application.usecase.RecordFirstStartUseCase
 import io.projectmagnest.core.setup.domain.InstallationSettings
 import io.projectmagnest.core.setup.domain.ServerSecretKey
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.env.Environment
 import java.time.Clock
 
 /**
@@ -29,7 +31,7 @@ import java.time.Clock
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(SetupProperties::class)
 class SetupModuleConfiguration {
-    /** Fails the start when the installation type is missing or wrong (CORE-START-2). */
+    /** The checked setting for the other beans; [checkInstallationType] already refused a wrong one. */
     @Bean
     fun installationSettings(properties: SetupProperties): InstallationSettings =
         InstallationSettings.fromSetting(properties.installationType)
@@ -82,4 +84,18 @@ class SetupModuleConfiguration {
         sessions: SessionStarter,
         clock: Clock,
     ) = CompleteSetupUseCase(access, repository, firstAdmin, sessions, clock)
+
+    companion object {
+        /**
+         * Fails the start when the installation type is missing or wrong (CORE-START-2), before any bean is created:
+         * a bean factory post-processor runs after the settings are read and before the database or anything else
+         * is used, whatever order the other beans are created in. Static, as Spring requires for post-processors.
+         */
+        @Bean
+        @JvmStatic
+        fun checkInstallationType(environment: Environment): BeanFactoryPostProcessor {
+            val raw = environment.getProperty("magnest.installation-type")
+            return BeanFactoryPostProcessor { InstallationSettings.fromSetting(raw) }
+        }
+    }
 }

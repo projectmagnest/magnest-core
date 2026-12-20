@@ -6,6 +6,7 @@ import io.projectmagnest.core.common.error.MagnestException
 import io.projectmagnest.core.common.error.NotFoundException
 import io.projectmagnest.core.common.error.RuleViolationException
 import io.projectmagnest.core.common.error.TooManyAttemptsException
+import io.projectmagnest.core.common.error.UnauthenticatedException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -70,6 +71,7 @@ class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {
             is NotFoundException -> HttpStatus.NOT_FOUND
             is ConflictException -> HttpStatus.CONFLICT
             is RuleViolationException -> HttpStatus.UNPROCESSABLE_CONTENT
+            is UnauthenticatedException -> HttpStatus.UNAUTHORIZED
             is ForbiddenException -> HttpStatus.FORBIDDEN
             is TooManyAttemptsException -> HttpStatus.TOO_MANY_REQUESTS
         }

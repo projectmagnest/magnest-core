@@ -1,8 +1,8 @@
 package io.projectmagnest.core.setup.application.usecase
 
+import io.projectmagnest.core.common.throttle.FailedAttempts
 import io.projectmagnest.core.setup.application.port.InstallationRepository
 import io.projectmagnest.core.setup.application.port.SetupAttemptStore
-import io.projectmagnest.core.setup.domain.FailedAttempts
 import io.projectmagnest.core.setup.domain.Installation
 import java.time.Clock
 import java.time.Instant

@@ -2,9 +2,12 @@
 
 [Back to documentation index](../../../docs/index.md)
 
-Status: **foundation built.** HTTP security rules, web sessions (cookie, 30 days idle), CSRF protection, "who am
-I" and signing out work. Signing in with a password (CORE-AUTH-1), the second factor and app tokens are not built
-yet; the only way to get a session today is creating the first admin (CORE-START-3).
+Status: **signing in, second factor, devices, password and reset links built.** HTTP security rules, web sessions (cookie, 30
+days idle), CSRF protection, "who am I", signing in with a password (CORE-AUTH-1), slowing down guessing
+(CORE-AUTH-2), signing out (CORE-AUTH-3), the second factor (CORE-AUTH-4, 5), recovery codes (CORE-AUTH-6), devices
+(CORE-AUTH-8), changing the password (CORE-AUTH-9), reset links (CORE-AUTH-10) and the admin command for a locked-out
+admin (CORE-AUTH-12, in `:app`) work. App tokens (CORE-AUTH-7) and reset links by email (CORE-AUTH-11) are not built
+yet.
 
 ## Responsibility
 
@@ -23,10 +26,12 @@ Postgres schema `auth`. Migrations: `auth-impl/src/main/resources/db/migration/a
 
 | Table | Purpose |
 | --- | --- |
-| `web_session` | One per signed-in browser; ends after 30 days without use. |
+| `web_session` | **Built.** One per signed-in browser; ends after 30 days without use. |
+| `failed_sign_in` | **Built.** Wrong attempts per login key and network address (IPv6 /64 counts as one), see [signing in](signing-in.md). |
+| `second_factor` | **Built.** The user's authenticator app: encrypted secret, when it was turned on, last used step, see [second factor](second-factor.md). |
+| `recovery_code` | **Built.** Single-use codes for a lost second factor (hash only). |
+| `pending_sign_in` | **Built.** The 5 minutes between a right password and the code. |
 | `access_token` | One per app or browser extension; revocable. |
-| `recovery_code` | Single-use codes for a lost second factor (hash only). |
-| `failed_sign_in` | Counts failed attempts per account and network address (IPv6 /64 counts as one). |
 
 ## Requirements
 
@@ -40,15 +45,25 @@ Based on: [Users and access](https://github.com/projectmagnest/magnest-prd/blob/
 
 | Topic | Where | Details |
 | --- | --- | --- |
-| HTTP security rules | `config/SecurityConfiguration` | `PublicEndpoint` beans are open, the rest of `/api` needs a session (401), static files are open. Stateless: no `HttpSession`. |
+| HTTP security rules | `config/SecurityConfiguration` | `PublicEndpoint` beans are open, the rest of `/api` needs a session (401), static files are open. Stateless: no `HttpSession`. Form login and HTTP Basic are off; the `AuthenticationManager` bean refuses every password check, so Spring Boot creates no generated `user` (and logs no "generated security password"). |
 | Web sessions | `domain/WebSession`, `domain/SessionToken`, `application/usecase/*WebSession*`, `adapter/outbound/persistence/JooqWebSessionRepository`, `adapter/inbound/rest/WebSessionAuthenticationFilter` | [web-session.md](web-session.md) |
 | CSRF | `SecurityConfiguration` (`csrf.spa()`), `adapter/inbound/rest/CsrfCookieFilter` | [web-session.md](web-session.md#csrf) |
 | "Who am I", sign out | `adapter/inbound/rest/SessionController` | `GET`/`DELETE /api/v1/auth/session` |
+| Signing in, slowing down guessing | `application/usecase/SignInUseCase`, `domain/LoginKey`, `domain/SignInErrors`, `adapter/outbound/persistence/JooqFailedSignInStore`, `adapter/outbound/users/UsersFacadePasswordChecker` | [signing-in.md](signing-in.md) |
+| HTTPS rule | `auth-api` `HttpsRequirement`, provided by setup | [signing-in.md](signing-in.md#why-httpsrequirement-lives-in-auth-api) |
+| Daily clean-up | `application/usecase/CleanUpSignInDataUseCase`, `adapter/inbound/schedule/SignInCleanupJob` | [signing-in.md](signing-in.md#daily-clean-up) |
+| Second factor, recovery codes | `domain/Totp`, `TotpSecret`, `RecoveryCode`, `SecondFactor`, `PendingSignIn`, `application/usecase/ManageSecondFactorUseCase`, `VerifySecondFactorUseCase`, `CompleteSignInUseCase`, `adapter/inbound/rest/SecondFactorController`, `SignInCookies`, `adapter/outbound/crypto/AesGcmSecretCipher` | [second-factor.md](second-factor.md) |
+| Counting wrong answers, asking the password again | `application/usecase/CountFailedAttemptsUseCase`, `ConfirmPasswordUseCase` | [signing-in.md](signing-in.md#slowing-down-guessing) |
+| Devices, change password | `domain/BrowserName`, `application/usecase/ManageDevicesUseCase`, `ChangePasswordUseCase`, `adapter/inbound/rest/DevicesController`, `PasswordController` | [devices-and-password.md](devices-and-password.md) |
+| Reset links, notices, second factor off for someone | `application/usecase/ResetPasswordWithLinkUseCase`, `SeeAccountNoticesUseCase`, `TurnOffSecondFactorForUserUseCase`, `adapter/inbound/facade/SecondFactorFacadeAdapter`, `config/AccountRecoveryConfiguration` | [devices-and-password.md](devices-and-password.md#setting-a-new-password-with-a-reset-link) |
+| Derived key for secrets | `auth-api` `ServerKeys`, provided by setup | [second-factor.md](second-factor.md#secret) |
+| Public endpoints | `config/AuthPublicEndpoints` | `POST /api/v1/auth/sign-in`, `…/sign-in/second-factor`, `…/sign-in/recovery-code`, `…/password-reset/check`, `…/password-reset` |
 | Facade | `adapter/inbound/facade/WebSessionFacadeAdapter` | `WebSessionFacade.startSession` for setup (and later sign in). |
 | Users | `adapter/outbound/users/UsersFacadeUserDirectory` | Looks up the session's user through `users-api`; a disabled or deleted user ends the session. |
 
-`auth-api` holds `PublicEndpoint`, `WebSessionFacade`, `SessionCookie` and `MagnestPrincipal` (the signed-in user
-as the Spring Security principal: `@AuthenticationPrincipal principal: MagnestPrincipal`). It depends on
+`auth-api` holds `PublicEndpoint`, `HttpsRequirement`, `ServerKeys`, `SecondFactorFacade`, `WebSessionFacade`, `SessionCookie` and
+`MagnestPrincipal` (the signed-in user and this request's session id as the Spring Security principal:
+`@AuthenticationPrincipal principal: MagnestPrincipal`). It depends on
 `users-api` for `UserSummary`.
 
 ## Notes for the implementation
@@ -62,10 +77,10 @@ as the Spring Security principal: `@AuthenticationPrincipal principal: MagnestPr
 
 | Level | Test | Covers |
 | --- | --- | --- |
-| Unit | `SessionTokenTest`, `WebSessionTest`, `WebSessionUseCasesTest` | Token format and hash, 30-day expiry, renewal, ending |
-| Component | `SessionControllerComponentTest` (`@AuthComponentTest`, `FakeUsersFacade`) | Real security chain: cookie sign-in, 401, CSRF cookie and header, sign out, expired and disabled users |
+| Unit | `SessionTokenTest`, `WebSessionTest`, `WebSessionUseCasesTest`, `SignInUseCaseTest`, `LoginKeyTest`, `CleanUpSignInDataUseCaseTest`, `TotpTest`, `TotpSecretTest`, `RecoveryCodeTest`, `BrowserNameTest`, `SecondFactorUseCasesTest`, `PasswordAndDevicesUseCasesTest`, `AccountRecoveryUseCasesTest` (fakes in `Fakes.kt`, `FakeAccountRecoveryFacade`) | Token format and hash, 30-day expiry, renewal, ending; sign-in answers, waits, keys, HTTPS rule, clean-up; RFC 6238 and 4648 test values, codes once, tolerance, recovery code format, browser names; turning on and off, code step, recovery codes, password change, devices |
+| Component | `SessionControllerComponentTest`, `SignInComponentTest`, `SignInCleanupComponentTest`, `SecondFactorComponentTest`, `PasswordAndDevicesComponentTest`, `AccountRecoveryComponentTest` (`@AuthComponentTest`, `AuthTestClient`, `FakeUsersFacade`, `FakeAccountRecoveryFacade`, `FakeHttpsRequirement`, `FakeServerKeys`) | Real security chain: cookie sign-in, 401, CSRF cookie and header, sign out, expired and disabled users; sign-in endpoint with PostgreSQL incl. 429 + `Retry-After` and parallel guesses; clean-up; every second factor, password and device endpoint incl. cookie attributes, `no-store`, encrypted storage, codes once, another user's device |
 | Architecture | `ArchitectureTest` (impl and api) | Rules A1 to A11 |
-| Integration | `app`: `FirstStartIntegrationTest` | Session from setup, "who am I", sign out over real HTTP |
+| Integration | `app`: `FirstStartIntegrationTest`, `SignInIntegrationTest`, `PublicFirstStartIntegrationTest`, `SecondFactorIntegrationTest`, `AdminCommandIntegrationTest` | Session from setup, "who am I", sign out; signing in with username/email, same answer for wrong logins, disabled account, count kept across a restart; HTTPS only on a public server; second factor with setup's real derived key, devices and password, against the contract; the admin command, its reset link and the notices |
 
 ## Endpoints
 
@@ -73,5 +88,12 @@ Spec: `api-spec/src/main/openapi/auth/auth.yaml`.
 
 | Method and path | Access | Result |
 | --- | --- | --- |
-| `GET /api/v1/auth/session` | Signed in | `SignedInUser`: id, username, display name, roles, `secureConnection`. 401 when signed out. |
+| `POST /api/v1/auth/sign-in` | Public, CSRF token | `SignInResult {status}` and the session cookie. `401 auth.wrong-login`, `429 auth.too-many-attempts`, `403 auth.https-required`. |
+| `POST /api/v1/auth/sign-in/second-factor`, `…/recovery-code` | Public, CSRF token, `magnest_sign_in` cookie | The code step, see [second factor](second-factor.md#signing-in-with-a-code). |
+| `GET /api/v1/auth/session` | Signed in | `SignedInUser`: id, username, display name, roles, `secondFactorEnabled`, `secureConnection`. 401 when signed out. |
 | `DELETE /api/v1/auth/session` | Signed in, CSRF token | 204; ends this browser's session and clears the cookie. |
+| `GET /api/v1/auth/second-factor`, `POST …/setup`, `…/confirm`, `…/turn-off`, `…/recovery-codes` | Signed in, CSRF token | [Second factor](second-factor.md) |
+| `POST /api/v1/auth/password` | Signed in, CSRF token | [Change the password](devices-and-password.md#changing-the-password) |
+| `POST /api/v1/auth/password-reset/check`, `POST /api/v1/auth/password-reset` | Public, CSRF token | [Reset link](devices-and-password.md#setting-a-new-password-with-a-reset-link) |
+| `POST /api/v1/auth/session/notices/{id}/seen` | Signed in, CSRF token | [Notices](devices-and-password.md#notices) |
+| `GET /api/v1/auth/devices`, `DELETE …/{id}`, `POST …/sign-out-others` | Signed in, CSRF token | [Devices](devices-and-password.md#devices) |

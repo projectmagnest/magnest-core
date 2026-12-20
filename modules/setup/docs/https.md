@@ -9,10 +9,12 @@ Story: [CORE-START-6](https://github.com/projectmagnest/magnest-prd/blob/main/fe
 | Installation | Plain HTTP | HTTPS |
 | --- | --- | --- |
 | `home` | Works. Admins see a hint that passwords are sent unencrypted. | Works. |
-| `public` | Setup refuses (`setup.https-required`, 403); the web app shows "Open this server over HTTPS". Signing in will refuse the same way (CORE-AUTH-1). | Works. |
+| `public` | Setup refuses (`setup.https-required`, 403); the web app shows "Open this server over HTTPS". Signing in refuses the same way (`auth.https-required`, CORE-AUTH-1). | Works. |
 
 `InstallationSettings.requiresHttps` decides it; `SetupFacade.requiresHttps()` gives other contexts the same
-answer. `GET /api/v1/setup` and `GET /api/v1/auth/session` report `secureConnection` so the web app can show
+answer. The auth context gets it through `auth-api`'s `HttpsRequirement`, which setup implements
+(`adapter/inbound/facade/InstallationHttpsRequirement`), because auth must not depend on setup (rule A12; see
+[signing in](../../../modules/auth/docs/signing-in.md#why-httpsrequirement-lives-in-auth-api)). `GET /api/v1/setup` and `GET /api/v1/auth/session` report `secureConnection` so the web app can show
 the right page or hint.
 
 ## Is this request secure?

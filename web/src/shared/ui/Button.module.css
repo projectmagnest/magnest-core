@@ -51,3 +51,34 @@
   color: var(--primary-hover);
   text-decoration: underline;
 }
+
+.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--bg);
+}
+
+.danger-outline {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.danger:hover:not(:disabled),
+.danger-outline:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.small {
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  font-size: 14px;
+}
+
+/* Small buttons stay 44px tall to the finger on touch screens. */
+@media (pointer: coarse) {
+  .small {
+    min-height: 44px;
+  }
+}

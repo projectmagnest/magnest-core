@@ -1,47 +1,67 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { ServerFacts, useServerInfo } from '@/features/server-info';
-import { useSignOut, useSignedInUser } from '@/features/signing-in';
-import { Alert, Button, Page } from '@/shared/ui';
+import { TURN_ON_PATH, useSignedInUser } from '@/features/signing-in';
+import { Alert, AppPage, Button } from '@/shared/ui';
 import styles from './HomePage.module.css';
 
 /**
- * Start page for a signed-in user until the library exists. Admins of a home server opened over plain HTTP see that
- * passwords are sent unencrypted (CORE-START-6); this banner moves to Admin › Users with user management.
+ * Library page for a signed-in user until the library exists (inside the app shell, which also signs out). Admins of
+ * a home server opened over plain HTTP see that passwords are sent unencrypted (CORE-START-6); this banner moves to
+ * Admin › Users with user management. Everyone without a second factor is advised to add one (CORE-AUTH-4); members
+ * can put that away in this browser, admins cannot.
  */
 export function HomePage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { data: user, isPending } = useSignedInUser();
+  const { data: user } = useSignedInUser();
   const { data: server } = useServerInfo();
-  const signOut = useSignOut();
-
-  if (isPending) return null;
-  if (!user) return <Navigate to="/sign-in" replace />;
+  if (!user) return null;
 
   const isAdmin = user.roles.includes('admin');
   const unencrypted = isAdmin && server?.installationType === 'home' && !user.secureConnection;
 
   return (
-    <Page title={t('home.title', { name: user.displayName })} description={t('home.description')}>
+    <AppPage title={t('home.title', { name: user.displayName })} description={<p>{t('home.description')}</p>}>
       {unencrypted && (
         <Alert tone="warning">
           <span className={styles['bannerTitle']}>{t('home.httpBannerTitle')}</span> {t('home.httpBanner')}
         </Alert>
       )}
+      {!user.secondFactorEnabled && <SecondFactorBanner userId={user.userId} isAdmin={isAdmin} />}
       {server && <ServerFacts info={server} />}
-      {signOut.isError && <Alert tone="danger">{t('home.signOutFailed')}</Alert>}
-      <div>
-        <Button
-          variant="secondary"
-          disabled={signOut.isPending}
-          onClick={() => {
-            signOut.mutate(undefined, { onSuccess: () => void navigate('/sign-in', { replace: true }) });
-          }}
-        >
-          {t('home.signOut')}
+    </AppPage>
+  );
+}
+
+const dismissedKey = (userId: string) => `magnest.second-factor-banner.dismissed.${userId}`;
+
+function SecondFactorBanner({ userId, isAdmin }: { userId: string; isAdmin: boolean }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [dismissed, setDismissed] = useState(() => !isAdmin && localStorage.getItem(dismissedKey(userId)) !== null);
+  if (dismissed) return null;
+
+  return (
+    <Alert tone="warning" title={isAdmin ? t('home.secondFactorAdminTitle') : t('home.secondFactorTitle')}>
+      <p>{isAdmin ? t('home.secondFactorAdminText') : t('home.secondFactorText')}</p>
+      <div className={styles['bannerActions']}>
+        <Button variant="secondary" size="small" onClick={() => void navigate(TURN_ON_PATH)}>
+          {t('home.secondFactorAdd')}
         </Button>
+        {!isAdmin && (
+          <Button
+            variant="quiet"
+            size="small"
+            onClick={() => {
+              localStorage.setItem(dismissedKey(userId), new Date().toISOString());
+              setDismissed(true);
+            }}
+          >
+            {t('home.secondFactorDismiss')}
+          </Button>
+        )}
       </div>
-    </Page>
+    </Alert>
   );
 }

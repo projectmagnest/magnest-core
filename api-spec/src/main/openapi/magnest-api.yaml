@@ -15,10 +15,46 @@ tags:
     description: The setup page that creates the first admin. Owned by the setup context.
   - name: auth
     description: Signing in and out, sessions. Owned by the auth context.
+  - name: second-factor
+    description: The signed-in user's second factor and recovery codes. Owned by the auth context.
+  - name: password
+    description: Changing the signed-in user's password, and setting a new one with a reset link. Owned by the auth context.
+  - name: devices
+    description: Browsers, apps and extensions the user is signed in on. Owned by the auth context.
 paths:
   /api/v1/server/info:
     $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1info'
   /api/v1/setup:
     $ref: './setup/setup.yaml#/paths/~1api~1v1~1setup'
+  /api/v1/auth/sign-in:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1sign-in'
+  /api/v1/auth/sign-in/second-factor:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1sign-in~1second-factor'
+  /api/v1/auth/sign-in/recovery-code:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1sign-in~1recovery-code'
+  /api/v1/auth/second-factor:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor'
+  /api/v1/auth/second-factor/setup:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor~1setup'
+  /api/v1/auth/second-factor/confirm:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor~1confirm'
+  /api/v1/auth/second-factor/turn-off:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor~1turn-off'
+  /api/v1/auth/second-factor/recovery-codes:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor~1recovery-codes'
+  /api/v1/auth/password:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1password'
+  /api/v1/auth/password-reset/check:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1password-reset~1check'
+  /api/v1/auth/password-reset:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1password-reset'
+  /api/v1/auth/devices:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1devices'
+  /api/v1/auth/devices/{deviceId}:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1devices~1{deviceId}'
+  /api/v1/auth/devices/sign-out-others:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1devices~1sign-out-others'
   /api/v1/auth/session:
     $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1session'
+  /api/v1/auth/session/notices/{noticeId}/seen:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1session~1notices~1{noticeId}~1seen'

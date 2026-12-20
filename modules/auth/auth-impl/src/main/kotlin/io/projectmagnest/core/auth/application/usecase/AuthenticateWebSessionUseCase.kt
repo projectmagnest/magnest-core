@@ -7,6 +7,7 @@ import io.projectmagnest.core.users.api.UserId
 import io.projectmagnest.core.users.api.UserSummary
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.util.UUID
 
 /**
  * Finds the signed-in user of a request from its session cookie. A session unused for 30 days ends here; so does
@@ -38,7 +39,7 @@ open class AuthenticateWebSessionUseCase(
         val (live, user) = active
         val recordUse = live.shouldRecordUse(now)
         if (recordUse) repository.recordUse(live.id, now)
-        return AuthenticateWebSessionResult.SignedIn(user, renewed = recordUse)
+        return AuthenticateWebSessionResult.SignedIn(user, live.id, renewed = recordUse)
     }
 }
 
@@ -52,6 +53,7 @@ sealed interface AuthenticateWebSessionResult {
     /** @property renewed use was recorded now; send the cookie again so the browser keeps it 30 more days. */
     data class SignedIn(
         val user: UserSummary,
+        val sessionId: UUID,
         val renewed: Boolean,
     ) : AuthenticateWebSessionResult
 }

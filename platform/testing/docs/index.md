@@ -9,7 +9,7 @@ Shared test infrastructure for the `componentTest` and `integrationTest` suites.
 | --- | --- |
 | `@ComponentTest` | Meta-annotation: `@SpringBootTest` of one module, MockMvc, profile `test`, PostgreSQL in Docker, component-test security, `magnest.installation-type=home`. |
 | `PostgresTestcontainerConfiguration` | `postgres:18-alpine` container connected through `@ServiceConnection`. One container per cached Spring context. |
-| `ComponentTestSecurityConfiguration` | Same contract as the real security (auth-impl): `PublicEndpoint` beans are open, everything else needs a user (401 otherwise). Use `@WithMockUser` for protected endpoints. |
+| `ComponentTestSecurityConfiguration` | Same contract as the real security (auth-impl): `PublicEndpoint` beans are open, everything else needs a user (401 otherwise); Spring Security's password check refused, no generated user. Use `@WithMockUser` for protected endpoints. |
 
 | `application-test.yml` | Profile `test`: data and media folders under `${java.io.tmpdir}/magnest-component-test/`, so modules that create files on start (secret key, media folder) work in component tests. |
 

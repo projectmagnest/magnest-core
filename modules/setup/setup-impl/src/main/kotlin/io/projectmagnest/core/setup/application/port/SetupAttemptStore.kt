@@ -1,6 +1,6 @@
 package io.projectmagnest.core.setup.application.port
 
-import io.projectmagnest.core.setup.domain.FailedAttempts
+import io.projectmagnest.core.common.throttle.FailedAttempts
 
 /** Wrong setup codes per network address (CORE-START-4). In memory; a restart forgets them with the old code. */
 interface SetupAttemptStore {

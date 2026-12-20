@@ -24,15 +24,23 @@ never loads anything from Google (PRD rule).
 
 | Component | UI kit | Notes |
 | --- | --- | --- |
-| `Page` | Login window, simplified | Centred panel with the logo. Full screen on small screens. Used by the start page. |
+| `Page` | Login window, simplified | Centred panel with the logo. Full screen on small screens. Pages outside the app shell: not found, server unreachable. |
+| `AppPage` | Page inside the app shell | Title (h1), muted description, content up to 760px wide. Every page inside `AppShell` (Library, Settings). |
 | `AuthWindow` | Login artwork | 1120×720 window (shorter on short screens; the form pane scrolls): logo, eyebrow, optional 48px icon, title, description, content, footer with version, release artwork on the right. Full screen without artwork up to 768px. Setup, recommendation, sign-in pages. |
-| `Button` | Button | Variants `primary` (teal, one per view), `secondary`, `quiet`; `block` for full width; 44px. |
+| `Button` | Button | Variants `primary` (teal, one per view), `secondary`, `quiet`, `danger` (confirms something destructive, in dialogs), `danger-outline` (offers it); `block` for full width; 44px, `size="small"` 36px (44px on touch screens) for actions in cards and lists. |
+| `Card` | Settings section | Surface, border, 16px radius, 24px padding; title in h3 size with an optional `aside` (tag or small button) on the right. Rendered as a labelled `section`. |
+| `Dialog` | Confirm dialog | Modal on a dimmed page, 480px: optional icon in a soft square, title, content. Focus moves in (first field) and back afterwards; Escape and a click outside call `onClose`. Render only while open. |
 | `TextField` | Input | Label, 44px input, hint or error (`aria-invalid`, `aria-describedby`); `mono` for codes. |
 | `Logo` | Logo | Temporary mark plus "Magnest" in Space Grotesk 600. |
 | `Tag` | Tag | Tones: primary, secondary, accent, success, warning, danger. |
-| `Alert` | Alert | Tones: success, warning, danger. `role="alert"` for danger. |
+| `Alert` | Alert | Tones: info (teal, e.g. account notices), success, warning, danger. `role="alert"` for danger. With `title`: the PRD banner look (icon, bold title, text in the normal text colour), e.g. "Shown only once". |
 
-Still to build as features need them: Checkbox, Toggle, Card, Tabs and the app shell with the sidebar. Build each to match the PRD mockup of the screen
+App shell (`src/app/shell/AppShell.tsx`, not in `shared/ui` because it uses the signing-in feature): side menu
+240px from the PRD settings mockups (logo, Library, "Settings" group, signed-in user with avatar initial, "username ·
+role" and the sign-out button at the bottom; Settings has Security and Devices); up to 768px a 56px top bar with a menu button that opens the menu over
+a scrim (Escape or choosing a page closes it). Only pages that exist are listed.
+
+Still to build as features need them: Checkbox, Toggle, Tabs. Build each to match the PRD mockup of the screen
 that needs it, add it to this table and export it from `src/shared/ui/index.ts`.
 
 ## Forms

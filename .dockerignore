@@ -1,3 +1,4 @@
-# Only the boot jar goes into the Docker build context.
+# Only the boot jar and the admin command script go into the Docker build context.
 *
 !app/build/libs/magnest.jar
+!docker/magnest-admin

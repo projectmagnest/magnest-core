@@ -7,11 +7,16 @@ import io.projectmagnest.core.users.api.UserId
 import io.projectmagnest.core.users.application.port.UserRepository
 import io.projectmagnest.core.users.domain.DisplayName
 import io.projectmagnest.core.users.domain.EmailAddress
+import io.projectmagnest.core.users.domain.StoredCredentials
 import io.projectmagnest.core.users.domain.User
 import io.projectmagnest.core.users.domain.Username
 import org.jooq.DSLContext
+import org.jooq.Record4
+import org.jooq.impl.DSL.lower
 import org.springframework.stereotype.Repository
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.util.UUID
 
 @Repository
 class JooqUserRepository(
@@ -75,6 +80,58 @@ class JooqUserRepository(
             createdAt = record.createdAt.toInstant(),
         )
     }
+
+    override fun findActiveByUsername(username: String): User? =
+        dsl
+            .select(APP_USER.ID)
+            .from(APP_USER)
+            .where(lower(APP_USER.USERNAME).eq(username.lowercase()))
+            .fetchOne(APP_USER.ID)
+            ?.let { findActive(UserId(it)) }
+
+    override fun findActiveAdmins(): List<User> =
+        dsl
+            .select(USER_ROLE.USER_ID)
+            .from(USER_ROLE)
+            .where(USER_ROLE.ROLE.eq(Role.ADMIN.dbValue()))
+            .fetch(USER_ROLE.USER_ID)
+            .mapNotNull { id -> id?.let { findActive(UserId(it)) } }
+
+    override fun findCredentials(id: UserId): StoredCredentials? =
+        dsl
+            .select(APP_USER.ID, APP_USER.PASSWORD_HASH, APP_USER.DISABLED_AT, APP_USER.DELETED_AT)
+            .from(APP_USER)
+            .where(APP_USER.ID.eq(id.value))
+            .fetchOne { record -> record.toCredentials() }
+
+    override fun updatePasswordHash(
+        id: UserId,
+        passwordHash: String,
+    ) {
+        dsl
+            .update(APP_USER)
+            .set(APP_USER.PASSWORD_HASH, passwordHash)
+            .where(APP_USER.ID.eq(id.value))
+            .execute()
+    }
+
+    override fun findCredentialsByLogin(login: String): StoredCredentials? {
+        val lowered = login.lowercase()
+        return dsl
+            .select(APP_USER.ID, APP_USER.PASSWORD_HASH, APP_USER.DISABLED_AT, APP_USER.DELETED_AT)
+            .from(APP_USER)
+            // Usernames cannot contain @, so a login matches at most one account (both are unique ignoring case).
+            .where(lower(APP_USER.USERNAME).eq(lowered))
+            .or(lower(APP_USER.EMAIL).eq(lowered))
+            .fetchOne { record -> record.toCredentials() }
+    }
+
+    private fun Record4<UUID?, String?, OffsetDateTime?, OffsetDateTime?>.toCredentials() =
+        StoredCredentials(
+            userId = UserId(value1()!!),
+            passwordHash = value2()!!,
+            active = value3() == null && value4() == null,
+        )
 
     private fun Role.dbValue(): String = name.lowercase()
 

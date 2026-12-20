@@ -51,7 +51,7 @@ class WebSessionAuthenticationFilter(
     }
 
     private fun signIn(result: AuthenticateWebSessionResult.SignedIn) {
-        val principal = MagnestPrincipal(result.user)
+        val principal = MagnestPrincipal(result.user, result.sessionId)
         val authorities = result.user.roles.map { SimpleGrantedAuthority("ROLE_${it.name}") }
         val context = SecurityContextHolder.createEmptyContext()
         context.authentication = UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities)

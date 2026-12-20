@@ -39,5 +39,12 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
       dependencies: ['first-start'],
     },
+    // Changes the admin's own account (second factor, password), so it runs alone, after everything that signs in.
+    {
+      name: 'account',
+      testMatch: /account\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['desktop', 'phone'],
+    },
   ],
 });

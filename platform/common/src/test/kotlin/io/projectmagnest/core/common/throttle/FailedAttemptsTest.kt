@@ -1,4 +1,4 @@
-package io.projectmagnest.core.setup.domain
+package io.projectmagnest.core.common.throttle
 
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -8,6 +8,7 @@ import java.time.Duration
 import java.time.Instant
 
 @Tag("CORE-START-4")
+@Tag("CORE-AUTH-2")
 class FailedAttemptsTest {
     private val now = Instant.parse("2026-12-19T10:00:00Z")
 

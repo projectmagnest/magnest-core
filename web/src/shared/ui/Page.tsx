@@ -8,7 +8,7 @@ interface PageProps {
   children?: ReactNode;
 }
 
-/** A simple centred page with the logo. The app shell with the sidebar comes with signing in. */
+/** A simple centred page with the logo, for pages outside the app shell (not found, server unreachable). */
 export function Page({ title, description, children }: PageProps) {
   return (
     <div className={styles.page}>

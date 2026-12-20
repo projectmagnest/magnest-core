@@ -2,8 +2,8 @@
 
 [Back to auth](index.md)
 
-Story: [CORE-AUTH-3](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/signing-in.md#core-auth-3-stay-signed-in) (stay signed in, sign out). Built ahead of signing in, because creating the first admin
-(CORE-START-3) signs them in.
+Story: [CORE-AUTH-3](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/signing-in.md#core-auth-3-stay-signed-in) (stay signed in, sign out). A session starts when the first admin is created (CORE-START-3) or
+when someone [signs in](signing-in.md) (CORE-AUTH-1).
 
 ## Rules
 
@@ -14,10 +14,14 @@ Story: [CORE-AUTH-3](https://github.com/projectmagnest/magnest-prd/blob/main/fea
 | Lifetime | Ends after **30 days without use**. Every use (recorded at most once a minute) moves the end, and the cookie is sent again with a fresh `Max-Age`. |
 | Ended | Expired, signed out, unknown token, or the user is disabled or deleted: the request is anonymous and the cookie is cleared. |
 | Sign out | `DELETE /api/v1/auth/session` deletes the row and clears the cookie. Other browsers stay signed in. |
-| Browser | The `User-Agent` (at most 200 characters) is kept, for the future "signed-in browsers" list. |
+| Sign out elsewhere | From Settings › Devices, one or all other sessions; changing the password ends all others; a new password from a reset link ends all of them ([devices and password](devices-and-password.md)). |
+| Browser | The `User-Agent` (at most 200 characters) is kept; the device list shows it as "Firefox on Windows" (`BrowserName`). |
 | Spring session | None: `SessionCreationPolicy.STATELESS`. The cookie is checked by `WebSessionAuthenticationFilter` on every request. |
 
-Authorities: `ROLE_ADMIN` and `ROLE_MEMBER`. The principal is `MagnestPrincipal` (`auth-api`).
+Authorities: `ROLE_ADMIN` and `ROLE_MEMBER`. The principal is `MagnestPrincipal` (`auth-api`): the user and the id
+of this request's session (`sessionId`), so "this browser" can be marked and kept.
+
+With the second factor on, the session starts only after the code step ([second factor](second-factor.md)).
 
 ## Table
 

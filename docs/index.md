@@ -19,8 +19,8 @@ This repository documents how they are built.
 | Context | Status | Documentation |
 | --- | --- | --- |
 | setup | Built: first start, setup page, setup code, secret key, HTTPS rules (CORE-START-1 to 6) | [modules/setup](modules/setup/index.md) |
-| users | First slice: accounts, roles, first admin | [modules/users](modules/users/index.md) |
-| auth | Foundation: security rules, web sessions, CSRF, sign out | [modules/auth](modules/auth/index.md) |
+| users | Accounts, roles, first admin, password changes, reset links, account notices | [modules/users](modules/users/index.md) |
+| auth | Signing in (CORE-AUTH-1 to 6, 8 to 10, 12): sessions, CSRF, slowing down guessing, second factor, recovery codes, devices, password, reset links | [modules/auth](modules/auth/index.md) |
 | content | Planned | [modules/content](modules/content/index.md) |
 | canvas | Planned | [modules/canvas](modules/canvas/index.md) |
 | sharing | Planned | [modules/sharing](modules/sharing/index.md) |
@@ -40,7 +40,7 @@ This repository documents how they are built.
 
 | Module | Documentation |
 | --- | --- |
-| `app`: the runnable server | [app](app/index.md), [configuration](app/configuration.md) |
+| `app`: the runnable server | [app](app/index.md), [configuration](app/configuration.md), [admin command](app/admin-command.md) |
 | `web`: React web app | [web](web/index.md), [structure](web/structure.md), [UI kit](web/ui-kit.md), [testing](web/testing.md) |
 | Docker image and Compose | [docker](docker/index.md) |
 

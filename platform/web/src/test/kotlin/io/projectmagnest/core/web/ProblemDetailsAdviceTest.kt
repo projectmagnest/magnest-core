@@ -4,6 +4,7 @@ import io.kotest.matchers.shouldBe
 import io.projectmagnest.core.common.error.ConflictException
 import io.projectmagnest.core.common.error.NotFoundException
 import io.projectmagnest.core.common.error.TooManyAttemptsException
+import io.projectmagnest.core.common.error.UnauthenticatedException
 import org.junit.jupiter.api.Test
 import java.time.Duration
 
@@ -22,6 +23,14 @@ class ProblemDetailsAdviceTest {
     @Test
     fun `maps a conflict to 409`() {
         advice.handle(ConflictException("users.username-taken", "Taken")).statusCode.value() shouldBe 409
+    }
+
+    @Test
+    fun `maps a failed sign-in to 401`() {
+        val response = advice.handle(UnauthenticatedException("auth.wrong-login", "Wrong login"))
+
+        response.statusCode.value() shouldBe 401
+        response.body!!.properties?.get("code") shouldBe "auth.wrong-login"
     }
 
     @Test

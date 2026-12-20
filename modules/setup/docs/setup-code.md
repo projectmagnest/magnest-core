@@ -22,7 +22,7 @@ Read it with `docker compose logs magnest`.
 | 12 characters from the Crockford base32 alphabet (no I, L, O, U), shown as `XXXX-XXXX-XXXX`, about 60 bits. | `domain/SetupCode` |
 | Checked ignoring case, spaces and hyphens; `O` is read as `0`, `I`/`L` as `1`. Compared in constant time. | `SetupCode.matches` |
 | Made on start, kept **only in memory**, new on every restart; never stored in the database. | `adapter/outbound/memory/RandomSetupCodeProvider` |
-| Wrong codes per network address: 5 free tries, then a wait of 30 s, doubling up to 15 min. IPv6 addresses count per /64. | `domain/FailedAttempts`, `adapter/outbound/memory/InMemorySetupAttemptStore` (at most 10,000 addresses) |
+| Wrong codes per network address: 5 free tries, then a wait of 30 s, doubling up to 15 min. IPv6 addresses count per /64. | `platform:common` `throttle/FailedAttempts` (shared with signing in), `adapter/outbound/memory/InMemorySetupAttemptStore` (at most 10,000 addresses) |
 | While waiting, every attempt is refused with `setup.too-many-attempts` (429), the `Retry-After` header and `retryAfterSeconds`. | `CheckSetupAccessUseCase.checkCode` |
 | A correct code clears the address's count. | |
 | Home servers ask for no code; the log says that setup is open. | `AnnounceSetupUseCase` |

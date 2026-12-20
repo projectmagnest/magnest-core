@@ -1,14 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
 import { useServerInfo } from '@/features/server-info';
-import { useSignedInUser } from '@/features/signing-in';
+import { TURN_ON_PATH, useSignedInUser } from '@/features/signing-in';
 import { AuthWindow, Button } from '@/shared/ui';
 import styles from './FirstStart.module.css';
 import { ShieldIcon } from './icons';
 
 /**
  * Shown right after the first admin is created: recommends the second factor, which can be skipped (CORE-START-3).
- * The second factor itself comes with CORE-AUTH-4; until then its button leads to a placeholder page.
  */
 export function ProtectAccountPage() {
   const { t } = useTranslation();
@@ -32,7 +31,7 @@ export function ProtectAccountPage() {
         <li>{t('protectAccount.duration')}</li>
       </ul>
       <div className={styles['actions']}>
-        <Button block onClick={() => void navigate('/settings/security')}>
+        <Button block onClick={() => void navigate(TURN_ON_PATH)}>
           {t('protectAccount.addSecondFactor')}
         </Button>
         <Button block variant="quiet" onClick={() => void navigate('/', { replace: true })}>

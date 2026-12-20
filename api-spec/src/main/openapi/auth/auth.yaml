@@ -4,6 +4,305 @@ info:
   title: Magnest API - auth
   version: 1.0.0
 paths:
+  /api/v1/auth/sign-in:
+    post:
+      operationId: signIn
+      tags: [auth]
+      summary: Sign in with a login and a password
+      description: |
+        Public, because nobody is signed in yet. Needs the CSRF token like every state-changing request.
+        The login is a username or an email address; upper and lower case make no difference (CORE-AUTH-1).
+        On success the response sets the session cookie, unless a second factor is still needed.
+
+        A wrong login, a wrong password and a disabled or deleted account all give the same answer, so nobody
+        can find out which users exist. After 5 wrong attempts in a row for one account from one network address,
+        each further attempt has to wait longer, up to 15 minutes; logins that do not exist are slowed down the
+        same way (CORE-AUTH-2). A public server accepts this only over HTTPS (CORE-START-6).
+
+        Error codes: `auth.wrong-login` (401), `auth.too-many-attempts` (429, with `Retry-After` and
+        `retryAfterSeconds`), `auth.https-required` (403).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInRequest'
+      responses:
+        '200':
+          description: The password was right. Either signed in, or a second factor code is needed next.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInResult'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/sign-in/second-factor:
+    post:
+      operationId: signInWithSecondFactor
+      tags: [auth]
+      summary: Finish signing in with an authenticator code
+      description: |
+        Public, needs the short-lived `magnest_sign_in` cookie that a right password set (`second-factor-required`)
+        and the CSRF token. Each code works only once (CORE-AUTH-5). Wrong codes are slowed down like wrong
+        passwords (CORE-AUTH-2). On success the session cookie is set.
+
+        Error codes: `auth.wrong-code` (401), `auth.sign-in-expired` (401: no or an expired password step, start
+        again), `auth.too-many-attempts` (429), `auth.https-required` (403).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequest'
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInResult'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/sign-in/recovery-code:
+    post:
+      operationId: signInWithRecoveryCode
+      tags: [auth]
+      summary: Finish signing in with a recovery code
+      description: |
+        Like the authenticator code step, with one of the recovery codes instead (CORE-AUTH-6). The code is used up.
+        Same error codes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequest'
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInResult'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/second-factor:
+    get:
+      operationId: getSecondFactor
+      tags: [second-factor]
+      summary: State of the signed-in user's second factor
+      responses:
+        '200':
+          description: Whether it is on, since when, and how many recovery codes are left.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecondFactorStatus'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/second-factor/setup:
+    post:
+      operationId: startSecondFactorSetup
+      tags: [second-factor]
+      summary: Start adding an authenticator app
+      description: |
+        Creates a new secret for the authenticator app (CORE-AUTH-4). It becomes active only after a right code is
+        sent to `confirm`; starting again replaces a secret that was not confirmed. Error codes:
+        `auth.second-factor-already-on` (409).
+      responses:
+        '200':
+          description: The secret, as a key to type in and as a URI for the QR code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecondFactorSetup'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/second-factor/confirm:
+    post:
+      operationId: confirmSecondFactor
+      tags: [second-factor]
+      summary: Turn the second factor on with a first code
+      description: |
+        Turns the second factor on if the code from the app is right (CORE-AUTH-4) and returns 10 recovery codes,
+        shown only this once (CORE-AUTH-6). Error codes: `auth.wrong-code` (422), `auth.no-second-factor-setup`
+        (409: start first), `auth.second-factor-already-on` (409), `auth.too-many-attempts` (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequest'
+      responses:
+        '200':
+          description: The second factor is on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryCodes'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/second-factor/turn-off:
+    post:
+      operationId: turnOffSecondFactor
+      tags: [second-factor]
+      summary: Turn the second factor off
+      description: |
+        Needs the password and either a current code from the app or a recovery code (CORE-AUTH-4). The recovery
+        codes stop working. Error codes: `auth.wrong-password` (422), `auth.wrong-code` (422),
+        `auth.second-factor-off` (409), `auth.too-many-attempts` (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnOffSecondFactorRequest'
+      responses:
+        '204':
+          description: The second factor is off.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/second-factor/recovery-codes:
+    post:
+      operationId: createRecoveryCodes
+      tags: [second-factor]
+      summary: Create a new set of recovery codes
+      description: |
+        Needs the password. The old set stops working (CORE-AUTH-6). Error codes: `auth.wrong-password` (422),
+        `auth.second-factor-off` (409), `auth.too-many-attempts` (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordConfirmation'
+      responses:
+        '200':
+          description: The new codes, shown only this once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryCodes'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/password:
+    post:
+      operationId: changePassword
+      tags: [password]
+      summary: Change the signed-in user's password
+      description: |
+        Needs the current password. The new one only must not be empty. Every other browser, app and extension of
+        the user is signed out; this browser stays signed in (CORE-AUTH-9). Error codes: `auth.wrong-password`
+        (422), `users.password-invalid` (422), `auth.too-many-attempts` (429).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Changed.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/password-reset/check:
+    post:
+      operationId: checkResetLink
+      tags: [password]
+      summary: Check a reset link before asking for the new password
+      description: |
+        Public. The token is the last part of the link `/reset-password/<token>`; it is sent in the body, never in an
+        API path, so it does not end up in logs. Answers whose account the link is for (CORE-AUTH-10). Error codes:
+        `users.link-invalid` (404: unknown, used, replaced by a newer link or older than 24 hours),
+        `auth.https-required` (403, public server over plain HTTP).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetLinkRequest'
+      responses:
+        '200':
+          description: The link works.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetLinkInfo'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/password-reset:
+    post:
+      operationId: resetPassword
+      tags: [password]
+      summary: Set a new password with a reset link
+      description: |
+        Public. Uses the link up (it works once), stores the new password, signs the user out everywhere and
+        forgets their wrong sign-in attempts. The second factor stays on. The user sees a notice after the next
+        sign-in (CORE-AUTH-10). Error codes: `users.link-invalid` (404), `users.password-invalid` (422),
+        `auth.https-required` (403).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '204':
+          description: The new password is set; sign in with it.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/devices:
+    get:
+      operationId: listDevices
+      tags: [devices]
+      summary: Where the signed-in user is signed in
+      description: |
+        Every signed-in browser (later also apps and extensions), most recently used first, the current one marked.
+        No location (CORE-AUTH-8).
+      responses:
+        '200':
+          description: The devices.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Device'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/devices/{deviceId}:
+    delete:
+      operationId: signOutDevice
+      tags: [devices]
+      summary: Sign out one device
+      description: Its access ends at once (CORE-AUTH-8). Error codes `auth.device-not-found` (404).
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          description: Id from the device list.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Signed out.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/devices/sign-out-others:
+    post:
+      operationId: signOutOtherDevices
+      tags: [devices]
+      summary: Sign out every device except this one
+      description: Their access ends at once (CORE-AUTH-8).
+      responses:
+        '204':
+          description: Signed out.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/auth/session:
     get:
       operationId: getCurrentSession
@@ -31,11 +330,189 @@ paths:
           description: Signed out.
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/session/notices/{noticeId}/seen:
+    post:
+      operationId: markNoticeSeen
+      tags: [auth]
+      summary: The signed-in user has read a notice
+      description: |
+        It is not returned again (shown once, CORE-AUTH-10). A notice that is unknown, someone else's or seen
+        already is ignored.
+      parameters:
+        - name: noticeId
+          in: path
+          required: true
+          description: Id from `SignedInUser.notices`.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Marked as seen.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
 components:
   schemas:
+    CodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: A 6-digit code from the authenticator app, or a recovery code. Spaces and dashes are ignored.
+          example: '123456'
+    SecondFactorStatus:
+      type: object
+      required: [enabled, recoveryCodesLeft]
+      properties:
+        enabled:
+          type: boolean
+          description: True when the second factor is on.
+        enabledAt:
+          type: string
+          format: date-time
+          description: When it was turned on. Missing when it is off.
+        recoveryCodesLeft:
+          type: integer
+          format: int32
+          description: Unused recovery codes. 0 when the second factor is off.
+    SecondFactorSetup:
+      type: object
+      required: [secret, otpauthUri]
+      properties:
+        secret:
+          type: string
+          description: The key in Base32, for typing it into the app by hand.
+          example: JBSWY3DPEHPK3PXP
+        otpauthUri:
+          type: string
+          description: The `otpauth://totp/...` URI that the QR code shows.
+    RecoveryCodes:
+      type: object
+      required: [codes]
+      properties:
+        codes:
+          type: array
+          description: The 10 recovery codes. They are shown only this once; the server keeps only hashes.
+          items:
+            type: string
+            example: hvue-n8ws
+    TurnOffSecondFactorRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          description: The account's password.
+        code:
+          type: string
+          description: A current code from the authenticator app. Either this or `recoveryCode`.
+        recoveryCode:
+          type: string
+          description: A recovery code, for someone who lost the phone. Either this or `code`.
+    PasswordConfirmation:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          description: The account's password.
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          format: password
+          description: The password now.
+        newPassword:
+          type: string
+          format: password
+          description: The new password. Must not be empty; no other rules.
+    ResetLinkRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: The last part of the reset link.
+    ResetLinkInfo:
+      type: object
+      required: [username, secondFactorEnabled]
+      properties:
+        username:
+          type: string
+          description: The account the link sets a new password for.
+        secondFactorEnabled:
+          type: boolean
+          description: True when the account's second factor is on; it stays on after the reset.
+    ResetPasswordRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          description: The last part of the reset link.
+        newPassword:
+          type: string
+          format: password
+          description: Must not be empty; no other rules.
+    Device:
+      type: object
+      required: [id, kind, lastUsedAt, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id for signing this device out.
+        kind:
+          type: string
+          description: '`browser` for now; apps and extensions come later.'
+          enum: [browser]
+        browserName:
+          type: string
+          description: Browser as read from its User-Agent, e.g. `Firefox`. Missing when unknown.
+          example: Firefox
+        osName:
+          type: string
+          description: Operating system as read from the User-Agent, e.g. `macOS`. Missing when unknown.
+          example: macOS
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: Last use, recorded at most once a minute.
+        current:
+          type: boolean
+          description: True for the browser that asks.
+    SignInRequest:
+      type: object
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          description: Username or email address. Upper and lower case make no difference.
+          example: robin
+        password:
+          type: string
+          format: password
+          description: The account's password.
+    SignInResult:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/SignInStatus'
+    SignInStatus:
+      type: string
+      description: |
+        `signed-in`: the session cookie is set. `second-factor-required`: the password was right, and the account
+        has a second factor; the code is asked for next (CORE-AUTH-5).
+      enum: [signed-in, second-factor-required]
     SignedInUser:
       type: object
-      required: [userId, username, displayName, roles, secureConnection]
+      required: [userId, username, displayName, roles, secondFactorEnabled, notices, secureConnection]
       properties:
         userId:
           type: string
@@ -52,11 +529,34 @@ components:
           description: Server roles. Every user is a member; some are also admins.
           items:
             $ref: '#/components/schemas/Role'
+        secondFactorEnabled:
+          type: boolean
+          description: True when the user's second factor is on. The web app recommends it otherwise (CORE-AUTH-4).
+        notices:
+          type: array
+          description: |
+            Changes to the account the user has not seen yet. The web app shows them once, right after signing in,
+            then marks them seen (CORE-AUTH-10). Usually empty.
+          items:
+            $ref: '#/components/schemas/AccountNotice'
         secureConnection:
           type: boolean
           description: |
             True when this request arrived over HTTPS. On a home server over plain HTTP the web app shows admins a
             hint that passwords are sent unencrypted (CORE-START-6).
+    AccountNotice:
+      type: object
+      required: [id, kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          description: |
+            `password-reset`: a new password was set with a reset link. `second-factor-off`: an admin turned the
+            second factor off.
+          enum: [password-reset, second-factor-off]
     Role:
       type: string
       description: A server role.

@@ -1,5 +1,6 @@
 package io.projectmagnest.core.setup.domain
 
+import io.projectmagnest.core.common.crypto.Hkdf
 import java.security.SecureRandom
 import java.util.Base64
 
@@ -13,6 +14,15 @@ class ServerSecretKey private constructor(
 ) {
     fun bytes(): ByteArray = bytes.copyOf()
 
+    /**
+     * A 32-byte key for one [purpose], derived with HKDF-SHA256 (RFC 5869; the secret key is the input key material,
+     * the purpose the info). Different purposes give unrelated keys; the secret key itself is never used directly.
+     */
+    fun derive(purpose: String): ByteArray {
+        require(purpose.isNotBlank()) { "A derived key needs a purpose" }
+        return Hkdf.sha256(bytes, SALT, purpose.toByteArray(Charsets.UTF_8), SIZE_BYTES)
+    }
+
     /** The text stored in the key file. */
     fun encoded(): String = Base64.getEncoder().encodeToString(bytes)
 
@@ -24,6 +34,7 @@ class ServerSecretKey private constructor(
 
     companion object {
         const val SIZE_BYTES = 32
+        private val SALT = "magnest-server-key".toByteArray(Charsets.UTF_8)
         private val random = SecureRandom()
 
         fun generate(): ServerSecretKey = ServerSecretKey(ByteArray(SIZE_BYTES).also(random::nextBytes))

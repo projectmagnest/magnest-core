@@ -25,8 +25,9 @@ reverse-proxy rules. It also answers public questions about the server, such as 
 | Installation type | `domain/InstallationSettings`, `config/SetupModuleConfiguration` | [installation-type.md](installation-type.md) |
 | Installation record | `application/usecase/RecordFirstStartUseCase`, `adapter/inbound/startup/FirstStartRecorder`, `adapter/outbound/persistence/JooqInstallationRepository` | Written once on the first start; later starts keep it (CORE-START-1). |
 | Server secret key | `domain/ServerSecretKey`, `application/usecase/EnsureSecretKeyUseCase`, `adapter/outbound/file/FileSecretKeyStore` | [secret-key.md](secret-key.md) |
+| Derived keys for auth | `ServerSecretKey.derive`, `adapter/inbound/facade/SecretKeyServerKeys` (`auth-api` `ServerKeys`) | [secret-key.md](secret-key.md#derived-keys) |
 | First admin | `application/usecase/CompleteSetupUseCase`, `CheckSetupAccessUseCase`, `adapter/inbound/rest/SetupController` | [first-admin.md](first-admin.md) |
-| Setup code | `domain/SetupCode`, `domain/FailedAttempts`, `CheckSetupAccessUseCase`, `adapter/outbound/memory/*` | [setup-code.md](setup-code.md) |
+| Setup code | `domain/SetupCode`, `platform:common` `throttle/FailedAttempts`, `CheckSetupAccessUseCase`, `adapter/outbound/memory/*` | [setup-code.md](setup-code.md) |
 | HTTPS and reverse proxies | `domain/InstallationSettings.refusesConnection`, `platform:web` `TrustedProxyFilter` | [https.md](https.md) |
 | Startup message | `application/usecase/AnnounceSetupUseCase`, `FirstStartRecorder` | Logs whether setup is open, and the setup code on public servers. |
 | Server info | `application/usecase/GetServerInfoUseCase`, `adapter/inbound/rest/ServerInfoController` | `GET /api/v1/server/info`, public. |
@@ -70,7 +71,7 @@ difference never blocks the user (see [versioning](../../../api-spec/docs/versio
 
 | Level | Test | Covers |
 | --- | --- | --- |
-| Unit | `InstallationSettingsTest`, `RecordFirstStartUseCaseTest`, `GetServerInfoUseCaseTest`, `InvalidInstallationTypeFailureAnalyzerTest`, `SetupCodeTest`, `FailedAttemptsTest`, `ServerSecretKeyTest`, `FileSecretKeyStoreTest`, `SecretKeyFailureAnalyzerTest`, `CompleteSetupUseCaseTest`, `SetupStatusAndAnnouncementTest` | Domain rules, use cases with fakes (`Fakes.kt`) |
+| Unit | `InstallationSettingsTest`, `RecordFirstStartUseCaseTest`, `GetServerInfoUseCaseTest`, `InvalidInstallationTypeFailureAnalyzerTest`, `SetupCodeTest`, `ServerSecretKeyTest`, `FileSecretKeyStoreTest`, `SecretKeyFailureAnalyzerTest`, `CompleteSetupUseCaseTest`, `SetupStatusAndAnnouncementTest` | Domain rules, use cases with fakes (`Fakes.kt`) |
 | Component | `ServerInfoControllerComponentTest`, `JooqInstallationRepositoryComponentTest`, `SetupControllerComponentTest`, `PublicSetupControllerComponentTest` | REST adapter with security and CSRF, jOOQ against PostgreSQL; other contexts faked (`FakeOtherContexts.kt`) |
 | Architecture | `ArchitectureTest` (impl and api) | Rules A1 to A11 |
 | Unit (`app`) | `DockerComposeTest` | Compose file: database not reachable from the network, data in volumes, media folder setting, only the installation type required |
@@ -85,5 +86,4 @@ CORE-START-1 to CORE-START-6. Based on
 
 ## Next
 
-- Signing in with a password (CORE-AUTH-1) replaces the sign-in placeholder the setup page leads to.
 - "Add a second factor" on the recommendation page links to the security settings placeholder until CORE-AUTH-4.

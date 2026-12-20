@@ -8,6 +8,8 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.security.authentication.AuthenticationManager
+import org.springframework.security.authentication.ProviderNotFoundException
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
@@ -27,9 +29,24 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  *   session is never created.
  * - CSRF: every state-changing request, public ones included, needs the token from the `XSRF-TOKEN` cookie in the
  *   `X-XSRF-TOKEN` header (Spring Security's single-page-app mode).
+ * - Spring Security's own password check is not used: [noPasswordAuthentication] refuses it.
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
+    /**
+     * Magnest checks passwords itself (sign-in use cases, Argon2id, slowing down guessing). Without any
+     * `AuthenticationManager`, Spring Boot would create an in-memory user `user` with a random password and log it
+     * on every start: a second way in, if form login or HTTP Basic were ever switched on. This one refuses every
+     * request to check a password, and its presence makes Spring Boot leave that user out.
+     */
+    @Bean
+    fun noPasswordAuthentication(): AuthenticationManager =
+        AuthenticationManager {
+            throw ProviderNotFoundException(
+                "Magnest does not use Spring Security's password check.",
+            )
+        }
+
     @Bean
     fun securityFilterChain(
         http: HttpSecurity,

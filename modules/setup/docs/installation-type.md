@@ -22,7 +22,10 @@ Two layers refuse to start:
 
 1. **Docker Compose** fails before any container starts, with the message
    `Add MAGNEST_INSTALLATION_TYPE=home or MAGNEST_INSTALLATION_TYPE=public to .env next to compose.yaml`.
-2. **The server** fails while creating the `InstallationSettings` bean (`InvalidInstallationTypeException`).
+2. **The server** fails before it creates any bean, so before the database or anything else is used, whatever
+   order the other beans would start in (`InvalidInstallationTypeException`). The check is a bean factory
+   post-processor (`SetupModuleConfiguration.checkInstallationType`); a normal bean would run only when its turn
+   comes, which another context's early bean could change.
    `InvalidInstallationTypeFailureAnalyzer` (registered in `META-INF/spring.factories`) prints what to add.
    This check runs before the database is used.
 
@@ -30,4 +33,4 @@ Two layers refuse to start:
 
 - `setup-api`: `InstallationType` (`HOME`, `PUBLIC`, with `settingValue`).
 - `setup-impl`: `domain/InstallationSettings.fromSetting(raw)`, `config/SetupProperties`,
-  `config/SetupModuleConfiguration.installationSettings()`, `config/InvalidInstallationTypeFailureAnalyzer`.
+  `config/SetupModuleConfiguration.checkInstallationType()` and `installationSettings()`, `config/InvalidInstallationTypeFailureAnalyzer`.

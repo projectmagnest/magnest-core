@@ -38,7 +38,9 @@ the happy path across contexts.
   endpoints: `@WithMockUser`. Public ones must be declared as `PublicEndpoint` beans, otherwise expect 401.
 - POST/PUT/PATCH/DELETE need CSRF (403 otherwise). Prefer the real flow: GET once, send the `XSRF-TOKEN` cookie
   back as cookie and `X-XSRF-TOKEN` header. spring-security-test's `csrf()` works too, but it replaces the token
-  repository in the cached context, so never use it in a module that also tests the CSRF cookie (auth).
+  repository in the cached context, so never use it in a module that also tests the CSRF cookie (auth). In auth,
+  `AuthTestClient` (componentTest root) is such a browser: it keeps cookies, does the CSRF flow and has `appCode()`
+  for TOTP codes.
 - Several `Set-Cookie` headers: `header { string(...) }` checks only the first; read
   `response.getHeaders("Set-Cookie")` and assert with kotest.
 - A module whose own security chain is under test (auth) uses its own annotation without the component-test
@@ -55,7 +57,16 @@ the happy path across contexts.
   `@Import(PostgresTestcontainerConfiguration::class)`; call with `ApiClient` (`app/src/integrationTest/.../ApiClient.kt`:
   keeps cookies, sends the CSRF header, `Reply.shouldMatchContract`) on `@LocalServerPort`.
 - The whole app shares one database per Spring context: start tests that need a fresh installation with
-  `dataSource.resetToFreshInstallation()`.
+  `dataSource.resetToFreshInstallation()` (add every new table that holds users' data to it).
+- Integration tests see only the `-api` modules at compile time (the `-impl` modules are runtime only): compute
+  what you need yourself (`totpCode()` in `Totp.kt`).
+- Start order: a check that must run before the database is proven with a bean registered first by an
+  initializer that opens a connection (`StartupIntegrationTest`).
+- Admin commands: call the command bean with a `PrintStream` to check output and exit code, and start command mode
+  once with `AdminCommandLine.start(args)` plus the Testcontainers database settings to check that no web server and
+  no jobs run (`AdminCommandIntegrationTest`).
+- A use case of auth that calls a users facade gets `FakeAccountRecoveryFacade`-style fakes in both unit tests and
+  component tests (the users context is not on auth's component-test classpath).
 - Two requests at the same moment: run them on two threads with a `CountDownLatch` and assert the set of
   statuses (`FirstStartIntegrationTest`).
 - A restart: start a second application with `SpringApplicationBuilder(...).run("--prop=value", ...)` (command line

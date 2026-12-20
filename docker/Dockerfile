@@ -15,6 +15,8 @@ COPY --from=extract /work/extracted/dependencies/ ./
 COPY --from=extract /work/extracted/spring-boot-loader/ ./
 COPY --from=extract /work/extracted/snapshot-dependencies/ ./
 COPY --from=extract /work/extracted/application/ ./
+# Server commands for admins: docker compose exec magnest magnest-admin ... (CORE-AUTH-12).
+COPY --chmod=755 docker/magnest-admin /usr/local/bin/magnest-admin
 USER magnest
 EXPOSE 8080
 VOLUME ["/var/lib/magnest/data", "/var/lib/magnest/media"]

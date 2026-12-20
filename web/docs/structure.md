@@ -5,7 +5,7 @@
 ```
 web/src
 ├── main.tsx               entry: global styles, i18n, <App/>
-├── app/                   App (providers), router, query client, app-wide pages (not found)
+├── app/                   App (providers), router, query client, app-wide pages (not found), shell/ (side menu)
 ├── features/<feature>/    one folder per feature: first-start, signing-in, home, server-info, ...
 │   ├── index.ts           public surface: the only file other code imports
 │   ├── <Name>Page.tsx     pages (routes)
@@ -38,8 +38,9 @@ web/src
 - **Routing**: one entry per page in `app/router.tsx` (`routes` is exported for tests). Every route sits inside
   `SetupGate` (`features/first-start`): while setup is open it sends every address to `/setup`; on a public
   server over plain HTTP it shows the "HTTPS required" page instead.
-- **Signed-in user**: `useSignedInUser()` from `@/features/signing-in` (`null` when signed out, from
-  `GET /api/v1/auth/session`). Pages that need a user redirect to `/sign-in` when it is `null`.
+- **Signed-in pages** sit inside `RequireSignedIn` (`@/features/signing-in`), which sends a signed-out browser to
+  `/sign-in` and remembers the address (`location.state.from`), and inside `AppShell` (side menu). Pages read the
+  user with `useSignedInUser()` (`null` when signed out, from `GET /api/v1/auth/session`) and can rely on it there.
 - **CSRF**: the API client adds `X-XSRF-TOKEN` from the `XSRF-TOKEN` cookie to every POST, PUT, PATCH and DELETE;
   nothing to do in features.
 - **Styles**: CSS Modules next to the component, using only token variables (`var(--surface)`), never raw colours.
@@ -50,9 +51,14 @@ web/src
 
 | Path | Page | Feature |
 | --- | --- | --- |
-| `/` | Start page: welcome, HTTP hint for admins on a home server, server facts, sign out | `home` |
+| `/` | Library (start page until the library exists): welcome, HTTP hint for admins on a home server, second factor recommendation, server facts. In the app shell. | `home` |
 | `/setup` | Create the first admin (with setup code on public servers) | `first-start` |
 | `/setup/protect-account` | Recommends a second factor right after setup ("Skip for now") | `first-start` |
-| `/sign-in` | Placeholder until CORE-AUTH-1 | `signing-in` |
-| `/settings/security` | Placeholder until CORE-AUTH-4 | `signing-in` |
+| `/sign-in` | Sign in with username or email and password; wait after wrong attempts (CORE-AUTH-1, 2) | `signing-in` |
+| `/sign-in/second-factor`, `/sign-in/recovery-code` | The code step after a right password (CORE-AUTH-5, 6) | `signing-in` |
+| `/settings/security` | Second factor on/off, recovery codes, change password (CORE-AUTH-4, 6, 9). In the app shell. | `signing-in` |
+| `/settings/security/second-factor` | Add an authenticator app, then the recovery codes (CORE-AUTH-4, 6). In the app shell. | `signing-in` |
+| `/settings/devices` | Signed-in browsers, sign out one or all others (CORE-AUTH-8). In the app shell. | `signing-in` |
+| `/reset-password/:token` | Set a new password with a reset link; "link no longer works" when used or expired (CORE-AUTH-10). Public. | `signing-in` |
+| `/notice` | Shown once after signing in when the account was changed (password reset, second factor turned off). `RequireSignedIn` sends signed-in users with open notices here first. Outside the app shell. | `signing-in` |
 | `*` | Not found | `app` |

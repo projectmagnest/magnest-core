@@ -32,4 +32,17 @@ class ServerSecretKeyTest {
 
         key.toString() shouldNotContain key.encoded()
     }
+
+    @Test
+    @Tag("CORE-AUTH-4")
+    fun `derived keys are stable per purpose and unrelated between purposes`() {
+        val key = ServerSecretKey.generate()
+        val sameKey = ServerSecretKey.decode(key.encoded())
+
+        key.derive("totp-secret").size shouldBe 32
+        key.derive("totp-secret") shouldBe sameKey.derive("totp-secret")
+        key.derive("totp-secret") shouldNotBe key.derive("other")
+        key.derive("totp-secret") shouldNotBe key.bytes()
+        key.derive("totp-secret") shouldNotBe ServerSecretKey.generate().derive("totp-secret")
+    }
 }

@@ -17,6 +17,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.web.server.context.WebServerApplicationContext
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpHeaders
 import org.testcontainers.postgresql.PostgreSQLContainer
 import javax.sql.DataSource
 
@@ -72,6 +73,26 @@ class PublicFirstStartIntegrationTest(
         }
         browser.post("/api/v1/setup", withCode(setupCode(output))).status shouldBe 201
         browser.get("/api/v1/auth/session").body shouldContain "\"secureConnection\":true"
+    }
+
+    @Test
+    @Tag("CORE-START-6")
+    @Tag("CORE-AUTH-1")
+    fun `signing in works only over HTTPS`(output: CapturedOutput) {
+        // given
+        throughHttpsProxy().post("/api/v1/setup", withCode(setupCode(output))).status shouldBe 201
+
+        // then
+        ApiClient(port).post("/api/v1/auth/sign-in", SIGN_IN_ROBIN).run {
+            status shouldBe 403
+            body shouldContain "auth.https-required"
+            shouldMatchContract("/api/v1/auth/sign-in", Request.Method.POST)
+        }
+        throughHttpsProxy().post("/api/v1/auth/sign-in", SIGN_IN_ROBIN).run {
+            status shouldBe 200
+            headers[HttpHeaders.SET_COOKIE].orEmpty().single { it.startsWith("magnest_session=") } shouldContain
+                "Secure"
+        }
     }
 
     @Test

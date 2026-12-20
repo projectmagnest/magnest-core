@@ -1,6 +1,7 @@
 package io.projectmagnest.core.users.domain
 
 import io.projectmagnest.core.common.error.ConflictException
+import io.projectmagnest.core.common.error.NotFoundException
 import io.projectmagnest.core.users.api.Role
 import io.projectmagnest.core.users.api.UserId
 import java.time.Instant
@@ -27,3 +28,6 @@ data class User(
 /** The first admin can be created only once. */
 class AdminExistsException :
     ConflictException("users.admin-exists", "An admin exists already; the first admin cannot be created again.")
+
+/** No active user with this id (unknown, disabled or deleted). */
+class UserNotFoundException : NotFoundException("users.user-not-found", "No such active user.")

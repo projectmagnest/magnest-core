@@ -1,0 +1,21 @@
+.page {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.description {
+  color: var(--text-muted);
+}
+
+.description p {
+  margin: 0;
+}

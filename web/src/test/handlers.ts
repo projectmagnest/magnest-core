@@ -14,7 +14,23 @@ export const admin: Schemas['SignedInUser'] = {
   username: 'robin',
   displayName: 'Robin',
   roles: ['admin', 'member'],
+  secondFactorEnabled: false,
+  notices: [],
   secureConnection: false,
+};
+
+export const secondFactorOff: Schemas['SecondFactorStatus'] = { enabled: false, recoveryCodesLeft: 0 };
+
+export const secondFactorOn: Schemas['SecondFactorStatus'] = {
+  enabled: true,
+  enabledAt: '2026-12-19T10:00:00Z',
+  recoveryCodesLeft: 7,
+};
+
+/** A well-known example key, as the setup step returns it. */
+export const totpSetup: Schemas['SecondFactorSetup'] = {
+  secret: 'JBSWY3DPEHPK3PXP',
+  otpauthUri: 'otpauth://totp/Magnest%3Arobin?secret=JBSWY3DPEHPK3PXP&issuer=Magnest',
 };
 
 export const homeServer: Schemas['ServerInfo'] = {
@@ -23,17 +39,24 @@ export const homeServer: Schemas['ServerInfo'] = {
   installationType: 'home',
 };
 
-/** A fake Magnest server for page tests: setup status, signed-in user (or nobody) and server info. */
+/**
+ * A fake Magnest server for page tests: setup status, signed-in user (or nobody), server info and the user's second
+ * factor (a new one always gets [totpSetup]).
+ */
 export function fakeServer({
   setup = openHomeSetup,
   user = null,
   info = homeServer,
+  secondFactor = secondFactorOff,
 }: {
   setup?: Schemas['SetupStatus'];
   user?: Schemas['SignedInUser'] | null;
   info?: Schemas['ServerInfo'];
+  secondFactor?: Schemas['SecondFactorStatus'];
 } = {}) {
   server.use(
+    http.get('*/api/v1/auth/second-factor', () => HttpResponse.json(secondFactor)),
+    http.post('*/api/v1/auth/second-factor/setup', () => HttpResponse.json(totpSetup)),
     http.get('*/api/v1/setup', () => HttpResponse.json(setup)),
     http.get('*/api/v1/server/info', () => HttpResponse.json(info)),
     http.get('*/api/v1/auth/session', () =>

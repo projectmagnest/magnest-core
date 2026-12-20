@@ -10,9 +10,10 @@ Docker Compose is the one official way to run Magnest
 | `docker/Dockerfile` | Image from the boot jar: Temurin 25 JRE on Alpine, layered (dependencies change rarely), runs as user `magnest`, health check on `/actuator/health/liveness`. |
 | `docker/compose.yaml` | Magnest + PostgreSQL 18. The database is only on an internal network without published ports. Volumes for data, media and the database. |
 | `docker/compose.e2e.yaml` | Overrides for E2E tests: database in memory. |
+| `docker/magnest-admin` | Admin commands inside the container, e.g. `docker compose exec magnest magnest-admin reset-admin <username>`. See [admin command](../../app/docs/admin-command.md). |
 | `docker/compose.dev.yaml` | Local development only: PostgreSQL on `127.0.0.1:5433`, project `magnest-dev`. See [running locally](../../app/docs/running-locally.md). |
 | `docker/.env.example` | Settings for admins. Copy to `docker/.env` (ignored by git). |
-| `.dockerignore` | Only `app/build/libs/magnest.jar` enters the build context. |
+| `.dockerignore` | Only `app/build/libs/magnest.jar` and `docker/magnest-admin` enter the build context. |
 
 ## Build and run
 
@@ -28,6 +29,10 @@ On the first start the log says that setup is open; on a public server it also s
 (`docker compose logs magnest`). Behind a reverse proxy set `MAGNEST_TRUSTED_PROXIES` to the proxy's address or
 network, so Magnest sees HTTPS and the real client addresses (see
 [HTTPS and reverse proxies](../../modules/setup/docs/https.md)).
+
+An admin who can no longer sign in (forgotten password, lost phone) gets a reset link with
+`docker compose exec magnest magnest-admin reset-admin <username> [--turn-off-second-factor]`
+([admin command](../../app/docs/admin-command.md)).
 
 ## Volumes
 

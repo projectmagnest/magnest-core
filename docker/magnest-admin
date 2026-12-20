@@ -1,0 +1,15 @@
+#!/bin/sh
+# Server commands for admins, run inside the Magnest container (CORE-AUTH-12):
+#   docker compose exec magnest magnest-admin reset-admin <username> [--turn-off-second-factor]
+# Starts the server's jar once with --magnest.command=<command>: same settings and database as the running server,
+# but its web server is not started and nothing listens on a port. See app/docs/admin-command.md.
+set -eu
+if [ "$#" -eq 0 ]; then
+    echo "Usage: magnest-admin reset-admin <username> [--turn-off-second-factor]"
+    exit 2
+fi
+command="$1"
+shift
+cd /opt/magnest
+exec java -XX:MaxRAMPercentage=25 -XX:TieredStopAtLevel=1 \
+    org.springframework.boot.loader.launch.JarLauncher "--magnest.command=$command" "$@"

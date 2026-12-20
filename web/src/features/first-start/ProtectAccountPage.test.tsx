@@ -26,13 +26,13 @@ describe('ProtectAccountPage', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('leads to the security settings for the second factor', async () => {
+  it('CORE-START-3: leads to adding the second factor', async () => {
     fakeServer({ setup: completed, user: admin });
     const { router } = renderApp('/setup/protect-account');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add a second factor' }));
 
-    expect(await screen.findByRole('heading', { name: 'Second factor' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/settings/security');
+    expect(await screen.findByRole('heading', { name: 'Add a second factor' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/settings/security/second-factor');
   });
 });

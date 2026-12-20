@@ -5,6 +5,8 @@ import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.security.authentication.AuthenticationManager
+import org.springframework.security.authentication.ProviderNotFoundException
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
@@ -15,9 +17,18 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  * the real configuration in auth-impl: [PublicEndpoint] beans are open, every other request needs a
  * signed-in user, and CSRF is on (single-page-app mode, like the real one). Use `@WithMockUser`
  * (spring-security-test) for endpoints that need a user and `with(csrf())` for state-changing requests.
+ * Like auth's, it refuses Spring Security's password check, so Spring Boot creates no generated user.
  */
 @TestConfiguration(proxyBeanMethods = false)
 class ComponentTestSecurityConfiguration {
+    @Bean
+    fun componentTestNoPasswordAuthentication(): AuthenticationManager =
+        AuthenticationManager {
+            throw ProviderNotFoundException(
+                "Magnest does not use Spring Security's password check.",
+            )
+        }
+
     @Bean
     fun componentTestSecurityFilterChain(
         http: HttpSecurity,
