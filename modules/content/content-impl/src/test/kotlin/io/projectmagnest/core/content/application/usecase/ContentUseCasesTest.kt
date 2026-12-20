@@ -7,17 +7,20 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifyOrder
 import io.projectmagnest.core.common.paging.Page
 import io.projectmagnest.core.common.paging.PageRequest
 import io.projectmagnest.core.content.application.port.CollectionRepository
 import io.projectmagnest.core.content.application.port.ContentCleanupRepository
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.application.port.ItemRepository
+import io.projectmagnest.core.content.application.port.TrashRepository
 import io.projectmagnest.core.content.domain.Collection
 import io.projectmagnest.core.content.domain.CollectionEntry
 import io.projectmagnest.core.content.domain.CollectionName
 import io.projectmagnest.core.content.domain.CollectionNotFoundException
 import io.projectmagnest.core.content.domain.CollectionRef
+import io.projectmagnest.core.content.domain.DeletedImages
 import io.projectmagnest.core.content.domain.Duplicate
 import io.projectmagnest.core.content.domain.Grid
 import io.projectmagnest.core.content.domain.ImageFile
@@ -28,8 +31,11 @@ import io.projectmagnest.core.content.domain.LibraryCounts
 import io.projectmagnest.core.content.domain.Neighbours
 import io.projectmagnest.core.content.domain.NewImage
 import io.projectmagnest.core.content.domain.PreviewNotFoundException
+import io.projectmagnest.core.content.domain.TrashDates
+import io.projectmagnest.core.content.domain.TrashPeriod
 import io.projectmagnest.core.storage.api.ConversionFormat
 import io.projectmagnest.core.storage.api.FileContent
+import io.projectmagnest.core.storage.api.FileRelease
 import io.projectmagnest.core.storage.api.FileVariant
 import io.projectmagnest.core.storage.api.ImageFormat
 import io.projectmagnest.core.storage.api.ImageUploads
@@ -57,6 +63,7 @@ class ContentUseCasesTest {
     private val files = mockk<StoredFiles>(relaxed = true)
     private val received = ReceivedImage(UUID.randomUUID(), "ab", 5, ImageFormat.PNG, 10, 20, false)
     private val file = ImageFile(UUID.randomUUID(), ImageKind.PNG, 10, 20, 5, false, false)
+    private val period = TrashPeriod(14)
     private val image = ImageItem(UUID.randomUUID(), owner, "Moon", null, "moon.png", null, file, now)
 
     private fun upload(
@@ -126,7 +133,7 @@ class ContentUseCasesTest {
         every { collections.exists(owner, id) } returns true
         val times = slot<Map<UUID, Instant>>()
         every { collections.addItems(owner, id, capture(times)) } returns true
-        val useCase = CollectionsUseCase(collections, listings, clock)
+        val useCase = CollectionsUseCase(collections, listings, period, clock)
 
         useCase.add(owner, id, listOf(CollectionEntry(a, earlier), CollectionEntry(b, now.plusSeconds(60))))
         times.captured shouldBe mapOf(a to earlier, b to Instant.parse("2026-12-01T10:00:00.123456Z"))
@@ -146,7 +153,7 @@ class ContentUseCasesTest {
         every { collections.find(owner, id) } returns null
         every { collections.update(owner, id, any(), any()) } returns false
         every { collections.trash(owner, id, any()) } returns false
-        val useCase = CollectionsUseCase(collections, listings, clock)
+        val useCase = CollectionsUseCase(collections, listings, period, clock)
 
         shouldThrow<CollectionNotFoundException> { useCase.get(owner, id) }
         shouldThrow<CollectionNotFoundException> { useCase.update(owner, id, CollectionCommand("Skies", null)) }
@@ -168,7 +175,7 @@ class ContentUseCasesTest {
         every { items.collectionsOf(image.id) } returns listOf(CollectionRef(skies, "Skies"))
         every { listings.neighbours(image, Grid.Library) } returns Neighbours(null, UUID(0, 1))
         every { collections.exists(owner, skies) } returns false
-        val useCase = ItemsUseCase(items, listings, collections, clock)
+        val useCase = ItemsUseCase(items, listings, collections, period, clock)
 
         useCase.get(owner, image.id, Grid.Library).neighbours.next shouldBe UUID(0, 1)
         useCase.get(owner, image.id, null).neighbours shouldBe Neighbours.NONE
@@ -181,7 +188,14 @@ class ContentUseCasesTest {
         every { items.countInCollections(owner, setOf(image.id)) } returns 1
         useCase.countInCollections(owner, listOf(image.id, image.id)) shouldBe 1
         useCase.trash(owner, listOf(image.id))
-        verify { items.trash(owner, setOf(image.id), Instant.parse("2026-12-01T10:00:00.123456Z")) }
+        val movedAt = Instant.parse("2026-12-01T10:00:00.123456Z")
+        verify {
+            items.trash(
+                owner,
+                setOf(image.id),
+                TrashDates(movedAt, Instant.parse("2026-12-15T10:00:00.123456Z")),
+            )
+        }
     }
 
     @Test
@@ -227,18 +241,54 @@ class ContentUseCasesTest {
     }
 
     @Test
-    fun `the trash is emptied in batches after 30 days and a removed account takes everything`() {
+    @Tag("CORE-TRASH-5")
+    fun `what is due leaves the trash in batches with its files released, and a removed account takes everything`() {
         val cleanup = mockk<ContentCleanupRepository>(relaxed = true)
-        val cutoff = now.minus(PurgeContentUseCase.TRASH_KEPT)
-        every { cleanup.deleteItemsTrashedBefore(cutoff, 500) } returnsMany listOf(500, 500, 3)
-        every { cleanup.deleteCollectionsTrashedBefore(cutoff, 500) } returns 2
-        val useCase = PurgeContentUseCase(cleanup, clock)
+        val release = mockk<FileRelease>(relaxed = true)
+        val (f1, f2) = UUID.randomUUID() to UUID.randomUUID()
+        every { cleanup.deleteItemsDue(now, 500) } returnsMany
+            listOf(DeletedImages(500, setOf(f1)), DeletedImages(500, emptySet()), DeletedImages(3, setOf(f2)))
+        every { cleanup.deleteCollectionsDue(now, 500) } returns 2
+        val useCase = PurgeContentUseCase(cleanup, release, clock)
 
         useCase.purgeTrash() shouldBe PurgeContentResult(1003, 2)
+        verify(exactly = 1) { release.releaseIfUnused(listOf(StoredFileId(f1))) }
+        verify(exactly = 1) { release.releaseIfUnused(listOf(StoredFileId(f2))) }
         useCase.purgeOwner(owner)
         verify { cleanup.deleteEverythingOf(owner) }
 
         every { items.filesInUse(setOf(file.fileId)) } returns setOf(file.fileId)
         FileUsageUseCase(items, { emptyMap() }).inUse(setOf(file.fileId)) shouldBe setOf(file.fileId)
+    }
+
+    @Test
+    @Tag("CORE-TRASH-4")
+    fun `deleting forever releases the files after the rows, and a failing release does not undo it`() {
+        val trash = mockk<TrashRepository>(relaxed = true)
+        val release = mockk<FileRelease>()
+        val useCase = TrashUseCase(trash, items, files, release, period)
+        every { trash.deleteImages(owner, setOf(image.id)) } returns setOf(file.fileId)
+        every { release.releaseIfUnused(any()) } throws IllegalStateException("disk gone")
+
+        useCase.deleteImagesForever(owner, listOf(image.id))
+        verifyOrder {
+            trash.deleteImages(owner, setOf(image.id))
+            release.releaseIfUnused(listOf(StoredFileId(file.fileId)))
+        }
+
+        every { trash.deleteImagesOf(owner, 500) } returnsMany
+            listOf(DeletedImages(500, emptySet()), DeletedImages(1, emptySet()))
+        every { trash.deleteCollectionsOf(owner, 500) } returnsMany listOf(500, 0)
+        useCase.empty(owner)
+        verify(exactly = 2) { trash.deleteImagesOf(owner, 500) }
+        verify(exactly = 2) { trash.deleteCollectionsOf(owner, 500) }
+
+        every { trash.deleteCollection(owner, image.id) } returns false
+        shouldThrow<CollectionNotFoundException> { useCase.deleteCollectionForever(owner, image.id) }
+        every { trash.findImage(owner, image.id) } returns null
+        shouldThrow<ItemNotFoundException> { useCase.image(owner, image.id) }
+        shouldThrow<ItemNotFoundException> { useCase.preview(owner, image.id, FileVariant.SMALL) }
+        shouldThrow<IllegalArgumentException> { useCase.preview(owner, image.id, FileVariant.STORED) }
+        useCase.summary(owner).period.days shouldBe 14
     }
 }

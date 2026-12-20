@@ -62,8 +62,9 @@ at `../magnest-docs`). The mockups are the visual target; match them.
   `@/shared/lib`; add new ones there instead of copying them between features.
 - Long lists (`<Thing>Page` answers): `usePagedQuery` (`@/shared/api`) with every filter in the query key and a
   debounced search, `LoadMore` (`@/shared/ui`) at the end; no client-side sorting or filtering of paged data.
-- Content pages (images, collections, item view) build on `@/features/library`: `ImageGrid` for any grid (it brings
-  selection, "…" menu, bar, dialogs), the hooks in its `api.ts`, `useImageActions` for trash/remove with their
+- Content pages (images, collections, item view, trash) build on `@/features/library`: `ImageGrid` for any grid of
+  the library (it brings selection, "…" menu, bar, dialogs); a grid with other actions or other links (the trash)
+  composes `Masonry`, `GridTile` (`to`, `preview`, `badge`) and `useGridSelection` instead of copying them, the hooks in its `api.ts`, `useImageActions` for trash/remove with their
   messages, `itemPath`/`gridPath`. Do not copy them into another feature. Actions on a thing: a `Menu` ("…");
   short outcomes and "Undo": `useToast()` (one message, survives navigation); an "Undo" calls `useUndo()` (plain
   calls), never a `useMutation` of a page that may be gone by then (TanStack drops `mutate` callbacks after unmount).

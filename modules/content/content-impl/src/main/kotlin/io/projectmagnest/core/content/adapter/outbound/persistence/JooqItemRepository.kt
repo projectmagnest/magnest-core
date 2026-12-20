@@ -9,6 +9,7 @@ import io.projectmagnest.core.content.domain.CollectionRef
 import io.projectmagnest.core.content.domain.Duplicate
 import io.projectmagnest.core.content.domain.ImageItem
 import io.projectmagnest.core.content.domain.NewImage
+import io.projectmagnest.core.content.domain.TrashDates
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.countDistinct
 import org.jooq.impl.DSL.greatest
@@ -136,11 +137,12 @@ class JooqItemRepository(
     override fun trash(
         owner: UUID,
         ids: Set<UUID>,
-        now: Instant,
+        dates: TrashDates,
     ) {
         dsl
             .update(ITEM)
-            .set(ITEM.DELETED_AT, now.utc())
+            .set(ITEM.DELETED_AT, dates.deletedAt.utc())
+            .set(ITEM.PURGE_AT, dates.purgeAt.utc())
             .where(ITEM.ID.`in`(ids))
             .and(ITEM.OWNER_ID.eq(owner))
             .and(ITEM.DELETED_AT.isNull)
@@ -154,6 +156,7 @@ class JooqItemRepository(
         dsl
             .update(ITEM)
             .setNull(ITEM.DELETED_AT)
+            .setNull(ITEM.PURGE_AT)
             .where(ITEM.ID.`in`(ids))
             .and(ITEM.OWNER_ID.eq(owner))
             .and(ITEM.DELETED_AT.isNotNull)

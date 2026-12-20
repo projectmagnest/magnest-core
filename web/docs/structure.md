@@ -6,7 +6,7 @@
 web/src
 ├── main.tsx               entry: global styles, i18n, <App/>
 ├── app/                   App (providers), router, query client, app-wide pages (not found), shell/ (side menu)
-├── features/<feature>/    one folder per feature: first-start, signing-in, user-management, library, collections, item-view, saving-images, server-info, ...
+├── features/<feature>/    one folder per feature: first-start, signing-in, user-management, library, collections, item-view, saving-images, trash, server-info, ...
 │   ├── index.ts           public surface: the only file other code imports
 │   ├── <Name>Page.tsx     pages (routes)
 │   ├── components/        components used only by this feature (optional)
@@ -27,12 +27,19 @@ web/src
 - **Features are isolated.** Import another feature only through its `index.ts` (ESLint
   `no-restricted-imports`). Shared code goes to `shared/`, never into another feature.
 - Feature folder names follow the PRD feature names in kebab case (`signing-in`, `user-management`).
-- **Content features** build on `library`: it owns the image grid (`ImageGrid`: columns, selection, "…" menu, bar),
+- **Content features** build on `library`: it owns the image grid (`ImageGrid`: columns, selection, "…" menu, bar;
+  its building blocks `Masonry`, `GridTile` (with its own link, preview URL and a `badge`) and `useGridSelection` for
+  grids with other actions, like the trash),
   the content hooks (`api.ts`: grids, counts, collections, items, and `useUndo` for "Undo" from a message), the
   collection chooser, download choices, `useImageActions` (trash, remove from a collection, each with its message)
-  and the paths (`itemPath`, `gridPath`). `collections` and `item-view` import them from `@/features/library`;
+  and the paths (`itemPath`, `gridPath`). `collections`, `item-view` and `trash` import them from `@/features/library`;
   `library` never imports them, so there is no cycle. Content mutations invalidate everything under `['content']`
   without waiting, so a page can leave a collection or image it just moved to the trash before it is loaded again.
+- **Trash** (`trash`, CORE-TRASH-2 to 4): its queries live under `['content', 'trash']`, so moving anything to the
+  trash or restoring it refreshes the trash too. Images in the trash use their own preview URL
+  (`/api/v1/trash/items/{id}/preview/{size}`); restoring goes through `useUndo` (`useTrashActions`), so the message
+  with "Open" still works after the page is gone. Days left are whole days rounded up (`trashDays.ts`), highlighted
+  from 3 on.
 - **Saving images** (`saving-images`, CORE-IMG-1 to 7) sits around every page of the app shell: `SavingProvider`
   (inside `ToastProvider`) owns the hidden file input, paste and drop on the whole page (with the drop overlay), the
   save popup (`SaveDialog`), the upload queue (`UploadManager` in `uploads.ts`, three files at a time, read with
@@ -88,6 +95,8 @@ web/src
 | `/collections` | Collections: Unsorted first, large entries or tiles (remembered per browser), New collection (CORE-COL-1, 2, 3). | `collections` |
 | `/collections/unsorted` | Unsorted: images in no collection (CORE-COL-8). | `collections` |
 | `/collections/:collectionId` | One collection: grid, Edit, Move to trash with "Undo", remove images (CORE-COL-4 to 7). | `collections` |
+| `/trash?tab=images\|collections` | Trash: images and collections on tabs with numbers, last deleted first, days left, Restore, Delete forever, Empty trash, the empty state (CORE-TRASH-2 to 4). | `trash` |
+| `/trash/items/:itemId` | One image in the trash: preview, days left, dates, the collections it was in, Restore, Delete forever; no editing (CORE-TRASH-2 to 4). | `trash` |
 | (any page in the app shell) | Saving images: "Add images" buttons, drop and paste anywhere, the save popup (collection, new collection, save mode), the upload panel with progress, retry, duplicates; the disk warning at the top (CORE-IMG-1 to 7, 11, 12). No route of its own. | `saving-images` |
 | `/items/:itemId?in=library\|unsorted\|collection&collectionId=` | Item view: the image large, full size, previous/next in the grid's order, title and description, collections, details, download, Move to trash with "Undo" (CORE-ITEM-1 to 7). | `item-view` |
 | `/setup` | Create the first admin (with setup code on public servers) | `first-start` |

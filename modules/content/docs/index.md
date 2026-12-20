@@ -2,10 +2,11 @@
 
 [Back to documentation index](../../../docs/index.md)
 
-Status: **images, the library, collections, the item view and saving images are built** (server, and the web
-app's features `library`, `collections`, `item-view`, `saving-images`, see
+Status: **images, the library, collections, the item view, saving images and the trash are built** (server, and the
+web app's features `library`, `collections`, `item-view`, `saving-images`, `trash`, see
 [web structure](../../../web/docs/structure.md#routes)), with the disk warning and storage per user (CORE-IMG-11
-to 13). Notes, snippets, tags, search and the trash page come with their features.
+to 13). Notes, snippets, tags and search come with their features; shared content in the trash (CORE-TRASH-7) with
+sharing.
 
 ## Responsibility
 
@@ -20,18 +21,19 @@ the [storage](../../../modules/storage/docs/index.md) context.
 | `content-api` | `io.projectmagnest.core.content.api` | Facades, DTOs and events other contexts may use (none yet). |
 | `content-impl` | `io.projectmagnest.core.content` | Hexagonal implementation, see [code organization](../../../platform/architecture-rules/docs/rules.md). |
 
-content-impl uses storage-api (`ImageUploads`, `StoredFiles`; implements `FileUsage`) and users-api
+content-impl uses storage-api (`ImageUploads`, `StoredFiles`, `FileRelease`, `DiskSpace`; implements `FileUsage`) and users-api
 (`AccountPrincipal` for the signed-in user, `UserPurged`).
 
 ## Owned database schema
 
-Postgres schema `content`, migration `V202612210300__content_create_items_and_collections.sql`.
+Postgres schema `content`, migrations `V202612210300__content_create_items_and_collections.sql`,
+`V202612220100__content_trash_purge_at.sql`.
 
 | Table | Purpose |
 | --- | --- |
-| `item` | The root entity: owner, media type (`image`), title (≤ 200), description (≤ 2000), source URL, uploaded file name (≤ 255), `created_at` (= saved), `updated_at`, `deleted_at` (trash). |
+| `item` | The root entity: owner, media type (`image`), title (≤ 200), description (≤ 2000), source URL, uploaded file name (≤ 255), `created_at` (= saved), `updated_at`, `deleted_at` and `purge_at` ([trash](trash.md)). |
 | `image_item` | The item's stored file (`file_id`, storage's id) described as stored: format, width and height as shown, size, animated, whether an animated preview exists. |
-| `collection` | Flat collections: owner, name (≤ 100, unique per owner ignoring case outside the trash), description, `created_at`, `sort_at`, `deleted_at`. |
+| `collection` | Flat collections: owner, name (≤ 100, unique per owner ignoring case outside the trash), description, `created_at`, `sort_at`, `deleted_at`, `purge_at`. |
 | `collection_item` | An item in a collection since `added_at`. Kept while either is in the trash, so both come back complete. |
 
 `owner_id` and `file_id` refer to other contexts by id only, without foreign keys. Deviations from the PRD data
@@ -43,20 +45,21 @@ collections list can be paged with an index.
 
 - [Saving images](uploads.md): the upload endpoint, duplicates, the save mode.
 - [Library, collections and the item view](library.md): grids, orders, neighbours, collections, files and downloads.
-- [Trash](trash.md): moving to the trash and removing for good.
+- [Trash](trash.md): moving to the trash, the trash page, restoring, deleting forever, the setting and the clean-up.
 
 ## Requirements
 
 [Saving images](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/saving-images.md),
 [Library](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/library.md),
 [Collections](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/collections.md),
-[Item view](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/item-view.md); also
+[Item view](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/item-view.md),
+[Trash](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/trash.md); also
 [Content model](https://github.com/projectmagnest/magnest-prd/blob/main/concept/content-model.md),
 [Data model](https://github.com/projectmagnest/magnest-prd/blob/main/architecture/data-model.md#items-and-files).
 
 ## Endpoints
 
-All in `api-spec/src/main/openapi/content/content.yaml`, tags `images`, `library`, `collections`, `items`. Every one
+All in `api-spec/src/main/openapi/content/content.yaml`, tags `images`, `library`, `collections`, `items`, `trash`. Every one
 needs sign-in and works on the caller's own content only; someone else's item or collection is answered exactly
 like one that does not exist (404).
 
@@ -71,7 +74,9 @@ like one that does not exist (404).
 | `GET /api/v1/items/{id}?in=&collectionId=`; `PUT …/details` | CORE-ITEM-1 to 5 |
 | `GET /api/v1/items/{id}/file`, `/preview/{small,medium,animated}`, `/download?format=` | CORE-ITEM-1, 6, CORE-IMG-8, 9 |
 | `POST /api/v1/items/trash`, `/items/collection-count` | CORE-ITEM-7, CORE-LIB-3, 4 |
-| `POST /api/v1/items/restore`, `/api/v1/collections/{id}/restore` ("Undo") | CORE-TRASH-1, CORE-COL-7 |
+| `POST /api/v1/items/restore`, `/api/v1/collections/{id}/restore` ("Undo", restoring) | CORE-TRASH-1, 3, CORE-COL-7 |
+| `GET /api/v1/trash`, `/trash/items`, `/trash/collections`, `/trash/items/{id}`, `/trash/items/{id}/preview/{size}` | CORE-TRASH-2 |
+| `POST /api/v1/trash/items/deletion`, `DELETE /api/v1/trash/collections/{id}`, `POST /api/v1/trash/emptying` | CORE-TRASH-4 |
 
 ### Error codes
 
@@ -97,17 +102,23 @@ like one that does not exist (404).
 | Grids | `LibraryUseCase`, `CollectionsUseCase.items`, `adapter/outbound/persistence/JooqItemListings` |
 | Collections | `CollectionsUseCase`, `JooqCollectionRepository` (+ `CollectionDetailsReader`), `CollectionsController`, `domain/Texts.kt` (`CollectionName`) |
 | Item view, files | `ItemsUseCase`, `ItemFilesUseCase`, `ItemsController`, `domain/DownloadName` |
-| Trash and removal | `PurgeContentUseCase`, `adapter/inbound/schedule/ContentCleanupJob`, `adapter/inbound/event/ContentUserEventsListener`, `JooqContentCleanupRepository` |
+| Trash page, deleting forever | `TrashUseCase`, `TrashController`, `JooqTrashRepository`, `TrashRows.kt`, `domain/Trash.kt` (`TrashPeriod`), `FileReleases.kt` |
+| Trash setting | `config/TrashProperties`, `TrashDaysFailureAnalyzer` (CORE-TRASH-6) |
+| Automatic removal | `PurgeContentUseCase`, `adapter/inbound/schedule/ContentCleanupJob` (start + hourly), `adapter/inbound/event/ContentUserEventsListener`, `JooqContentCleanupRepository` |
 | Files still used | `FileUsageUseCase`, `adapter/inbound/facade/ContentFileUsage` (storage-api `FileUsage`) |
 | Storage per user | `FileUsageUseCase.storageBytes`, `adapter/inbound/facade/ContentStorageUsage` (users-api `StorageUsage`, Admin › Users, CORE-IMG-13): distinct stored files per owner, trash included, `JooqStorageUsageReader` |
 | Disk warning | `RoomForImagesUseCase` (storage-api `DiskSpace`; numbers only for admins), `ImagesController.getDiskSpace` |
-| Wiring | `config/ContentModuleConfiguration` |
+| Wiring | `config/ContentModuleConfiguration`, `config/ContentTrashConfiguration` |
 
 ## Tests
 
-- Unit: `domain/ContentRulesTest`, `application/usecase/ContentUseCasesTest` (MockK), `ArchitectureTest`.
+- Unit: `domain/ContentRulesTest`, `application/usecase/ContentUseCasesTest` (MockK), `config/TrashPropertiesTest`,
+  `ArchitectureTest`.
 - Component (`@ComponentTest`, fake storage `FakeStorage`, movable `TestClock`, `ContentClient`):
   `ImageUploadComponentTest`, `LibraryComponentTest`, `CollectionsComponentTest`, `ItemViewComponentTest`,
-  `ContentCleanupComponentTest`, `DiskSpaceComponentTest` (`FakeStorage.disk`), `ContentStorageUsageComponentTest`.
+  `ContentCleanupComponentTest`, `DiskSpaceComponentTest` (`FakeStorage.disk`), `ContentStorageUsageComponentTest`,
+  `TrashComponentTest`. `FakeStorage` also implements `FileRelease` (asks content's `FileUsage`, records
+  `releaseRequests`).
   `signedInAs(user, admin = true)` for what only admins see.
-- Integration (`:app`, real storage and libvips, contract checked): `SavingImagesIntegrationTest`.
+- Integration (`:app`, real storage and libvips, contract checked): `SavingImagesIntegrationTest`,
+  `TrashIntegrationTest`.

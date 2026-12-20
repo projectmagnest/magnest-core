@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router';
 import { ProtectAccountPage, SetupGate, SetupPage } from '@/features/first-start';
 import { CollectionPage, CollectionsPage, UnsortedPage } from '@/features/collections';
 import { ItemPage } from '@/features/item-view';
+import { TRASH_ITEM_PATH, TRASH_PATH, TrashItemPage, TrashPage } from '@/features/trash';
 import {
   COLLECTION_PATH,
   COLLECTIONS_PATH,
@@ -69,6 +70,8 @@ export const routes = [
               { path: COLLECTIONS_PATH, element: <CollectionsPage /> },
               { path: UNSORTED_PATH, element: <UnsortedPage /> },
               { path: COLLECTION_PATH, element: <CollectionPage /> },
+              { path: TRASH_PATH, element: <TrashPage /> },
+              { path: TRASH_ITEM_PATH, element: <TrashItemPage /> },
               { path: ITEM_PATH, element: <ItemPage /> },
               { path: PROFILE_PATH, element: <ProfilePage /> },
               { path: SECURITY_PATH, element: <SecuritySettingsPage /> },

@@ -65,6 +65,11 @@ interface FakeContentOptions {
   pageSize?: number;
   /** More details of single images (description, source page). */
   details?: Record<string, Partial<Schemas['ItemDetail']>>;
+  /** Ids of images and collections in the trash from the start, deleted in this order (CORE-TRASH-2). */
+  inTrash?: string[];
+  /** When things in the trash are deleted for good, by id; otherwise [trashDays] after deletion. */
+  purgeAt?: Record<string, string>;
+  trashDays?: number;
 }
 
 export function fakeContent({
@@ -74,12 +79,52 @@ export function fakeContent({
   details = {},
   saveMode = 'original',
   uploadAnswer,
+  inTrash = [],
+  purgeAt = {},
+  trashDays = 30,
 }: FakeContentOptions = {}) {
   /** Uploaded files by their text, with the image saved from each; the same text again is a duplicate. */
   const uploaded = new Map<string, GridImage>();
   const profile = { username: 'robin', displayName: 'Robin', imageSaveMode: saveMode };
   const trashedItems = new Set<string>();
   const trashedCollections = new Set<string>();
+  /** When each thing went to the trash, by id. */
+  const deletedAt = new Map<string, string>();
+  const moveToTrash = (ids: Set<string>, id: string) => {
+    ids.add(id);
+    deletedAt.set(id, new Date().toISOString());
+  };
+  for (const id of inTrash) {
+    if (images.some((one) => one.id === id)) trashedItems.add(id);
+    else trashedCollections.add(id);
+    deletedAt.set(id, new Date(Date.now() - (inTrash.length - inTrash.indexOf(id)) * 60_000).toISOString());
+  }
+  const dates = (id: string) => {
+    const at = deletedAt.get(id) ?? new Date().toISOString();
+    return {
+      deletedAt: at,
+      purgeAt: purgeAt[id] ?? new Date(new Date(at).getTime() + trashDays * 86_400_000).toISOString(),
+    };
+  };
+  /** Last deleted first. */
+  const newestDeleted = (ids: Set<string>) =>
+    [...ids].sort((a, b) => dates(b).deletedAt.localeCompare(dates(a).deletedAt));
+  const trashedImages = () =>
+    newestDeleted(trashedItems).flatMap((id) => {
+      const found = images.find((one) => one.id === id);
+      return found ? [{ image: found, ...dates(id) }] : [];
+    });
+  const trashedCollectionList = () =>
+    newestDeleted(trashedCollections).flatMap((id) => {
+      const one = collections.find((candidate) => candidate.id === id);
+      if (!one) return [];
+      const all = collectionImages(one);
+      return [{ id, name: one.name, imageCount: all.length, newestImages: all.slice(0, 4), ...dates(id) }];
+    });
+  const forget = (ids: Set<string>, id: string) => {
+    ids.delete(id);
+    deletedAt.delete(id);
+  };
   const requests: Request[] = [];
   const live = () => images.filter((one) => !trashedItems.has(one.id));
   const liveCollections = () => collections.filter((one) => !trashedCollections.has(one.id));
@@ -185,13 +230,13 @@ export function fakeContent({
     http.delete('*/api/v1/collections/:id', ({ params }) => {
       const one = find(params['id']);
       if (!one) return notFound('content.collection-not-found');
-      trashedCollections.add(one.id);
+      moveToTrash(trashedCollections, one.id);
       return new HttpResponse(null, { status: 204 });
     }),
     http.post('*/api/v1/collections/:id/restore', ({ params }) => {
       const one = collections.find((candidate) => candidate.id === params['id']);
       if (!one || !trashedCollections.has(one.id)) return notFound('content.collection-not-found');
-      trashedCollections.delete(one.id);
+      forget(trashedCollections, one.id);
       if (taken(one.name, one.id)) one.name = `${one.name} 2`;
       return HttpResponse.json(toApi(one));
     }),
@@ -251,16 +296,77 @@ export function fakeContent({
       return new HttpResponse(null, { status: 204 });
     }),
     http.post('*/api/v1/items/trash', async ({ request }) => {
-      for (const id of ((await request.json()) as Schemas['ItemIds']).itemIds) trashedItems.add(id);
+      for (const id of ((await request.json()) as Schemas['ItemIds']).itemIds) moveToTrash(trashedItems, id);
       return new HttpResponse(null, { status: 204 });
     }),
     http.post('*/api/v1/items/restore', async ({ request }) => {
-      for (const id of ((await request.json()) as Schemas['ItemIds']).itemIds) trashedItems.delete(id);
+      for (const id of ((await request.json()) as Schemas['ItemIds']).itemIds) forget(trashedItems, id);
       return new HttpResponse(null, { status: 204 });
     }),
     http.post('*/api/v1/items/collection-count', async ({ request }) => {
       const ids = ((await request.json()) as Schemas['ItemIds']).itemIds;
       return HttpResponse.json({ count: ids.filter((id) => inCollection(id).length > 0).length });
+    }),
+    http.get('*/api/v1/trash', () =>
+      HttpResponse.json({
+        days: trashDays,
+        images: trashedItems.size,
+        collections: trashedCollections.size,
+      } satisfies Schemas['TrashSummary']),
+    ),
+    http.get('*/api/v1/trash/items', ({ request }) =>
+      HttpResponse.json(page(trashedImages(), new URL(request.url).searchParams)),
+    ),
+    http.get('*/api/v1/trash/collections', ({ request }) =>
+      HttpResponse.json(page(trashedCollectionList(), new URL(request.url).searchParams)),
+    ),
+    http.get('*/api/v1/trash/items/:id', ({ params }) => {
+      const id = String(params['id']);
+      const found = images.find((one) => one.id === id);
+      if (!found || !trashedItems.has(id)) return notFound('content.item-not-found');
+      return HttpResponse.json({
+        image: found,
+        size: 3_200_000,
+        ...dates(id),
+        collections: inCollection(id).map((one) => ({ id: one.id, name: one.name })),
+      } satisfies Schemas['TrashedImageDetail']);
+    }),
+    http.post('*/api/v1/trash/items/deletion', async ({ request }) => {
+      for (const id of ((await request.json()) as Schemas['ItemIds']).itemIds) {
+        if (!trashedItems.has(id)) continue;
+        forget(trashedItems, id);
+        images.splice(
+          images.findIndex((one) => one.id === id),
+          1,
+        );
+      }
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete('*/api/v1/trash/collections/:id', ({ params }) => {
+      const id = String(params['id']);
+      if (!trashedCollections.has(id)) return notFound('content.collection-not-found');
+      forget(trashedCollections, id);
+      collections.splice(
+        collections.findIndex((one) => one.id === id),
+        1,
+      );
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post('*/api/v1/trash/emptying', () => {
+      for (const id of [...trashedItems])
+        images.splice(
+          images.findIndex((one) => one.id === id),
+          1,
+        );
+      for (const id of [...trashedCollections])
+        collections.splice(
+          collections.findIndex((one) => one.id === id),
+          1,
+        );
+      trashedItems.clear();
+      trashedCollections.clear();
+      deletedAt.clear();
+      return new HttpResponse(null, { status: 204 });
     }),
   );
 

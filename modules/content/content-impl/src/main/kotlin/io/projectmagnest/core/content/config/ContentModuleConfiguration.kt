@@ -3,7 +3,6 @@ package io.projectmagnest.core.content.config
 import io.projectmagnest.core.content.adapter.inbound.facade.ContentFileUsage
 import io.projectmagnest.core.content.adapter.inbound.facade.ContentStorageUsage
 import io.projectmagnest.core.content.application.port.CollectionRepository
-import io.projectmagnest.core.content.application.port.ContentCleanupRepository
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.application.port.ItemRepository
 import io.projectmagnest.core.content.application.port.StorageUsageReader
@@ -12,9 +11,9 @@ import io.projectmagnest.core.content.application.usecase.FileUsageUseCase
 import io.projectmagnest.core.content.application.usecase.ItemFilesUseCase
 import io.projectmagnest.core.content.application.usecase.ItemsUseCase
 import io.projectmagnest.core.content.application.usecase.LibraryUseCase
-import io.projectmagnest.core.content.application.usecase.PurgeContentUseCase
 import io.projectmagnest.core.content.application.usecase.RoomForImagesUseCase
 import io.projectmagnest.core.content.application.usecase.UploadImageUseCase
+import io.projectmagnest.core.content.domain.TrashPeriod
 import io.projectmagnest.core.storage.api.DiskSpace
 import io.projectmagnest.core.storage.api.FileUsage
 import io.projectmagnest.core.storage.api.ImageUploads
@@ -46,28 +45,24 @@ class ContentModuleConfiguration {
     fun collectionsUseCase(
         collections: CollectionRepository,
         listings: ItemListings,
+        period: TrashPeriod,
         clock: Clock,
-    ) = CollectionsUseCase(collections, listings, clock)
+    ) = CollectionsUseCase(collections, listings, period, clock)
 
     @Bean
     fun itemsUseCase(
         items: ItemRepository,
         listings: ItemListings,
         collections: CollectionRepository,
+        period: TrashPeriod,
         clock: Clock,
-    ) = ItemsUseCase(items, listings, collections, clock)
+    ) = ItemsUseCase(items, listings, collections, period, clock)
 
     @Bean
     fun itemFilesUseCase(
         items: ItemRepository,
         files: StoredFiles,
     ) = ItemFilesUseCase(items, files)
-
-    @Bean
-    fun purgeContentUseCase(
-        cleanup: ContentCleanupRepository,
-        clock: Clock,
-    ) = PurgeContentUseCase(cleanup, clock)
 
     @Bean
     fun fileUsageUseCase(

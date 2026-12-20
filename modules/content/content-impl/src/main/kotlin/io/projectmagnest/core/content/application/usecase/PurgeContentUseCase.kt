@@ -1,31 +1,42 @@
 package io.projectmagnest.core.content.application.usecase
 
 import io.projectmagnest.core.content.application.port.ContentCleanupRepository
+import io.projectmagnest.core.storage.api.FileRelease
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.time.Duration
 import java.util.UUID
 
-/** How many items and collections the daily clean-up removed for good. */
+/** How many items and collections the clean-up removed for good. */
 data class PurgeContentResult(
     val items: Int,
     val collections: Int,
 )
 
 /**
- * Removes content for good: items and collections 30 days after they were moved to the trash, and everything of an
- * account that is removed for good (CORE-USER-10). Stored files that nothing uses any more are then removed by
- * storage's own clean-up, which asks content ([io.projectmagnest.core.storage.api.FileUsage]).
+ * Removes content for good: items and collections whose time in the trash is over (`purge_at`, CORE-TRASH-5), and
+ * everything of an account that is removed for good (CORE-USER-10). The stored files of purged items are released
+ * right after each batch; storage's daily clean-up removes what is left (it asks content's
+ * [io.projectmagnest.core.storage.api.FileUsage]).
  */
 open class PurgeContentUseCase(
     private val cleanup: ContentCleanupRepository,
+    private val release: FileRelease,
     private val clock: Clock,
 ) {
-    /** In batches, each its own statement, so that a large trash never holds long locks. */
+    /** In batches, each its own transaction, so that a large trash never holds long locks. */
     open fun purgeTrash(): PurgeContentResult {
-        val before = clock.instant().minus(TRASH_KEPT)
-        val items = drain { cleanup.deleteItemsTrashedBefore(before, BATCH) }
-        val collections = drain { cleanup.deleteCollectionsTrashedBefore(before, BATCH) }
+        val now = clock.instant()
+        var items = 0
+        do {
+            val deleted = cleanup.deleteItemsDue(now, BATCH)
+            release.releaseQuietly(deleted.files)
+            items += deleted.count
+        } while (deleted.count == BATCH)
+        var collections = 0
+        do {
+            val removed = cleanup.deleteCollectionsDue(now, BATCH)
+            collections += removed
+        } while (removed == BATCH)
         return PurgeContentResult(items, collections)
     }
 
@@ -33,18 +44,7 @@ open class PurgeContentUseCase(
     @Transactional
     open fun purgeOwner(owner: UUID) = cleanup.deleteEverythingOf(owner)
 
-    private fun drain(batch: () -> Int): Int {
-        var total = 0
-        do {
-            val removed = batch()
-            total += removed
-        } while (removed == BATCH)
-        return total
-    }
-
     companion object {
-        /** How long items and collections stay in the trash (CORE-TRASH-2). */
-        val TRASH_KEPT: Duration = Duration.ofDays(30)
         const val BATCH = 500
     }
 }

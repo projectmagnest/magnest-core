@@ -1,5 +1,5 @@
 # Endpoints owned by the content context: saving images (CORE-IMG-*), the library (CORE-LIB-*), collections
-# (CORE-COL-*) and the item view (CORE-ITEM-*). Every operation needs a signed-in user and works on that user's own
+# (CORE-COL-*), the item view (CORE-ITEM-*) and the trash (CORE-TRASH-*). Every operation needs a signed-in user and works on that user's own
 # content only: someone else's item or collection is answered exactly like one that does not exist (404).
 openapi: 3.0.3
 info:
@@ -435,7 +435,7 @@ paths:
       summary: Move images to the trash
       description: |
         CORE-ITEM-7, CORE-LIB-3, 4. The images disappear from the library and all collections at once; they are
-        removed for good after 30 days. Images that are not the user's or are already in the trash are ignored.
+        removed for good after the days set on the server (30 by default, CORE-TRASH-6). Images that are not the user's or are already in the trash are ignored.
         At most 500 at once. Error code: `content.too-many-items` (422).
       requestBody:
         required: true
@@ -564,6 +564,155 @@ paths:
               schema:
                 type: string
                 format: binary
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/trash:
+    get:
+      operationId: getTrashSummary
+      tags: [trash]
+      summary: How long the trash keeps things, and what is in it
+      description: |
+        For the trash page (CORE-TRASH-2, 6): the days this server keeps things in the trash, and how many of the
+        user's images and collections are in it.
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrashSummary'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/trash/items:
+    get:
+      operationId: listTrashedImages
+      tags: [trash]
+      summary: The user's images in the trash, last deleted first
+      description: |
+        CORE-TRASH-2. Sorted by the time they were moved to the trash, newest first, then by `id`. Loaded in parts,
+        see [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      parameters:
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrashedImagePage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/trash/collections:
+    get:
+      operationId: listTrashedCollections
+      tags: [trash]
+      summary: The user's collections in the trash, last deleted first
+      description: |
+        CORE-TRASH-2. Sorted like the images. Loaded in parts. Error codes: `paging.limit-invalid`,
+        `paging.cursor-invalid` (400).
+      parameters:
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrashedCollectionPage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/trash/items/{itemId}:
+    get:
+      operationId: getTrashedImage
+      tags: [trash]
+      summary: One image in the trash, to look at it
+      description: |
+        CORE-TRASH-2: the image with the dates and the collections it will return to. It cannot be changed or
+        downloaded while it is in the trash. An image that is not the user's or not in the trash:
+        `content.item-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+      responses:
+        '200':
+          description: The image.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrashedImageDetail'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/trash/items/{itemId}/preview/{size}:
+    get:
+      operationId: getTrashedImagePreview
+      tags: [trash]
+      summary: A preview of an image in the trash
+      description: |
+        The same previews as `/api/v1/items/{itemId}/preview/{size}`, for images in the trash (CORE-TRASH-2). The
+        file itself is not offered. Error codes: `content.item-not-found`, `content.preview-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+        - name: size
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/PreviewSize'
+      responses:
+        '200':
+          description: The preview.
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/trash/items/deletion:
+    post:
+      operationId: deleteImagesForever
+      tags: [trash]
+      summary: Delete images in the trash forever
+      description: |
+        CORE-TRASH-4. Only the user's images that are in the trash; others are ignored. Their files are removed
+        unless another item still uses them. Works when the disk is full. At most 500 at once. Error code:
+        `content.too-many-items` (422).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIds'
+      responses:
+        '204':
+          description: Deleted forever.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/trash/collections/{collectionId}:
+    delete:
+      operationId: deleteCollectionForever
+      tags: [trash]
+      summary: Delete a collection in the trash forever
+      description: |
+        CORE-TRASH-4. Its images are never deleted. A collection that is not the user's or not in the trash:
+        `content.collection-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '204':
+          description: Deleted forever.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/trash/emptying:
+    post:
+      operationId: emptyTrash
+      tags: [trash]
+      summary: Delete everything in the user's trash forever
+      description: CORE-TRASH-4. Images and collections. Works when the disk is full.
+      responses:
+        '204':
+          description: The trash is empty.
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
 components:
@@ -869,3 +1018,103 @@ components:
           type: string
           nullable: true
           description: At most 2000 characters.
+    TrashSummary:
+      type: object
+      required: [days, images, collections]
+      properties:
+        days:
+          type: integer
+          format: int32
+          description: How many days this server keeps things in the trash (2 to 90).
+        images:
+          type: integer
+          format: int64
+          description: The user's images in the trash.
+        collections:
+          type: integer
+          format: int64
+          description: The user's collections in the trash.
+    TrashedImagePage:
+      type: object
+      description: A part of the images in the trash.
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrashedImage'
+        nextCursor:
+          $ref: '../common/paging.yaml#/components/schemas/NextCursor'
+    TrashedImage:
+      type: object
+      description: |
+        An image in the trash. Previews: `/api/v1/trash/items/{id}/preview/small` and `medium`.
+      required: [image, deletedAt, purgeAt]
+      properties:
+        image:
+          $ref: '#/components/schemas/GridImage'
+        deletedAt:
+          type: string
+          format: date-time
+          description: When it was moved to the trash.
+        purgeAt:
+          type: string
+          format: date-time
+          description: When it is deleted for good. Fixed when it was moved to the trash.
+    TrashedCollectionPage:
+      type: object
+      description: A part of the collections in the trash.
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrashedCollection'
+        nextCursor:
+          $ref: '../common/paging.yaml#/components/schemas/NextCursor'
+    TrashedCollection:
+      type: object
+      required: [id, name, imageCount, newestImages, deletedAt, purgeAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        imageCount:
+          type: integer
+          format: int64
+          description: Images in the collection, not counting those in the trash.
+        newestImages:
+          type: array
+          description: Up to six of its newest images outside the trash, newest first, for its cover.
+          items:
+            $ref: '#/components/schemas/GridImage'
+        deletedAt:
+          type: string
+          format: date-time
+        purgeAt:
+          type: string
+          format: date-time
+    TrashedImageDetail:
+      type: object
+      description: One image in the trash, for its page (CORE-TRASH-2).
+      required: [image, size, deletedAt, purgeAt, collections]
+      properties:
+        image:
+          $ref: '#/components/schemas/GridImage'
+        size:
+          type: integer
+          format: int64
+          description: Size of the stored file in bytes.
+        deletedAt:
+          type: string
+          format: date-time
+        purgeAt:
+          type: string
+          format: date-time
+        collections:
+          type: array
+          description: The collections it was in and returns to when restored (those outside the trash), by name.
+          items:
+            $ref: '#/components/schemas/CollectionRef'

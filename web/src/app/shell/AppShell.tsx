@@ -6,7 +6,8 @@ import { COLLECTIONS_PATH, LIBRARY_PATH } from '@/features/library';
 import { ADMIN_INVITATIONS_PATH, ADMIN_USERS_PATH, PROFILE_PATH } from '@/features/user-management';
 import { DiskSpaceBanner, SavingProvider } from '@/features/saving-images';
 import { Alert, Logo, ToastProvider } from '@/shared/ui';
-import { ChevronIcon, CollectionsIcon, LibraryIcon, MenuIcon, SignOutIcon } from './icons';
+import { TRASH_PATH } from '@/features/trash';
+import { ChevronIcon, CollectionsIcon, LibraryIcon, MenuIcon, SignOutIcon, TrashIcon } from './icons';
 import styles from './AppShell.module.css';
 
 /**
@@ -14,7 +15,7 @@ import styles from './AppShell.module.css';
  * on the right. At the bottom of the menu: the signed-in user and the sign-out button (CORE-AUTH-3). On small screens
  * the menu opens from a button in the top bar.
  *
- * Only pages that exist are listed; Shared with me and Trash join when they are built. The Admin
+ * Only pages that exist are listed; Shared with me joins above Trash when it is built. The Admin
  * section is shown to admins only.
  */
 export function AppShell() {
@@ -73,6 +74,10 @@ export function AppShell() {
           <NavLink to={COLLECTIONS_PATH} className={cls('mainLink')} onClick={closeMenu}>
             <CollectionsIcon />
             {t('shell.collections')}
+          </NavLink>
+          <NavLink to={TRASH_PATH} className={cls('mainLink')} onClick={closeMenu}>
+            <TrashIcon />
+            {t('shell.trash')}
           </NavLink>
           <div className={styles['separator']} aria-hidden="true" />
           <details className={styles['group']} open>

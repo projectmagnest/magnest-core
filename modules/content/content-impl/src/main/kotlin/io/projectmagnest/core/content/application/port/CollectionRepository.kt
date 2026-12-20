@@ -5,6 +5,7 @@ import io.projectmagnest.core.common.paging.PageRequest
 import io.projectmagnest.core.content.domain.Collection
 import io.projectmagnest.core.content.domain.CollectionEntry
 import io.projectmagnest.core.content.domain.CollectionName
+import io.projectmagnest.core.content.domain.TrashDates
 import java.time.Instant
 import java.util.UUID
 
@@ -43,7 +44,7 @@ interface CollectionRepository {
     fun trash(
         owner: UUID,
         id: UUID,
-        now: Instant,
+        dates: TrashDates,
     ): Boolean
 
     /** The name of the owner's collection [id] if it is in the trash; `null` otherwise. */

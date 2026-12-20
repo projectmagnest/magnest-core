@@ -25,6 +25,8 @@ services:
       MAGNEST_STORAGE_LOW_SPACE: ${MAGNEST_STORAGE_LOW_SPACE:-10GB}
       MAGNEST_STORAGE_LOW_SPACE_PERCENT: ${MAGNEST_STORAGE_LOW_SPACE_PERCENT:-10}
       MAGNEST_STORAGE_FULL_SPACE: ${MAGNEST_STORAGE_FULL_SPACE:-1GB}
+      # Days in the trash before things are deleted for good, 2 to 90 (CORE-TRASH-6).
+      MAGNEST_TRASH_DAYS: ${MAGNEST_TRASH_DAYS:-30}
       # The database's disk, mounted read-only below, so that its free space is watched too (CORE-IMG-11).
       MAGNEST_STORAGE_DATABASE_DIR: /var/lib/magnest/db-disk
     ports:

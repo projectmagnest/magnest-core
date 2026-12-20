@@ -4,6 +4,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.projectmagnest.core.storage.adapter.inbound.schedule.StorageCleanupJob
+import io.projectmagnest.core.storage.api.FileRelease
 import io.projectmagnest.core.storage.api.FileUsage
 import io.projectmagnest.core.storage.api.FileVariant
 import io.projectmagnest.core.storage.api.ImageUploads
@@ -12,6 +13,7 @@ import io.projectmagnest.core.storage.api.StoredFileId
 import io.projectmagnest.core.storage.api.StoredFiles
 import io.projectmagnest.core.testing.ComponentTest
 import org.jooq.DSLContext
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.TestConfiguration
@@ -27,7 +29,27 @@ class StorageCleanupComponentTest(
     @Autowired private val files: StoredFiles,
     @Autowired private val job: StorageCleanupJob,
     @Autowired private val dsl: DSLContext,
+    @Autowired private val release: FileRelease,
 ) {
+    @Test
+    @Tag("CORE-TRASH-4")
+    fun `released files go at once unless still used or saved in the last hour`() {
+        val unused = save("small.png")
+        val used = save("still.gif")
+        val justSaved = save("still.webp")
+        USED += used
+        claimHoursAgo(unused, 2)
+        claimHoursAgo(used, 2)
+
+        release.releaseIfUnused(listOf(unused, used, justSaved, unused)) shouldBe 1
+
+        files.open(unused, FileVariant.STORED).shouldBeNull()
+        files.open(unused, FileVariant.SMALL).shouldBeNull()
+        files.open(used, FileVariant.STORED).shouldNotBeNull()
+        files.open(justSaved, FileVariant.STORED).shouldNotBeNull()
+        release.releaseIfUnused(emptyList()) shouldBe 0
+    }
+
     @Test
     fun `removes a file that no item uses a day after it was last saved, and keeps used ones`() {
         // given
@@ -62,6 +84,18 @@ class StorageCleanupComponentTest(
 
     private fun save(fixture: String): StoredFileId =
         uploads.store(uploads.receive(Files.newInputStream(fixture(fixture))), SaveMode.ORIGINAL).id
+
+    private fun claimHoursAgo(
+        id: StoredFileId,
+        hours: Int,
+    ) {
+        dsl
+            .execute(
+                "UPDATE storage.stored_file SET claimed_at = now() - make_interval(hours => ?) WHERE id = ?",
+                hours,
+                id.value,
+            ).shouldBe(1)
+    }
 
     private fun claimDaysAgo(
         id: StoredFileId,

@@ -55,16 +55,16 @@ export default defineConfig({
       // After the desktop run: the last-admin test needs Robin to be the only admin (see the spec).
       dependencies: ['user-management-desktop'],
     },
-    // Library, collections and the item view; every test signs in a new member of its own.
+    // Library, collections, the item view and the trash; every test signs in a new member of its own.
     {
       name: 'library-desktop',
-      testMatch: /library\.spec\.ts/,
+      testMatch: /(library|trash)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['first-start'],
     },
     {
       name: 'library-phone',
-      testMatch: /library\.spec\.ts/,
+      testMatch: /(library|trash)\.spec\.ts/,
       use: { ...devices['Pixel 7'] },
       dependencies: ['first-start'],
     },

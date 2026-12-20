@@ -58,6 +58,13 @@ The location is configurable: `magnest.storage.media-dir` (`MAGNEST_STORAGE_MEDI
    of 500 with `FileUsage` (content); unused ones are deleted with a conditional `DELETE … WHERE claimed_at < …`, so a
    file reused in the meantime stays. Without a `FileUsage` bean every file counts as used.
 
+## Releasing files
+
+storage-api `FileRelease.releaseIfUnused(ids)` (`FileReleaseAdapter` → `CleanUpStorageUseCase.releaseIfUnused`) is
+called by content right after it deleted items for good (CORE-TRASH-4, 5), so that the space is free at once. Like
+step 3 above, it asks `FileUsage` and deletes conditionally, but with an hour instead of a day: a file saved or reused
+in the last hour (an upload about to point to it) stays for the daily clean-up. It needs no free disk space.
+
 ## Built so far
 
 | Topic | Where | Notes |
@@ -68,6 +75,7 @@ The location is configurable: `magnest.storage.media-dir` (`MAGNEST_STORAGE_MEDI
 | Storing an image | `StoreImageUseCase`, `adapter/outbound/file/FileMediaStore`, `adapter/outbound/image/VipsImageProcessor`, `ThreadPoolProcessingSlots`, `adapter/outbound/persistence/JooqStoredFileRepository` | Compression, previews, stored once (CORE-IMG-3, 8, 9). |
 | Reading files | `StoredFilesUseCase`, `adapter/inbound/facade/StoredFilesAdapter` | By fingerprint (CORE-IMG-7), files and previews, JPEG/PNG conversion (CORE-ITEM-6). |
 | Clean-up | `CleanUpStorageUseCase`, `adapter/inbound/schedule/StorageCleanupJob` | See above. |
+| Releasing files | `CleanUpStorageUseCase.releaseIfUnused`, `adapter/inbound/facade/FileReleaseAdapter` | See [releasing files](#releasing-files). |
 | Free disk space | `DiskSpaceUseCase`, `domain/DiskThresholds`, `adapter/outbound/file/FileStoreDiskProbe`, `adapter/inbound/facade/DiskSpaceAdapter` | Low and full, media and database disk (CORE-IMG-11, 12): [disk space](disk-space.md). |
 
 Tests: unit `ImageSnifferTest`, `PngAnimationTest`, `ImageRulesTest`, `SaveImageUseCasesTest`,

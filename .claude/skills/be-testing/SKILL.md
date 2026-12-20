@@ -61,7 +61,8 @@ the happy path across contexts.
   text (`sortedByDescending { it.toString() }`), not with `UUID.compareTo` (signed).
 - Images: storage's component tests use the real libvips with fixtures from `scripts/make-image-fixtures.py` (in
   `storage-impl/src/componentTest/resources/images/`; regenerate rather than edit). Other modules fake storage-api
-  (content's `FakeStorage`: any bytes are an image, `GIF…` is animated, `reject:<REASON>` is refused). libvips must
+  (content's `FakeStorage`: any bytes are an image, `GIF…` is animated, `reject:<REASON>` is refused; it also
+  implements `FileRelease` and records `releaseRequests`). libvips must
   be installed for storage's tests and for every `:app` test (the server refuses to start without it).
 - Behaviour that depends on the machine (free disk space) is tested with settings no machine meets
   (`@TestPropertySource(properties = ["magnest.storage.full-space=1000000TB"])`, one small class per setting, since

@@ -1,6 +1,7 @@
 // Public surface of the library feature: the library page, and the image grid, actions and content hooks that
 // collections and the item view build on.
 export {
+  fetchItemCollections,
   fileUrl,
   LIBRARY,
   previewUrl,
@@ -27,7 +28,8 @@ export { contentQueryKey } from './api';
 export { ItemCollectionChoices } from './CollectionChooser';
 export { collectionNameError, NAME_MAX } from './collectionName';
 export { DownloadChoices } from './DownloadChoices';
-export { ImageGrid } from './ImageGrid';
+export { GridTile, ImageGrid, Masonry } from './ImageGrid';
+export { useGridSelection } from './useGridSelection';
 export { LibraryPage } from './LibraryPage';
 export {
   COLLECTION_PATH,

@@ -96,7 +96,13 @@ export async function newMember(page: Page, baseURL: string, project: string): P
   return `Ira ${username}`;
 }
 
-async function call(page: Page, method: 'post' | 'put', path: string, data: unknown, type = 'application/json') {
+async function call(
+  page: Page,
+  method: 'post' | 'put' | 'delete',
+  path: string,
+  data: unknown,
+  type = 'application/json',
+) {
   const response = await page.request[method](path, {
     data: data as Buffer,
     headers: { 'Content-Type': type, 'X-XSRF-TOKEN': await xsrf(() => page.context().storageState()) },
@@ -143,6 +149,12 @@ export async function post(page: Page, path: string, data: unknown) {
 /** A JSON PUT with the CSRF header as the signed-in user, checked to succeed. */
 export async function put(page: Page, path: string, data: unknown) {
   return call(page, 'put', path, data);
+}
+
+/** Moves images (`itemIds`) or a collection (`collectionId`) to the trash through the API (CORE-TRASH-1). */
+export async function moveToTrash(page: Page, what: { itemIds?: string[]; collectionId?: string }) {
+  if (what.itemIds) await call(page, 'post', '/api/v1/items/trash', { itemIds: what.itemIds });
+  if (what.collectionId) await call(page, 'delete', `/api/v1/collections/${what.collectionId}`, undefined);
 }
 
 /** Signs [page] in as Robin, the admin, in the browser. */

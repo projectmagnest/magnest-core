@@ -95,21 +95,28 @@ class ContentClient(
         name: String,
     ): UUID = UUID.fromString(read(post(user, "/api/v1/collections", """{"name":"$name"}"""))["id"].asString())
 
-    /** Every id of a paged list, walking it with [limit] per part. */
+    /** Every id of a paged list, walking it with [limit] per part; [idOf] finds the id in an entry. */
     fun walk(
         user: UUID,
         path: String,
         limit: Int = 2,
+        idOf: (JsonNode) -> JsonNode = { it["id"] },
     ): List<UUID> {
         val ids = mutableListOf<UUID>()
         var after: String? = null
         do {
             val page = getJson(user, "$path?limit=$limit" + (after?.let { "&after=$it" } ?: ""))
-            page["items"].elementsList().forEach { ids += UUID.fromString(it["id"].asString()) }
+            page["items"].elementsList().forEach { ids += UUID.fromString(idOf(it).asString()) }
             after = page["nextCursor"]?.takeUnless { it.isNull }?.asString()
         } while (after != null)
         return ids
     }
+
+    /** Every image id of the user's trash (entries hold their image). */
+    fun walkTrashedImages(
+        user: UUID,
+        limit: Int = 2,
+    ): List<UUID> = walk(user, "/api/v1/trash/items", limit) { it["image"]["id"] }
 
     fun read(result: ResultActionsDsl): JsonNode = json.readTree(result.andReturn().response.contentAsString)
 }

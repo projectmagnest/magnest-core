@@ -6,6 +6,8 @@ import io.projectmagnest.core.storage.api.DiskSpace
 import io.projectmagnest.core.storage.api.DiskState
 import io.projectmagnest.core.storage.api.DiskStatus
 import io.projectmagnest.core.storage.api.FileContent
+import io.projectmagnest.core.storage.api.FileRelease
+import io.projectmagnest.core.storage.api.FileUsage
 import io.projectmagnest.core.storage.api.FileVariant
 import io.projectmagnest.core.storage.api.ImageFormat
 import io.projectmagnest.core.storage.api.ImageRejectedException
@@ -17,6 +19,7 @@ import io.projectmagnest.core.storage.api.StoredFileId
 import io.projectmagnest.core.storage.api.StoredFiles
 import io.projectmagnest.core.storage.api.StoredImage
 import io.projectmagnest.core.storage.api.UploadLimits
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.stereotype.Component
 import java.io.InputStream
 import java.io.OutputStream
@@ -30,10 +33,12 @@ import java.util.concurrent.ConcurrentHashMap
  * 4000 × 3000 JPEG. Like storage, the same bytes are stored once; compressed files are WebP.
  */
 @Component
-class FakeStorage :
-    ImageUploads,
+class FakeStorage(
+    private val usage: ObjectProvider<FileUsage>,
+) : ImageUploads,
     StoredFiles,
-    DiskSpace {
+    DiskSpace,
+    FileRelease {
     /** What [status] answers; [DiskState.FULL] also makes [receive] refuse. */
     var disk = ROOMY
 
@@ -99,6 +104,16 @@ class FakeStorage :
 
     fun receivedCount() = received.size
 
+    /** Every file content asked to release, in order. */
+    val releaseRequests = mutableListOf<StoredFileId>()
+
+    /** Like storage: removes the files no item uses any more (asked through content's [FileUsage]). */
+    override fun releaseIfUnused(ids: Collection<StoredFileId>): Int {
+        releaseRequests += ids
+        val used = usage.getObject().inUse(ids)
+        return ids.filterNot { it in used }.count { stored.remove(it) != null }
+    }
+
     override fun findByFingerprint(sha256: String): Set<StoredFileId> =
         stored.values
             .filter { it.first.sha256 == sha256 || it.first.uploadSha256 == sha256 }
@@ -132,6 +147,7 @@ class FakeStorage :
     fun clear() {
         received.clear()
         stored.clear()
+        releaseRequests.clear()
         disk = ROOMY
     }
 

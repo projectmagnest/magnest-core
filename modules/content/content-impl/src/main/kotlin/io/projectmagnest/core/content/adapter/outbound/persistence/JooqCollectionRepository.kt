@@ -12,6 +12,7 @@ import io.projectmagnest.core.content.domain.CollectionEntry
 import io.projectmagnest.core.content.domain.CollectionName
 import io.projectmagnest.core.content.domain.CollectionNameTakenException
 import io.projectmagnest.core.content.domain.ImageItem
+import io.projectmagnest.core.content.domain.TrashDates
 import io.projectmagnest.core.persistence.KeysetListing
 import io.projectmagnest.core.persistence.SortKey
 import org.jooq.Condition
@@ -93,11 +94,12 @@ class JooqCollectionRepository(
     override fun trash(
         owner: UUID,
         id: UUID,
-        now: Instant,
+        dates: TrashDates,
     ): Boolean =
         dsl
             .update(COLLECTION)
-            .set(COLLECTION.DELETED_AT, now.utc())
+            .set(COLLECTION.DELETED_AT, dates.deletedAt.utc())
+            .set(COLLECTION.PURGE_AT, dates.purgeAt.utc())
             .where(live(owner, id))
             .execute() > 0
 
@@ -133,6 +135,7 @@ class JooqCollectionRepository(
                 .update(COLLECTION)
                 .set(COLLECTION.NAME, name.value)
                 .setNull(COLLECTION.DELETED_AT)
+                .setNull(COLLECTION.PURGE_AT)
                 .where(COLLECTION.ID.eq(id))
                 .and(COLLECTION.OWNER_ID.eq(owner))
                 .and(COLLECTION.DELETED_AT.isNotNull)

@@ -1,12 +1,14 @@
 package io.projectmagnest.core.storage.config
 
 import io.projectmagnest.core.storage.adapter.inbound.facade.DiskSpaceAdapter
+import io.projectmagnest.core.storage.adapter.inbound.facade.FileReleaseAdapter
 import io.projectmagnest.core.storage.adapter.inbound.facade.StoredFilesAdapter
 import io.projectmagnest.core.storage.adapter.outbound.file.FileMediaStore
 import io.projectmagnest.core.storage.adapter.outbound.file.FileStoreDiskProbe
 import io.projectmagnest.core.storage.adapter.outbound.file.FileUploadArea
 import io.projectmagnest.core.storage.adapter.outbound.file.MediaFolder
 import io.projectmagnest.core.storage.api.DiskSpace
+import io.projectmagnest.core.storage.api.FileRelease
 import io.projectmagnest.core.storage.api.FileUsage
 import io.projectmagnest.core.storage.application.port.ImageProcessor
 import io.projectmagnest.core.storage.application.port.MediaStore
@@ -84,6 +86,10 @@ class StorageModuleConfiguration {
         usage: ObjectProvider<FileUsage>,
         clock: Clock,
     ) = CleanUpStorageUseCase(uploads, media, files, usage.getIfAvailable { FileUsage { ids -> ids.toSet() } }, clock)
+
+    /** Content releases the files of items it deleted for good (CORE-TRASH-4, 5). */
+    @Bean
+    fun fileRelease(cleanUp: CleanUpStorageUseCase): FileRelease = FileReleaseAdapter(cleanUp)
 
     private companion object {
         val log: Logger = LoggerFactory.getLogger(StorageModuleConfiguration::class.java)

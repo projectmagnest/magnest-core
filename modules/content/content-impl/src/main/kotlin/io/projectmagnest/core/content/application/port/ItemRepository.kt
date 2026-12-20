@@ -4,6 +4,7 @@ import io.projectmagnest.core.content.domain.CollectionRef
 import io.projectmagnest.core.content.domain.Duplicate
 import io.projectmagnest.core.content.domain.ImageItem
 import io.projectmagnest.core.content.domain.NewImage
+import io.projectmagnest.core.content.domain.TrashDates
 import java.time.Instant
 import java.util.UUID
 
@@ -44,10 +45,10 @@ interface ItemRepository {
     fun trash(
         owner: UUID,
         ids: Set<UUID>,
-        now: Instant,
+        dates: TrashDates,
     )
 
-    /** Takes the owner's images among [ids] out of the trash ("Undo"); others are left alone. */
+    /** Takes the owner's images among [ids] out of the trash (both dates cleared); others are left alone. */
     fun restore(
         owner: UUID,
         ids: Set<UUID>,

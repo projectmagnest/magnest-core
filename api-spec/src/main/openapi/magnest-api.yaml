@@ -37,6 +37,8 @@ tags:
     description: The user's collections (CORE-COL). Owned by the content context.
   - name: items
     description: One saved image, its files and details (CORE-ITEM). Owned by the content context.
+  - name: trash
+    description: The user's trash (CORE-TRASH). Owned by the content context.
 paths:
   /api/v1/server/info:
     $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1info'
@@ -146,3 +148,19 @@ paths:
     $ref: './content/content.yaml#/paths/~1api~1v1~1items~1restore'
   /api/v1/collections/{collectionId}/restore:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1restore'
+  /api/v1/trash:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash'
+  /api/v1/trash/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1items'
+  /api/v1/trash/collections:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1collections'
+  /api/v1/trash/items/{itemId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1items~1{itemId}'
+  /api/v1/trash/items/{itemId}/preview/{size}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1items~1{itemId}~1preview~1{size}'
+  /api/v1/trash/items/deletion:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1items~1deletion'
+  /api/v1/trash/collections/{collectionId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1collections~1{collectionId}'
+  /api/v1/trash/emptying:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1emptying'

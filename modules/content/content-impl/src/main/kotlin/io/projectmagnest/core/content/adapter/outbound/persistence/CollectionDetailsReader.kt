@@ -44,9 +44,9 @@ internal class CollectionDetailsReader(
 
     /**
      * Up to [NEWEST_IMAGES] images of each collection, newest addition first (CORE-COL-1): one `LATERAL` subquery per
-     * collection, each read from `collection_item_order_idx`.
+     * collection, each read from `collection_item_order_idx`. Also for collections in the trash (CORE-TRASH-2).
      */
-    private fun newestImages(ids: List<UUID>): Map<UUID, List<ImageItem>> {
+    fun newestImages(ids: List<UUID>): Map<UUID, List<ImageItem>> {
         val newest =
             dsl
                 .select(IMAGE_FIELDS + COLLECTION_ITEM.ADDED_AT)

@@ -17,7 +17,8 @@ The overall strategy is in [test levels](../../platform/testing/docs/test-levels
   library, so `fakeServer` also answers an empty library.
 - Content pages: `fakeContent({ images, collections, pageSize, details })` from `src/test/content.ts` is a small
   fake content server with state (grids in parts, collections with `addedAt`, trash and restore, item details and
-  neighbours by `?in=`); `image(n)` and `collection(n, name, itemIds)` build sample data. It records every request
+  neighbours by `?in=`, the trash endpoints with `inTrash` (ids already in the trash, in order of deletion),
+  `trashDays` and `purgeAt` per id); `image(n)` and `collection(n, name, itemIds)` build sample data. It records every request
   (`requests`, `bodies(method, path)`) for assertions about what was sent. Shift-clicks need one
   `userEvent.setup()` instance for the whole test (separate `userEvent.*` calls do not keep a key held).
 - Saving images: `fakeContent` also answers the profile (`saveMode`), `PUT …/image-save-mode` and uploads
@@ -53,7 +54,7 @@ The overall strategy is in [test levels](../../platform/testing/docs/test-levels
   | 2 | `first-start` | `first-start.spec.ts` | Creates the admin, walks through the first start, recreates the container. Serial. |
   | 3 | `desktop`, `phone` | `after-setup.spec.ts` | Admin exists; each test starts signed out. |
   | 3 | `user-management-desktop`, then `user-management-phone` | `user-management.spec.ts` | Invites and manages users; serial (last-admin rule). |
-  | 3 | `library-desktop`, `library-phone` | `library.spec.ts` | Library, collections (views, names, edit), item view (collections, details, downloads named after the title). Each test signs in a new member of its own (`newMember` in `e2e/content.ts`: an invitation from Robin through the API, joined in the test's browser), so libraries never mix. |
+  | 3 | `library-desktop`, `library-phone` | `library.spec.ts`, `trash.spec.ts` | Library, collections (views, names, edit), item view (collections, details, downloads named after the title), the trash (`moveToTrash` through the API, restore, delete forever, empty). Each test signs in a new member of its own (`newMember` in `e2e/content.ts`: an invitation from Robin through the API, joined in the test's browser), so libraries never mix. |
   | 3 | `saving-desktop`, `saving-phone` | `saving.spec.ts` | Saving images through the chooser, drop and paste, save mode, rejected and damaged files, duplicates, every accepted format (storage's test images, read from `modules/storage/storage-impl/src/componentTest/resources/images`), previews only in the grid, a turned photo upright, an animated GIF moving when pointed at; a new member per test like the library. |
   | 4 | `account` | `account.spec.ts` | Changes the admin's own account (second factor, password, devices, reset link from `docker compose exec magnest magnest-admin`), so it runs after stage 3, alone and serial; it leaves the account as it found it. |
   | 5 | `disk-space` | `disk-space.spec.ts` | Storage per user in Admin › Users, then the disk warning: recreates the server container with `MAGNEST_STORAGE_*` thresholds no disk meets (low, then full) and with the normal settings at the end. Serial, last; needs `MAGNEST_E2E_COMPOSE`. |

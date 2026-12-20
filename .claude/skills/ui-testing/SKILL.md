@@ -20,7 +20,8 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 - Paged lists: answer the first request with `nextCursor` and assert the `after` parameter of the second; click
   "Show more" (jsdom has no `IntersectionObserver`, so the button is the way in tests).
 - Content pages: `fakeContent(...)` from `@/test/content` (stateful fake of the content API, records requests;
-  `image(n)`, `collection(n, name, ids)`) after `signedIn()` from `@/test/handlers`. Use one `userEvent.setup()`
+  `image(n)`, `collection(n, name, ids)`; the trash with `inTrash`, `trashDays`, `purgeAt`) after `signedIn()` from
+  `@/test/handlers`. Use one `userEvent.setup()`
   instance when a key must stay held (Shift-click).
 - Uploads: `fakeContent` answers `POST /api/v1/images` (duplicates by file text, `uploadAnswer` for failures) and
   the save mode; MSW intercepts XHR too. Make image files from bytes (`Uint8Array`), never from a `'\x89PNG'`
@@ -60,7 +61,8 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 - Run everything: `./gradlew :web:e2eTest` (builds the image, starts compose on port 18080, runs, tears down).
 - Against a running, freshly installed home server: `MAGNEST_E2E_URL=http://localhost:8080 pnpm e2e` in `web/`
   (reset first: `./gradlew :app:localReset`).
-- Content specs sign in a fresh member per test (`newMember`, `saveImages`, `createCollection` in `e2e/content.ts`;
+- Content specs sign in a fresh member per test (`newMember`, `saveImages`, `createCollection`, `moveToTrash` in
+  `e2e/content.ts`;
   PNGs are made in the test with `png()`, `{ noise: true }` when compression must pay off), so parallel tests and
   projects never share a library. Drop and paste: a `DataTransfer` built in the page, sent with `dispatchEvent`
   (`saving.spec.ts`).

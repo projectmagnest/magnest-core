@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-} from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useFormatShortDate } from '@/shared/lib';
@@ -14,6 +7,7 @@ import { previewUrl, useGrid, type GridImage, type GridSource } from './api';
 import { AddManyDialog, ItemCollectionsDialog } from './CollectionChooser';
 import { DownloadDialog } from './DownloadChoices';
 import { itemPath } from './paths';
+import { useGridSelection } from './useGridSelection';
 import { useImageActions } from './useImageActions';
 import styles from './ImageGrid.module.css';
 
@@ -41,51 +35,9 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
   const { t } = useTranslation();
   const grid = useGrid(source);
   const actions = useImageActions();
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [anchor, setAnchor] = useState<string>();
   const [open, setOpen] = useState<Open>();
   const [busy, setBusy] = useState(false);
-  const selecting = selected.size > 0;
-
-  const clear = () => {
-    setSelected(new Set());
-    setAnchor(undefined);
-  };
-
-  // Escape ends the selection, unless a dialog or menu takes it first.
-  useEffect(() => {
-    if (!selecting || open) return undefined;
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setSelected(new Set());
-        setAnchor(undefined);
-      }
-    }
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [selecting, open]);
-
-  // Images that left the grid (moved to the trash elsewhere) leave the selection.
-  const shown = new Set(grid.items.map((image) => image.id));
-  const chosen = [...selected].filter((id) => shown.has(id));
-
-  /** Selects or unselects one image; with Shift, everything between the last one and this one (CORE-LIB-4). */
-  function toggle(itemId: string, range: boolean) {
-    const ids = grid.items.map((image) => image.id);
-    const from = anchor ? ids.indexOf(anchor) : -1;
-    const to = ids.indexOf(itemId);
-    setSelected((now) => {
-      const next = new Set(now);
-      if (range && from >= 0 && to >= 0) {
-        for (const id of ids.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(id);
-      } else if (next.has(itemId)) next.delete(itemId);
-      else next.add(itemId);
-      return next;
-    });
-    setAnchor(itemId);
-  }
+  const { selected, selecting, chosen, toggle, clear } = useGridSelection(grid.items, open !== undefined);
 
   async function run(action: () => Promise<boolean>) {
     setBusy(true);
@@ -141,9 +93,10 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
     <>
       <Masonry images={grid.items} label={t('grid.label')}>
         {(image) => (
-          <Tile
+          <GridTile
             image={image}
-            source={source}
+            to={itemPath(image.id, source)}
+            preview={(size) => previewUrl(image.id, size)}
             selected={selected.has(image.id)}
             selecting={selecting}
             menu={menuFor(image)}
@@ -245,7 +198,7 @@ function tileRatio(image: GridImage): number {
  * order reads from left to right and the columns end close together. The space of every tile is known before its
  * preview arrives, so nothing jumps (CORE-IMG-8).
  */
-function Masonry({
+export function Masonry({
   images,
   label,
   children,
@@ -302,20 +255,28 @@ function Masonry({
   );
 }
 
-function Tile({
+/**
+ * One image of a grid: its preview in its own proportions, a checkbox and a "…" menu; [badge] lies on the preview
+ * (the days left in the trash). While anything is selected, a click selects instead of opening [to].
+ */
+export function GridTile({
   image,
-  source,
+  to,
+  preview,
   selected,
   selecting,
   menu,
   onToggle,
+  badge,
 }: {
   image: GridImage;
-  source: GridSource;
+  to: string;
+  preview: (size: 'small' | 'animated') => string;
   selected: boolean;
   selecting: boolean;
   menu: MenuItem[];
   onToggle: (itemId: string, range: boolean) => void;
+  badge?: ReactNode;
 }) {
   const { t } = useTranslation();
   const formatDate = useFormatShortDate();
@@ -346,7 +307,7 @@ function Tile({
       onBlur={stopMoving}
     >
       <Link
-        to={itemPath(image.id, source)}
+        to={to}
         state={{ fromGrid: true }}
         className={styles['tile']}
         style={{ aspectRatio: `1 / ${String(ratio)}` }}
@@ -359,7 +320,7 @@ function Tile({
         }}
       >
         <img
-          src={previewUrl(image.id, moving ? 'animated' : 'small')}
+          src={preview(moving ? 'animated' : 'small')}
           alt=""
           loading="lazy"
           decoding="async"
@@ -367,6 +328,7 @@ function Tile({
           height={image.height}
         />
         {image.animated && <span className={styles['label']}>{t(`formats.${image.format}`)}</span>}
+        {badge}
       </Link>
       <span className={[styles['control'], styles['check']].join(' ')}>
         <Checkbox

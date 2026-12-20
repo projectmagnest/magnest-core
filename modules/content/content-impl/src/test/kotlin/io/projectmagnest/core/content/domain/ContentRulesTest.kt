@@ -79,4 +79,15 @@ class ContentRulesTest {
         ImageKind.JPEG.extension shouldBe "jpg"
         Neighbours.NONE shouldBe Neighbours(null, null)
     }
+
+    @Test
+    @Tag("CORE-TRASH-6")
+    fun `the trash keeps things 2 to 90 days and fixes the final date when something is moved`() {
+        listOf(1, 0, -3, 91).forEach { days -> shouldThrow<IllegalArgumentException> { TrashPeriod(days) } }
+        TrashPeriod(2).days shouldBe 2
+        TrashPeriod(90).days shouldBe 90
+        val now = Instant.parse("2026-12-18T09:30:00Z")
+        TrashPeriod(30).movedAt(now) shouldBe TrashDates(now, Instant.parse("2027-01-17T09:30:00Z"))
+        TrashPeriod.DEFAULT_DAYS shouldBe 30
+    }
 }

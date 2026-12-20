@@ -34,6 +34,18 @@ Based on: [Sharing inside a server](https://github.com/projectmagnest/magnest-pr
 - A user can see an item if they own it, if it is shared with them directly, or if it is in a collection or on a canvas shared with them. Other contexts ask this through the sharing facade.
 - Roadmap step 3.
 
+## Trash
+
+Rules from the [trash feature](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/trash.md#core-trash-7-shared-content-in-the-trash)
+(CORE-TRASH-7), deferred until sharing is built (decision 2026-12-20); its tests come with sharing:
+
+- Other users stop seeing an item or collection as soon as its owner moves it to the trash (content's `deleted_at` is
+  set): whatever answers "who may see what" counts only content outside the trash, also items reached through a shared
+  collection.
+- `share` rows are kept while something is in the trash and removed only when it is deleted for good (content's
+  [trash](../../../modules/content/docs/trash.md)), so that a restore shows it to the same people again.
+- Copies that others saved are independent items of theirs and stay in their libraries.
+
 ## Endpoints
 
 None yet. Endpoints are defined first in `api-spec/src/main/openapi/sharing/sharing.yaml` (API-first).

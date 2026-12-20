@@ -12,6 +12,7 @@ import io.projectmagnest.core.content.domain.CollectionNotFoundException
 import io.projectmagnest.core.content.domain.ImageItem
 import io.projectmagnest.core.content.domain.ItemNotFoundException
 import io.projectmagnest.core.content.domain.ItemSelection
+import io.projectmagnest.core.content.domain.TrashPeriod
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.Instant
@@ -31,6 +32,7 @@ data class CollectionCommand(
 open class CollectionsUseCase(
     private val collections: CollectionRepository,
     private val listings: ItemListings,
+    private val period: TrashPeriod,
     private val clock: Clock,
     private val newId: () -> UUID = UUID::randomUUID,
 ) {
@@ -75,10 +77,13 @@ open class CollectionsUseCase(
         owner: UUID,
         id: UUID,
     ) {
-        if (!collections.trash(owner, id, now())) throw CollectionNotFoundException()
+        if (!collections.trash(owner, id, period.movedAt(now()))) throw CollectionNotFoundException()
     }
 
-    /** "Undo" (CORE-TRASH-1): back with its images, under a numbered name if its name was taken meanwhile. */
+    /**
+     * "Undo" and restoring from the trash (CORE-TRASH-1, 3): back with its images (those deleted forever are gone),
+     * under a numbered name if its name was taken meanwhile.
+     */
     @Transactional
     open fun restore(
         owner: UUID,

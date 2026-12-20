@@ -1,0 +1,275 @@
+/* The trash pages of the PRD mockups (design/screens/trash/*.html). */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* The tab bar is as wide as its tabs, as in the mockup. */
+.content > [role='tablist'] {
+  align-self: flex-start;
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* The empty trash (trash-nothing.html). */
+.nothing {
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 1px dashed var(--border-control);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.nothing h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--type-h2-family);
+  font-size: var(--type-h2-size);
+  line-height: var(--type-h2-line-height);
+  font-weight: var(--type-h2-weight);
+}
+
+.nothing p {
+  margin: 0;
+  max-width: 380px;
+}
+
+/* Days left on a preview, like the format label of the grid. */
+.badge {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--text);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line-height);
+  font-weight: 600;
+}
+
+/* The last three days. */
+.soon {
+  color: var(--warning);
+}
+
+button.dangerText {
+  color: var(--danger);
+}
+
+button.dangerText:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+/* Collections tab (trash-collections.html). */
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--space-4) calc(var(--space-4) + var(--space-1));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.cover {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-sizing: border-box;
+  background: var(--surface-2);
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* One image fills the whole cover. */
+.cover img:only-child {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+
+.entryText {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-line-height);
+}
+
+.entryName {
+  color: var(--text);
+  font-family: var(--type-h3-family);
+  font-size: var(--type-h3-size);
+  line-height: var(--type-h3-line-height);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.entryActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Dialogs. */
+.dialogText {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.dialogButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* One image in the trash (trash-image.html), laid out like the item view. */
+.itemPage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  align-items: flex-start;
+}
+
+.itemLayout {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.frame {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  height: calc(100vh - 160px);
+  min-height: 320px;
+  padding: var(--space-6);
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--bg) 60%, black);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.itemTitle {
+  margin: 0;
+  font-family: var(--type-h2-family);
+  font-size: var(--type-h2-size);
+  line-height: var(--type-h2-line-height);
+  font-weight: var(--type-h2-weight);
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--type-body-sm-size);
+}
+
+.fact dt {
+  color: var(--text-muted);
+}
+
+.fact dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (max-width: 1024px) {
+  .itemLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .frame {
+    height: auto;
+    max-height: 70vh;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .frame img {
+    max-height: 70vh;
+    border-radius: var(--radius-lg);
+  }
+}
+
+@media (max-width: 768px) {
+  .entry {
+    padding: var(--space-4);
+  }
+
+  .entryActions {
+    width: 100%;
+  }
+
+  .entryActions > * {
+    flex: 1 1 0;
+  }
+}

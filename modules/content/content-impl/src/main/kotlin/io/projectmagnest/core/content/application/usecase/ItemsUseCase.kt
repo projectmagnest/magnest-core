@@ -12,6 +12,7 @@ import io.projectmagnest.core.content.domain.ItemNotFoundException
 import io.projectmagnest.core.content.domain.ItemSelection
 import io.projectmagnest.core.content.domain.ItemTitle
 import io.projectmagnest.core.content.domain.Neighbours
+import io.projectmagnest.core.content.domain.TrashPeriod
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.temporal.ChronoUnit
@@ -32,6 +33,7 @@ open class ItemsUseCase(
     private val items: ItemRepository,
     private val listings: ItemListings,
     private val collections: CollectionRepository,
+    private val period: TrashPeriod,
     private val clock: Clock,
 ) {
     @Transactional(readOnly = true)
@@ -64,16 +66,22 @@ open class ItemsUseCase(
         return get(owner, id, null)
     }
 
-    /** Hidden everywhere at once (CORE-ITEM-7, CORE-LIB-4); collections are kept for a later restore. */
+    /**
+     * Hidden everywhere at once (CORE-ITEM-7, CORE-LIB-4); collections are kept for a later restore. The date of the
+     * final deletion is fixed now (CORE-TRASH-6).
+     */
     @Transactional
     open fun trash(
         owner: UUID,
         ids: List<UUID>,
     ) {
-        items.trash(owner, ItemSelection.of(ids), clock.instant().truncatedTo(MICROS))
+        items.trash(owner, ItemSelection.of(ids), period.movedAt(clock.instant().truncatedTo(MICROS)))
     }
 
-    /** "Undo" (CORE-TRASH-1): back in the library and in their collections, exactly where they were. */
+    /**
+     * "Undo" and restoring from the trash (CORE-TRASH-1, 3): back in the library and in their collections outside the
+     * trash, exactly where they were.
+     */
     @Transactional
     open fun restore(
         owner: UUID,

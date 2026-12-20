@@ -229,6 +229,11 @@ export async function fetchItem(itemId: string, source?: GridSource) {
   return unwrap(await api.GET('/api/v1/items/{itemId}', { params: { path: { itemId }, query: gridQuery(source) } }));
 }
 
+/** The names of the collections an image is in, e.g. to say where a restored image went (CORE-TRASH-3). */
+export async function fetchItemCollections(itemId: string): Promise<string[]> {
+  return (await fetchItem(itemId)).collections.map((collection) => collection.name);
+}
+
 /** Saves title and description (CORE-ITEM-3); empty means none. */
 export function useUpdateItemDetails(itemId: string) {
   return useContentMutation(async (details: Schemas['ItemDetailsUpdate']) => {

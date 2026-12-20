@@ -47,6 +47,9 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
      call the job directly. Document the cron setting in `app/docs/configuration.md`. A job that changes many items
      asks a use case for a bounded batch of ids, then handles each in its own transaction, re-checking the condition
      under the lock, and logs a failure instead of stopping (users' `UsersCleanupJob` removing deleted accounts).
+     A job that must also catch up after the server was down adds an
+     `@EventListener(ApplicationReadyEvent::class, condition = ...)` that skips admin-command mode (content's
+     `ContentCleanupJob.afterStart`).
    - Enum query or path parameters: declare the enum in the spec in lowercase; `platform/web` reads it by its API
      value (`ApiEnumConverterFactory`), so the controller receives the generated enum.
    - Starting files or checks on startup: an `ApplicationRunner` or a bean that fails fast, plus a
@@ -78,6 +81,11 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
   `KeysetListing` per list in the repository, `PageRequest`/`Page` in ports and use cases,
   `PageRequest.of(limit, after)` in the controller. Every value the `WHERE` uses goes into the listing's `filters`.
 
+- **Deleting rows that own files** (content's trash): lock the rows (`FOR UPDATE`), read the file ids, delete the
+  rows, and only after the commit ask storage-api `FileRelease.releaseIfUnused(ids)`; storage keeps files that are
+  still used or were saved in the last hour, and a failed release is only logged (the nightly clean-up catches it).
+  A `@Transactional` use case is a CGLIB proxy: its public methods must be `open`, or they run without the
+  transaction and see `null` fields.
 - **Uploads and files** (content/storage): one request per file, raw body (`application/octet-stream`,
   `format: binary`); the generated method gets an `InputStreamResource` (template override in `api-spec`, see
   `api-spec/docs/index.md`) and streams it on. Never buffer a file in memory. File answers: `ResponseEntity<Resource>`
