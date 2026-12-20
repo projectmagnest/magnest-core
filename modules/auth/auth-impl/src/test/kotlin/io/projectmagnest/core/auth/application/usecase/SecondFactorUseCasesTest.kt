@@ -37,7 +37,7 @@ class SecondFactorUseCasesTest {
     private val cipher = ReversingCipher()
     private val attempts = CountFailedAttemptsUseCase(failedSignIns, clock)
     private val verify = VerifySecondFactorUseCase(secondFactors, recoveryCodes, cipher, clock)
-    private val startWebSession = StartWebSessionUseCase(sessions, clock)
+    private val startWebSession = StartWebSessionUseCase(sessions, { _, _ -> }, clock)
     private val secret = TotpSecret.generate()
     private val manage =
         ManageSecondFactorUseCase(

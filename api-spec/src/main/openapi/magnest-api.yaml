@@ -21,6 +21,14 @@ tags:
     description: Changing the signed-in user's password, and setting a new one with a reset link. Owned by the auth context.
   - name: devices
     description: Browsers, apps and extensions the user is signed in on. Owned by the auth context.
+  - name: join
+    description: Creating an account with an invitation link. Owned by the auth context.
+  - name: invitations
+    description: Invitation links made by admins. Owned by the users context.
+  - name: users
+    description: User management by admins (CORE-USER-4 to 10). Owned by the users context.
+  - name: profile
+    description: The signed-in user's own profile (CORE-USER-11). Owned by the users context.
 paths:
   /api/v1/server/info:
     $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1info'
@@ -48,6 +56,10 @@ paths:
     $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1password-reset~1check'
   /api/v1/auth/password-reset:
     $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1password-reset'
+  /api/v1/auth/join/check:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1join~1check'
+  /api/v1/auth/join:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1join'
   /api/v1/auth/devices:
     $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1devices'
   /api/v1/auth/devices/{deviceId}:
@@ -58,3 +70,31 @@ paths:
     $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1session'
   /api/v1/auth/session/notices/{noticeId}/seen:
     $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1session~1notices~1{noticeId}~1seen'
+  /api/v1/admin/invitations:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1invitations'
+  /api/v1/admin/invitations/{invitationId}:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1invitations~1{invitationId}'
+  /api/v1/admin/users:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users'
+  /api/v1/admin/users/counts:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1counts'
+  /api/v1/admin/users/{userId}:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}'
+  /api/v1/admin/users/{userId}/roles/admin:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1roles~1admin'
+  /api/v1/admin/users/{userId}/disable:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1disable'
+  /api/v1/admin/users/{userId}/enable:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1enable'
+  /api/v1/admin/users/{userId}/reset-link:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1reset-link'
+  /api/v1/admin/users/{userId}/second-factor/turn-off:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1second-factor~1turn-off'
+  /api/v1/admin/users/{userId}/delete:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1delete'
+  /api/v1/admin/users/{userId}/restore:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1restore'
+  /api/v1/users/me/profile:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1profile'
+  /api/v1/users/me/email:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1email'

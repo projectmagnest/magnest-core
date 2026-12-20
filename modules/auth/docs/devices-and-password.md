@@ -44,12 +44,26 @@ Both need the CSRF token like every state-changing request; the 256-bit token is
 down. A public server takes them only over HTTPS (`403 auth.https-required`). The token goes in the body, never in an
 API path.
 
+
+## Joining from an invitation
+
+`JoinUseCase`, `JoinController` (CORE-USER-2). Invitations themselves (7 days, once, hash only, the field rules) belong
+to the users context: [invitations](../../../modules/users/docs/invitations.md).
+
+| Endpoint | Behaviour |
+| --- | --- |
+| `POST /api/v1/auth/join/check {token}` | Public. `{invitedBy}` (the admin's display name) for the page, `Cache-Control: no-store`; `404 users.invitation-invalid`. |
+| `POST /api/v1/auth/join {token, username, displayName, password, email?}` | Public. 201 and the session cookie: the new Member is signed in at once. A session of someone else in this browser is ended (the web app asks them to sign out before, so this happens only from another tab). Field errors 422, taken names 409, see [invitations](../../../modules/users/docs/invitations.md#rules). |
+
+On a public server both need HTTPS (`403 auth.https-required`), checked before the token is looked at, like signing
+in. Wrong tokens are not counted: a token has 256 random bits.
+
 ## Turning the second factor off for someone
 
 `auth-api` `SecondFactorFacade.turnOffForUser(id)` (`TurnOffSecondFactorForUserUseCase`, adapter
 `adapter/inbound/facade/SecondFactorFacadeAdapter`): deletes the secret and the recovery codes without password or
 code, and adds the `second-factor-off` notice if it was on. Used by the [admin command](../../../app/docs/admin-command.md)
-(CORE-AUTH-12), later by admins (CORE-USER-8).
+(CORE-AUTH-12), and by admins in Admin › Users through `AccountAccess` (CORE-USER-8).
 
 ## Notices
 

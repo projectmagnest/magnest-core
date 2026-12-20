@@ -1,0 +1,561 @@
+# Endpoints owned by the users context: user management by admins (CORE-USER-*) and the user's own profile.
+# Every /api/v1/admin/** operation needs a signed-in admin; others get 403 (auth's security rules).
+openapi: 3.0.3
+info:
+  title: Magnest API - users
+  version: 1.0.0
+paths:
+  /api/v1/admin/invitations:
+    get:
+      operationId: listInvitations
+      tags: [invitations]
+      summary: Open invitation links
+      description: |
+        Admins only (403 otherwise). Every open invitation of every admin: not used, not cancelled, not expired
+        (CORE-USER-3). Newest first (`createdAt` descending, then `id`). Loaded in parts, see
+        [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      parameters:
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationPage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    post:
+      operationId: createInvitation
+      tags: [invitations]
+      summary: Create an invitation link
+      description: |
+        Admins only. A new link `/join/<token>` that works once and expires after 7 days, or earlier when the
+        admin who made it is disabled, deleted or loses the Admin role (CORE-USER-1). Magnest does not send it;
+        the admin copies it. The token is shown only in this answer (`Cache-Control: no-store`); the server keeps
+        only its hash.
+      responses:
+        '201':
+          description: The link, to copy now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedLink'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/invitations/{invitationId}:
+    delete:
+      operationId: cancelInvitation
+      tags: [invitations]
+      summary: Cancel an open invitation
+      description: |
+        Admins only; any admin may cancel any admin's invitation. The link stops working at once (CORE-USER-3).
+        Error code: `users.invitation-not-found` (404: unknown, used, cancelled or expired).
+      parameters:
+        - name: invitationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Cancelled.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: Users of the server
+      description: |
+        Admins only. With `status=current` (the default): every account that is not deleted, active or disabled
+        (CORE-USER-4), sorted by display name (ignoring case), then `id`. With `status=deleted`: accounts deleted
+        in the last 30 days, which can still be restored (CORE-USER-10), newest deletion first, then `id`. Never
+        anything a user keeps: no titles, previews or other content. Loaded in parts, see
+        [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists);
+        a cursor works only with the same `status` and `q`.
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid`, `users.search-invalid` (400: `q` longer
+        than 100 characters).
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Which accounts; `current` when left out.
+          schema:
+            $ref: '#/components/schemas/UserListStatus'
+        - name: q
+          in: query
+          required: false
+          description: |
+            Search: part of the display name or the username, ignoring case. Spaces around it are ignored; empty
+            means everyone.
+          schema:
+            type: string
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserPage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users/counts:
+    get:
+      operationId: countUsers
+      tags: [users]
+      summary: How many users there are
+      description: Admins only. For the tabs of Admin › Users.
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserCounts'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users/{userId}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: One user, for the actions panel
+      description: |
+        Admins only. Error code: `users.user-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users/{userId}/roles/admin:
+    put:
+      operationId: grantAdminRole
+      tags: [users]
+      summary: Make a user an admin
+      description: |
+        Admins only (CORE-USER-5). Takes effect at once. Doing it again changes nothing.
+        Error codes: `users.user-disabled` (422: only active users can become admins), `users.user-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    delete:
+      operationId: revokeAdminRole
+      tags: [users]
+      summary: Remove the Admin role
+      description: |
+        Admins only (CORE-USER-5), also from yourself. Takes effect at once; the user's open invitations are
+        cancelled. Doing it again changes nothing.
+        Error codes: `users.last-admin` (409: the last active admin keeps the role, CORE-USER-6, also when two admins
+        act at the same moment), `users.user-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users/{userId}/disable:
+    post:
+      operationId: disableUser
+      tags: [users]
+      summary: Disable an account
+      description: |
+        Admins only (CORE-USER-9). The user is signed out everywhere at once and cannot sign in; content and shares
+        stay; roles are kept for when the account is enabled again; an admin's open invitations are cancelled.
+        Doing it again changes nothing.
+        Error codes: `users.not-yourself` (422), `users.last-admin` (409), `users.user-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users/{userId}/enable:
+    post:
+      operationId: enableUser
+      tags: [users]
+      summary: Enable a disabled account
+      description: |
+        Admins only (CORE-USER-9). The user signs in again as before, with the same roles. Doing it again changes
+        nothing. Error code: `users.user-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users/{userId}/reset-link:
+    post:
+      operationId: createUserResetLink
+      tags: [users]
+      summary: Create a password reset link for a user
+      description: |
+        Admins only (CORE-USER-7). A new link `/reset-password/<token>` that works once for 24 hours, as described
+        in CORE-AUTH-10; older open reset links of the user stop working. Magnest does not send it; the admin
+        copies it. The token is shown only in this answer (`Cache-Control: no-store`).
+        Error codes: `users.user-disabled` (422: enable the account first), `users.user-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '201':
+          description: The link, to copy now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedLink'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users/{userId}/second-factor/turn-off:
+    post:
+      operationId: turnOffUserSecondFactor
+      tags: [users]
+      summary: Turn off a user's lost second factor
+      description: |
+        Admins only (CORE-USER-8), for a user who lost both the phone and the recovery codes. The app and the
+        recovery codes are removed; the password does not change. The user sees a notice after the next sign-in.
+        Error codes: `users.second-factor-off` (409: it is off already), `users.user-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users/{userId}/delete:
+    post:
+      operationId: deleteUser
+      tags: [users]
+      summary: Delete an account, restorable for 30 days
+      description: |
+        Admins only (CORE-USER-10). The user is signed out everywhere at once and cannot sign in; their content
+        and shares disappear for everyone; copies that other people saved stay. An admin's open invitations are
+        cancelled. For 30 days an admin can restore the account, and its username and email address stay
+        reserved; then it is removed for good.
+        Error codes: `users.confirmation-mismatch` (422: `confirmUsername` is not the username), `users.not-yourself`
+        (422), `users.last-admin` (409), `users.user-not-found` (404, also when it is deleted already).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteUserRequest'
+      responses:
+        '200':
+          description: The user as it is now, with `deletion`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/users/{userId}/restore:
+    post:
+      operationId: restoreUser
+      tags: [users]
+      summary: Restore a deleted account
+      description: |
+        Admins only (CORE-USER-10), within 30 days of the deletion. The account comes back as it was, with its
+        content, shares and roles, active or disabled; invitations cancelled by the deletion stay cancelled.
+        Doing it again changes nothing. Error code: `users.user-not-found` (404: unknown, or deleted more than
+        30 days ago).
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/users/me/profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: My profile
+      description: Any signed-in user (CORE-USER-11). The username, display name and email address of your own account.
+      responses:
+        '200':
+          description: The profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    patch:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Change my display name
+      description: |
+        Any signed-in user, at any time (CORE-USER-11). The username cannot be changed.
+        Error code: `users.display-name-invalid` (422: empty or longer than 100 characters).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+      responses:
+        '200':
+          description: The profile as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/users/me/email:
+    put:
+      operationId: changeEmail
+      tags: [profile]
+      summary: Add, change or remove my email address
+      description: |
+        Any signed-in user (CORE-USER-11); always needs the current password. A wrong password counts like a wrong
+        sign-in of the account (CORE-AUTH-2). The email address is then a second way to sign in.
+        Error codes: `users.email-invalid` (422), `users.wrong-password` (422), `users.email-taken` (409: another
+        account has it, also one deleted in the last 30 days), `auth.too-many-attempts` (429, with `Retry-After` and
+        `retryAfterSeconds`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChange'
+      responses:
+        '200':
+          description: The profile as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+components:
+  parameters:
+    UserIdPath:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    AdminUserPage:
+      type: object
+      description: A part of the list of users.
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUser'
+        nextCursor:
+          $ref: '../common/paging.yaml#/components/schemas/NextCursor'
+    AdminUser:
+      type: object
+      description: |
+        A user as admins see them (CORE-USER-4). Deliberately nothing about what they keep: no titles, previews or
+        other content, only how much storage it takes.
+      required: [id, username, displayName, roles, status, joinedAt, storageBytes, isYou]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        roles:
+          type: array
+          description: Every user is a member; some are also admins. Kept while an account is disabled.
+          items:
+            $ref: '../auth/auth.yaml#/components/schemas/Role'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        joinedAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the user last used Magnest, at most a minute old; left out (or null) if never.
+        storageBytes:
+          type: integer
+          format: int64
+          description: |
+            Storage of everything in the user's library. A file counts for every user who has it, even though it
+            is stored once. 0 until content can be stored.
+        isYou:
+          type: boolean
+          description: This is the signed-in admin.
+        secondFactorSince:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the user turned on the second factor; left out (or null) while it is off (CORE-USER-8).
+        deletion:
+          $ref: '#/components/schemas/UserDeletion'
+    UserDeletion:
+      type: object
+      description: For a deleted account (status `deleted`) only (CORE-USER-10).
+      required: [deletedAt, deletedBy, removedAt]
+      properties:
+        deletedAt:
+          type: string
+          format: date-time
+        deletedBy:
+          $ref: '#/components/schemas/UserReference'
+        removedAt:
+          type: string
+          format: date-time
+          description: When the account and its content are removed for good, 30 days after `deletedAt`.
+    DeleteUserRequest:
+      type: object
+      required: [confirmUsername]
+      properties:
+        confirmUsername:
+          type: string
+          description: The username, typed by the admin to confirm; compared ignoring case and surrounding spaces.
+    Profile:
+      type: object
+      description: Your own account's details (CORE-USER-11).
+      required: [username, displayName]
+      properties:
+        username:
+          type: string
+          description: Used to sign in; cannot be changed.
+        displayName:
+          type: string
+        email:
+          type: string
+          nullable: true
+          description: Left out (or null) when there is none.
+    ProfileUpdate:
+      type: object
+      required: [displayName]
+      properties:
+        displayName:
+          type: string
+          description: 1 to 100 characters, spaces around it are removed.
+    EmailChange:
+      type: object
+      required: [password]
+      properties:
+        email:
+          type: string
+          nullable: true
+          description: The new email address; null, left out or empty removes it.
+        password:
+          type: string
+          description: The current password.
+    UserStatus:
+      type: string
+      enum: [active, disabled, deleted]
+    UserListStatus:
+      type: string
+      enum: [current, deleted]
+    UserCounts:
+      type: object
+      required: [current, deleted]
+      properties:
+        current:
+          type: integer
+          description: Users that are not deleted (active or disabled).
+        deleted:
+          type: integer
+          description: Deleted users that can still be restored.
+    InvitationPage:
+      type: object
+      description: A part of the list of open invitations.
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitation'
+        nextCursor:
+          $ref: '../common/paging.yaml#/components/schemas/NextCursor'
+    Invitation:
+      type: object
+      description: An open invitation. The link itself is never shown again; `linkStart` tells links apart.
+      required: [id, linkStart, createdAt, expiresAt, createdBy]
+      properties:
+        id:
+          type: string
+          format: uuid
+        linkStart:
+          type: string
+          description: The first characters of the token, e.g. `k7Q2nB`, shown as `join/k7Q2nB…`.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        createdBy:
+          $ref: '#/components/schemas/UserReference'
+    UserReference:
+      type: object
+      description: |
+        Another user as shown in lists, without anything they keep. The name is the current display name, or the
+        one they had when they did it if their account was removed since.
+      required: [id, displayName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+    CreatedLink:
+      type: object
+      description: A one-time link, shown only once.
+      required: [path, expiresAt]
+      properties:
+        path:
+          type: string
+          description: The part after the server address, e.g. `/join/<token>`. The web app puts its own address in front.
+        expiresAt:
+          type: string
+          format: date-time

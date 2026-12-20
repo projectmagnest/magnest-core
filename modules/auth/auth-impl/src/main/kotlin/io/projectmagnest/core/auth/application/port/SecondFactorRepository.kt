@@ -1,6 +1,7 @@
 package io.projectmagnest.core.auth.application.port
 
 import io.projectmagnest.core.auth.domain.SecondFactor
+import java.time.Instant
 import java.util.UUID
 
 /** Stores each user's authenticator app (at most one per user). */
@@ -14,4 +15,7 @@ interface SecondFactorRepository {
     fun save(secondFactor: SecondFactor)
 
     fun delete(userId: UUID)
+
+    /** When each of [userIds] turned the second factor on; users without a working one are left out. */
+    fun enabledSince(userIds: Collection<UUID>): Map<UUID, Instant>
 }

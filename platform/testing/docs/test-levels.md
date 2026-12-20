@@ -8,7 +8,7 @@ describe how to write each kind.
 | Level | Source set / location | What runs | Tools | Command |
 | --- | --- | --- | --- | --- |
 | Unit | `<module>/src/test/kotlin` | Domain and use cases, no Spring. Ports are replaced by hand-written fakes. | JUnit 5, Kotest assertions, MockK (only when a fake is impractical) | `./gradlew test` |
-| Architecture | `<module>/src/test/kotlin/.../ArchitectureTest.kt` | ArchUnit rules A1 to A12 | ArchUnit | `./gradlew test` |
+| Architecture | `<module>/src/test/kotlin/.../ArchitectureTest.kt` | ArchUnit rules A1 to A13 | ArchUnit | `./gradlew test` |
 | Component | `<context>-impl/src/componentTest/kotlin` | One module's Spring context: REST through MockMvc, jOOQ against real PostgreSQL. Other contexts are faked. | `@ComponentTest`, Testcontainers, springmockk | `./gradlew componentTest` |
 | Integration | `app/src/integrationTest/kotlin` | The whole server over real HTTP, PostgreSQL in Docker. Story-level acceptance criteria. | `@SpringBootTest(RANDOM_PORT)`, RestClient | `./gradlew integrationTest` |
 | Contract | inside integration tests | Responses validated against the bundled OpenAPI description | swagger-request-validator | `./gradlew integrationTest` |

@@ -1,5 +1,6 @@
 package io.projectmagnest.core.auth.application.usecase
 
+import io.projectmagnest.core.auth.application.port.UserActivity
 import io.projectmagnest.core.auth.application.port.UserDirectory
 import io.projectmagnest.core.auth.application.port.WebSessionRepository
 import io.projectmagnest.core.auth.domain.SessionToken
@@ -11,11 +12,13 @@ import java.util.UUID
 
 /**
  * Finds the signed-in user of a request from its session cookie. A session unused for 30 days ends here; so does
- * one whose user was disabled or deleted. Use is recorded at most once a minute (CORE-AUTH-3).
+ * one whose user was disabled or deleted. Use is recorded at most once a minute (CORE-AUTH-3), also as the user's
+ * last use (CORE-USER-4).
  */
 open class AuthenticateWebSessionUseCase(
     private val repository: WebSessionRepository,
     private val users: UserDirectory,
+    private val activity: UserActivity,
     private val clock: Clock,
 ) {
     @Transactional
@@ -38,7 +41,10 @@ open class AuthenticateWebSessionUseCase(
         }
         val (live, user) = active
         val recordUse = live.shouldRecordUse(now)
-        if (recordUse) repository.recordUse(live.id, now)
+        if (recordUse) {
+            repository.recordUse(live.id, now)
+            activity.recordUse(user.id, now)
+        }
         return AuthenticateWebSessionResult.SignedIn(user, live.id, renewed = recordUse)
     }
 }

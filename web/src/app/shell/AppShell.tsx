@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { DEVICES_PATH, SECURITY_PATH, SIGN_IN_PATH, useSignedInUser, useSignOut } from '@/features/signing-in';
+import { ADMIN_INVITATIONS_PATH, ADMIN_USERS_PATH, PROFILE_PATH } from '@/features/user-management';
 import { Alert, Logo } from '@/shared/ui';
 import { ChevronIcon, LibraryIcon, MenuIcon, SignOutIcon } from './icons';
 import styles from './AppShell.module.css';
@@ -11,11 +12,14 @@ import styles from './AppShell.module.css';
  * on the right. At the bottom of the menu: the signed-in user and the sign-out button (CORE-AUTH-3). On small screens
  * the menu opens from a button in the top bar.
  *
- * Only pages that exist are listed; Collections, Shared with me, Profile, Devices and Admin join when they are built.
+ * Only pages that exist are listed; Collections and Shared with me join when they are built. The Admin
+ * section is shown to admins only.
  */
 export function AppShell() {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { data: user } = useSignedInUser();
+  const isAdmin = user?.roles.includes('admin') ?? false;
   // Choosing a page closes the phone menu.
   const closeMenu = () => {
     setMenuOpen(false);
@@ -70,6 +74,9 @@ export function AppShell() {
             </span>
           </summary>
           <div className={styles['groupLinks']}>
+            <NavLink to={PROFILE_PATH} className={cls('subLink')} onClick={closeMenu}>
+              {t('shell.profile')}
+            </NavLink>
             <NavLink to={SECURITY_PATH} className={cls('subLink')} onClick={closeMenu}>
               {t('shell.security')}
             </NavLink>
@@ -78,6 +85,24 @@ export function AppShell() {
             </NavLink>
           </div>
         </details>
+        {isAdmin && (
+          <details className={styles['group']} open>
+            <summary>
+              <span>{t('shell.admin')}</span>
+              <span className={styles['chevron']}>
+                <ChevronIcon />
+              </span>
+            </summary>
+            <div className={styles['groupLinks']}>
+              <NavLink to={ADMIN_USERS_PATH} className={cls('subLink')} onClick={closeMenu}>
+                {t('shell.users')}
+              </NavLink>
+              <NavLink to={ADMIN_INVITATIONS_PATH} className={cls('subLink')} onClick={closeMenu}>
+                {t('shell.invitations')}
+              </NavLink>
+            </div>
+          </details>
+        )}
         <CurrentUser />
       </nav>
       {menuOpen && (

@@ -6,14 +6,22 @@ import io.projectmagnest.core.auth.application.port.PendingSignInRepository
 import io.projectmagnest.core.auth.application.port.RecoveryCodeRepository
 import io.projectmagnest.core.auth.application.port.SecondFactorRepository
 import io.projectmagnest.core.auth.application.port.WebSessionRepository
+import io.projectmagnest.core.auth.application.usecase.ForgetAccountUseCase
+import io.projectmagnest.core.auth.application.usecase.JoinUseCase
+import io.projectmagnest.core.auth.application.usecase.ListSecondFactorsUseCase
 import io.projectmagnest.core.auth.application.usecase.ResetPasswordWithLinkUseCase
 import io.projectmagnest.core.auth.application.usecase.SeeAccountNoticesUseCase
+import io.projectmagnest.core.auth.application.usecase.StartWebSessionUseCase
 import io.projectmagnest.core.auth.application.usecase.TurnOffSecondFactorForUserUseCase
 import io.projectmagnest.core.users.api.AccountRecoveryFacade
+import io.projectmagnest.core.users.api.InvitationsFacade
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
-/** Wires getting back into an account: reset links, the server command's second factor reset, notices. */
+/**
+ * Wires getting into an account: joining with an invitation, reset links, turning off someone's second factor (server
+ * command and admins), notices; and forgetting an account removed for good.
+ */
 @Configuration(proxyBeanMethods = false)
 class AccountRecoveryConfiguration {
     @Bean
@@ -33,6 +41,27 @@ class AccountRecoveryConfiguration {
         recovery: AccountRecoveryFacade,
     ) = TurnOffSecondFactorForUserUseCase(secondFactors, recoveryCodes, recovery)
 
+    /** Since when second factors work, for admins (users-api `AccountAccess`, CORE-USER-8). */
+    @Bean
+    fun listSecondFactorsUseCase(secondFactors: SecondFactorRepository) = ListSecondFactorsUseCase(secondFactors)
+
+    /** Removes what auth keeps for an account that is removed for good (CORE-USER-10). */
+    @Bean
+    fun forgetAccountUseCase(
+        sessions: WebSessionRepository,
+        pendingSignIns: PendingSignInRepository,
+        secondFactors: SecondFactorRepository,
+        recoveryCodes: RecoveryCodeRepository,
+        failedSignIns: FailedSignInStore,
+    ) = ForgetAccountUseCase(sessions, pendingSignIns, secondFactors, recoveryCodes, failedSignIns)
+
     @Bean
     fun seeAccountNoticesUseCase(recovery: AccountRecoveryFacade) = SeeAccountNoticesUseCase(recovery)
+
+    @Bean
+    fun joinUseCase(
+        invitations: InvitationsFacade,
+        httpsRequirement: HttpsRequirement,
+        startWebSession: StartWebSessionUseCase,
+    ) = JoinUseCase(invitations, httpsRequirement, startWebSession)
 }

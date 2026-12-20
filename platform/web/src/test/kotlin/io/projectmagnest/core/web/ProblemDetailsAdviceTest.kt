@@ -1,6 +1,7 @@
 package io.projectmagnest.core.web
 
 import io.kotest.matchers.shouldBe
+import io.projectmagnest.core.common.error.BadRequestException
 import io.projectmagnest.core.common.error.ConflictException
 import io.projectmagnest.core.common.error.NotFoundException
 import io.projectmagnest.core.common.error.TooManyAttemptsException
@@ -18,6 +19,14 @@ class ProblemDetailsAdviceTest {
         response.statusCode.value() shouldBe 404
         response.body!!.properties?.get("code") shouldBe "users.not-found"
         response.body!!.type.toString() shouldBe "about:blank"
+    }
+
+    @Test
+    fun `maps a bad request to 400 with its code`() {
+        val response = advice.handle(BadRequestException("paging.cursor-invalid", "Not this list's cursor"))
+
+        response.statusCode.value() shouldBe 400
+        response.body!!.properties?.get("code") shouldBe "paging.cursor-invalid"
     }
 
     @Test

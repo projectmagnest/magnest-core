@@ -7,7 +7,7 @@ import { Alert, AuthWindow, Button, TextField } from '@/shared/ui';
 import { useSignInWithCode, useSignedInUser, type CodeMethod } from './api';
 import { KeyIcon, PhoneIcon } from './icons';
 import { RECOVERY_CODE_PATH, SECOND_FACTOR_PATH, SIGN_IN_PATH, type SignInState } from './RequireSignedIn';
-import { useSecondsLeft, waitUnit } from './waitTime';
+import { useSecondsLeft, waitUnit } from '@/shared/lib';
 import styles from './SigningIn.module.css';
 
 /** Errors shown at their place; anything else gets the generic message. */

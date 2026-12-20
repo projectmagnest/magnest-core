@@ -22,7 +22,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  * HTTP security of the whole server.
  *
  * - Paths under `/api`: only [PublicEndpoint]s declared by the modules are open; everything else needs a signed-in
- *   user and answers 401 otherwise.
+ *   user and answers 401 otherwise. Paths under `/api/v1/admin/` (user management) need the Admin role, 403
+ *   otherwise.
  * - Paths under `/actuator/health`: open, for the Docker health check.
  * - Everything else is the web app (static files and client routes): open, the web app itself asks the API.
  * - Signed in means: a valid `magnest_session` cookie ([WebSessionAuthenticationFilter]). Spring's own HTTP
@@ -62,6 +63,8 @@ class SecurityConfiguration {
                             paths.matcher(endpoint.method?.let(HttpMethod::valueOf), endpoint.pathPattern),
                         ).permitAll()
                 }
+                // User management: admins only, whatever the controller checks itself (CORE-USER-4).
+                auth.requestMatchers(paths.matcher("/api/v1/admin/**")).hasRole("ADMIN")
                 auth.requestMatchers(paths.matcher("/api/**")).authenticated()
                 auth.requestMatchers(paths.matcher("/actuator/health/**")).permitAll()
                 auth.requestMatchers(paths.matcher("/actuator/**")).denyAll()

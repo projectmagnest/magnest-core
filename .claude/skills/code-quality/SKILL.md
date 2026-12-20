@@ -26,7 +26,7 @@ Docker must run (jOOQ code generation). From the repository root:
 
 ```bash
 ./gradlew spotlessCheck detekt                     # Kotlin formatting (ktlint) and static analysis, all modules
-./gradlew test --tests '*ArchitectureTest'        # ArchUnit rules A1–A12 in every module (A12 in :app)
+./gradlew test --tests '*ArchitectureTest'        # ArchUnit rules A1–A13 in every module (A12 in :app)
 ./gradlew :api-spec:checkOpenApiCompatibility      # no breaking API changes vs. api-spec/baseline
 ./gradlew :web:webTypecheck :web:webLint           # TypeScript strict, ESLint, Prettier
 python3 scripts/check-doc-links.py                 # every relative Markdown link resolves (also via docs/ symlinks)
@@ -45,6 +45,9 @@ Go through the changed files with this list. Each finding names the file and lin
 - Other contexts are used only through their `-api` facades or events.
 
 **API and database**
+- A new paged list follows `platform/persistence/docs/paging.md`: keyset only (no `OFFSET`, no "return all"), id as
+  the last sort key, no nullable key, a matching index in the migration, every `WHERE` value in `filters`, shared
+  `PageLimit`/`PageAfter` parameters, `<Thing>Page { items, nextCursor }`, `usePagedQuery` + `LoadMore` in the web.
 - API changes were made in `api-spec/src/main/openapi` first, follow `api-spec/docs/api-conventions.md`, and only add.
 - New endpoints that need no sign-in are declared as `PublicEndpoint`; nothing else is opened.
 - No existing migration file was edited; new migrations are in the context's folder and schema, named

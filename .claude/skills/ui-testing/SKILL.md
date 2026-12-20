@@ -17,6 +17,8 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
   `Schemas['Name']`. Unhandled requests fail the test, so declare every call the component makes.
 - Cover: loading, data, empty, error (`HttpResponse.error()` or a problem JSON with status), and user actions with
   `userEvent.setup()`.
+- Paged lists: answer the first request with `nextCursor` and assert the `after` parameter of the second; click
+  "Show more" (jsdom has no `IntersectionObserver`, so the button is the way in tests).
 - Query by role, label and visible text (Testing Library priority). Assert what the user sees.
 - Run: `pnpm test` / `pnpm test:watch` in `web/`, or `./gradlew :web:webTest`.
 
@@ -27,15 +29,26 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 - Use role-based locators and web-first assertions (`await expect(locator).toBeVisible()`), never fixed waits.
 - The server can be set up only once, so projects run in stages (`playwright.config.ts`): `setup-open.spec.ts`
   (desktop + phone, setup open, nothing submitted) → `first-start.spec.ts` (creates the admin, serial) →
-  `after-setup.spec.ts` (desktop + phone) → `account.spec.ts` (serial; changes the admin's own second factor and
-  password, so it runs alone after everything else that signs in, and puts the account back). Put new specs in the
+  `after-setup.spec.ts` and `user-management.spec.ts` (desktop + phone each) → `account.spec.ts` (serial; changes the
+  admin's own second factor and password, so it runs alone after everything else that signs in, and puts the account
+  back). Specs that create users or other data give them names with a run id and the project name, so they can run
+  again against the same server and desktop and phone never collide. A second person is a second browser context
+  (`browser.newContext()`); open the side menu through `Menu` first when it is hidden (phone). Specs that need a
+  global state (Robin the only admin) run serially, with the phone project depending on the desktop one, and undo
+  what they change.
+- Pages with wide content assert that the document is no wider than the screen
+  (`document.documentElement.scrollWidth - clientWidth <= 0`): on a phone, a wider page enlarges the layout viewport
+  and pushes fixed overlays (side panels, dialogs) off-screen, which only shows as "element intercepts pointer
+  events". After a refused sign-in the form clears the password: type it again before the next attempt.
+  In component tests, find table rows by a cell's text (`getByText(username, { selector: 'td *' })`),
+  since names also appear in the side menu. Put new specs in the
   stage whose state they need (add a `testMatch` if you add a file). Within the parallel stages, tests are
   independent of each other and of order.
 - Server-side steps (the admin command): run `<MAGNEST_E2E_COMPOSE> exec -T magnest magnest-admin ...` with `execSync`,
   skipped without `MAGNEST_E2E_COMPOSE` (see `account.spec.ts`).
 - MSW: when the page changes server state (notices marked seen), let the handler call `fakeServer` again with the
   new state, as the real server would; otherwise a refetch brings the old state back.
-- Authenticator codes: compute them in the test (`totp()` in `account.spec.ts`, `node:crypto`); a code works once,
+- Authenticator codes: compute them in the test (`e2e/totp.ts`, `node:crypto`); a code works once,
   so use the next 30-second step (`totp(secret, 1)`) for a second sign-in in the same half minute. After a click
   that signs in, wait for the next page before `page.goto`, or the navigation races the cookie.
 - Run everything: `./gradlew :web:e2eTest` (builds the image, starts compose on port 18080, runs, tears down).

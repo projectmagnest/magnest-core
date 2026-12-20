@@ -16,7 +16,8 @@
 - OpenAPI 3.0.3. Paths start with `/api/v1/`. Plural nouns for collections: `/api/v1/collections/{id}`.
 - `operationId` in camelCase (`getServerInfo`); it becomes the Kotlin method name.
 - `tags`: exactly one per operation; it becomes the interface name (`server` → `ServerApi`). A tag belongs to one context.
-- JSON property names in camelCase. Enums in lowercase (`home`, `public`).
+- JSON property names in camelCase. Enums in lowercase (`home`, `public`), also in query parameters
+  (`?status=deleted`; the server reads them by that value, see `platform/web`).
 - Times are `string`, `format: date-time`, always UTC. Ids are `string`, `format: uuid`.
 - Every operation has a `default` response pointing to `common/problem.yaml#/components/responses/Problem`.
   Errors are RFC 9457 problem details with a stable `code` (see `platform/common/docs/index.md`).
@@ -28,4 +29,23 @@
   (see [web session](../../modules/auth/docs/web-session.md#csrf)). A 201 that signs someone in sets the cookie
   with `Set-Cookie`.
 - Describe every property; descriptions end up in the clients of other repositories.
-- Lists that can grow are paginated (decided with the first list endpoint; document it here).
+- Lists that can grow are loaded in parts: see [paged lists](#paged-lists).
+
+## Paged lists
+
+PRD `architecture/backend.md` ("Loading long lists"): about 50 items at a time, each request continues after the
+last item received, no page numbers. Implementation and guarantees:
+[paging](../../platform/persistence/docs/paging.md).
+
+- Request: `GET …?limit=&after=&<filters>`, with `$ref: '../common/paging.yaml#/components/parameters/PageLimit'`
+  and `…/PageAfter`. `limit` 1–100, default 50. No range or length constraints in the schema: the server answers wrong values
+  with its own codes, `paging.limit-invalid` and `paging.cursor-invalid` (400), not with `request.http-400`.
+- Response: an object named `<Thing>Page` with exactly `items` (array, required) and `nextCursor`
+  (`$ref: '../common/paging.yaml#/components/schemas/NextCursor'`, not required: the server leaves `null` fields
+  out, so it is absent on the last page).
+- Forward only: no page numbers, no previous page, no total in the page. A list that needs numbers (tab badges)
+  gets its own small count operation.
+- The order is fixed per list and documented in the operation's description, always ending with the id, so it is
+  total. A different order is a different list (another value of a `sort` parameter), never a client-side sort.
+- Clients send the cursor back unchanged, with the same filters. On `paging.cursor-invalid` they load the list from
+  the start. An item can repeat only when its sort value changed while scrolling: clients drop repeats by id.

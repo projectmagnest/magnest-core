@@ -44,6 +44,25 @@ at `../magnest-docs`). The mockups are the visual target; match them.
 
 ## Rules
 
+- Admin pages: route inside `RequireAdmin` (`@/features/user-management`; a Member gets "not found") under
+  `/admin/...`, link them in the Admin group of `AppShell` (admins only), `AppPage wide` with `actions` for the main
+  button. The server refuses Members anyway; the UI only hides what they cannot use.
+- Actions on one item of a table: "Manage" opens a `SidePanel` with `SidePanelSection`/`SidePanelRow`; on/off
+  settings that act at once are a `Toggle`; a refusal that needs explaining is a `Dialog` over the panel (Escape
+  closes only the innermost). Search fields that ask the server use `useDebouncedValue` and put the value in the query
+  key. A table frame that scrolls sideways needs `position: relative` (see `ui-kit.md`). Lists with views
+  (current/deleted) are `Tabs` with counts, each tab its own paged query (`status` in the query key). Destructive
+  actions ask in a `Dialog` with `iconTone="danger"` and a `danger` button; deleting something important asks to type
+  its name, the button stays disabled until it matches, and the server checks again.
+- Forms that send the password: show the server's wrong-password code at the password field, and on
+  `auth.too-many-attempts` count down with `useSecondsLeft(Date.now() + retryAfterSeconds * 1000)` in a warning
+  `Alert` while the submit button is disabled (`SecuritySettingsPage`, `ProfilePage`). Ask for the password only when
+  the change needs it (the profile shows the field once the email address differs from the saved one).
+- Helpers without UI used by more than one feature (`useCopy`, `downloadText`, date and byte formatting, `useDebouncedValue`, `useSecondsLeft`) are in
+  `@/shared/lib`; add new ones there instead of copying them between features.
+- Long lists (`<Thing>Page` answers): `usePagedQuery` (`@/shared/api`) with every filter in the query key and a
+  debounced search, `LoadMore` (`@/shared/ui`) at the end; no client-side sorting or filtering of paged data.
+
 - TypeScript strict; no `any`, no non-null `!` on API data; narrow instead.
 - No `fetch` outside `src/shared/api`. No server state in `useState`; it lives in TanStack Query.
 - CSRF is handled by the API client (`X-XSRF-TOKEN` on state-changing calls); never call the API another way.

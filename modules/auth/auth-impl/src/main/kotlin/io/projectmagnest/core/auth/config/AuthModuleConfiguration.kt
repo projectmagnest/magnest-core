@@ -7,6 +7,7 @@ import io.projectmagnest.core.auth.application.port.PendingSignInRepository
 import io.projectmagnest.core.auth.application.port.RecoveryCodeRepository
 import io.projectmagnest.core.auth.application.port.SecondFactorRepository
 import io.projectmagnest.core.auth.application.port.SecretCipher
+import io.projectmagnest.core.auth.application.port.UserActivity
 import io.projectmagnest.core.auth.application.port.UserDirectory
 import io.projectmagnest.core.auth.application.port.WebSessionRepository
 import io.projectmagnest.core.auth.application.usecase.AuthenticateWebSessionUseCase
@@ -16,6 +17,7 @@ import io.projectmagnest.core.auth.application.usecase.ConfirmPasswordUseCase
 import io.projectmagnest.core.auth.application.usecase.CountFailedAttemptsUseCase
 import io.projectmagnest.core.auth.application.usecase.EndWebSessionUseCase
 import io.projectmagnest.core.auth.application.usecase.SignInUseCase
+import io.projectmagnest.core.auth.application.usecase.SignOutEverywhereUseCase
 import io.projectmagnest.core.auth.application.usecase.StartWebSessionUseCase
 import io.projectmagnest.core.auth.application.usecase.VerifySecondFactorUseCase
 import org.springframework.context.annotation.Bean
@@ -31,15 +33,23 @@ class AuthModuleConfiguration {
     @Bean
     fun startWebSessionUseCase(
         repository: WebSessionRepository,
+        activity: UserActivity,
         clock: Clock,
-    ) = StartWebSessionUseCase(repository, clock)
+    ) = StartWebSessionUseCase(repository, activity, clock)
 
     @Bean
     fun authenticateWebSessionUseCase(
         repository: WebSessionRepository,
         users: UserDirectory,
+        activity: UserActivity,
         clock: Clock,
-    ) = AuthenticateWebSessionUseCase(repository, users, clock)
+    ) = AuthenticateWebSessionUseCase(repository, users, activity, clock)
+
+    @Bean
+    fun signOutEverywhereUseCase(
+        sessions: WebSessionRepository,
+        pendingSignIns: PendingSignInRepository,
+    ) = SignOutEverywhereUseCase(sessions, pendingSignIns)
 
     @Bean
     fun endWebSessionUseCase(repository: WebSessionRepository) = EndWebSessionUseCase(repository)

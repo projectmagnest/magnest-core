@@ -46,6 +46,7 @@ dependencies {
     api(project(":modules:$context:$context-api"))
     implementation(project(":platform:common"))
     implementation(project(":platform:web"))
+    implementation(project(":platform:persistence"))
     implementation(project(":api-spec"))
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.validation)

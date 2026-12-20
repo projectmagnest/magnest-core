@@ -19,11 +19,20 @@ class ConfirmPasswordUseCase(
         password: String,
         clientAddress: String,
     ) {
-        val right =
-            attempts.attempt(
-                LoginKey.forAccount(userId),
-                clientAddress,
-            ) { passwords.verifyPassword(userId, password) }
-        if (!right) throw WrongPasswordException()
+        if (!isRight(userId, password, clientAddress)) throw WrongPasswordException()
     }
+
+    /**
+     * Whether [password] is right; a wrong one is counted in the caller's transaction. For other contexts, which
+     * answer with their own error (users-api `PasswordConfirmation`).
+     */
+    fun isRight(
+        userId: UUID,
+        password: String,
+        clientAddress: String,
+    ): Boolean =
+        attempts.attempt(
+            LoginKey.forAccount(userId),
+            clientAddress,
+        ) { passwords.verifyPassword(userId, password) }
 }

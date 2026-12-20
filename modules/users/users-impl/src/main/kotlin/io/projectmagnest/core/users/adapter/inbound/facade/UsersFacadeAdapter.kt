@@ -9,7 +9,9 @@ import io.projectmagnest.core.users.application.usecase.CheckPasswordUseCase
 import io.projectmagnest.core.users.application.usecase.CreateFirstAdminUseCase
 import io.projectmagnest.core.users.application.usecase.FindActiveUserUseCase
 import io.projectmagnest.core.users.application.usecase.SetPasswordUseCase
+import io.projectmagnest.core.users.application.usecase.UserAdministrationUseCase
 import org.springframework.stereotype.Component
+import java.time.Instant
 
 /** Implements the users context's public facade for other contexts. */
 @Component
@@ -18,6 +20,7 @@ class UsersFacadeAdapter(
     private val findActiveUser: FindActiveUserUseCase,
     private val checkPassword: CheckPasswordUseCase,
     private val setPassword: SetPasswordUseCase,
+    private val administration: UserAdministrationUseCase,
 ) : UsersFacade {
     override fun createFirstAdmin(account: NewAccount): UserSummary = createFirstAdmin.execute(account).toSummary()
 
@@ -44,4 +47,9 @@ class UsersFacadeAdapter(
         id: UserId,
         newPassword: String,
     ) = setPassword.execute(id, newPassword)
+
+    override fun recordUse(
+        id: UserId,
+        at: Instant,
+    ) = administration.recordUse(id, at)
 }

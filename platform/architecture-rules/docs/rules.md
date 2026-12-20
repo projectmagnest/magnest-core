@@ -3,7 +3,7 @@
 [Back to architecture rules](index.md)
 
 The rules that keep magnest-core a clean modular monolith. Enforced by the Gradle convention plugins (module
-dependencies) and by ArchUnit (`MagnestRules.kt`, ids A1 to A12). The `code-organization` skill explains how to
+dependencies) and by ArchUnit (`MagnestRules.kt`, ids A1 to A13). The `code-organization` skill explains how to
 follow them.
 
 ## Module dependencies (Gradle, build fails)
@@ -53,6 +53,7 @@ io.projectmagnest.core.<context>
 | A10 | `-api` modules depend only on `-api` packages, `platform:common`, Kotlin and Java. | A contract has no implementation dependencies. |
 | A11 | Every class of a module lives under its root package (`io.projectmagnest.core.<context>` or `.<context>.api`). | No stray classes. |
 | A12 | No cycles between top-level packages of `io.projectmagnest.core` (checked in `:app`). | A cycle means two contexts are one, or one needs an event, or the dependency turned around (an interface in the needing context's `-api`, implemented by the other, like `HttpsRequirement` and `ServerKeys`). |
+| A13 | `platform:persistence` (`io.projectmagnest.core.persistence..`, e.g. `KeysetListing`) only in `adapter.outbound.persistence`. | It is SQL, like A5. Use cases and controllers use `platform:common`'s `PageRequest` and `Page`. |
 
 ## Database
 

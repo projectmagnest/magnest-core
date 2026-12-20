@@ -29,7 +29,7 @@ REST, React 19 + TypeScript + Vite in `web/`. Gradle with convention plugins in 
 ## Hard rules
 
 - An `-impl` module never depends on another `-impl`; contexts talk through `-api` facades and events.
-  Hexagonal packages inside `-impl`. ArchUnit rules A1–A12 must pass; never weaken them to make code pass.
+  Hexagonal packages inside `-impl`. ArchUnit rules A1–A13 must pass; never weaken them to make code pass.
 - One Postgres schema per context, no cross-schema foreign keys. Never edit a migration that may have run.
 - API-first: change `api-spec/src/main/openapi` before code; only add, never break (`checkOpenApiCompatibility`).
 - Every `/api` endpoint needs sign-in unless declared as a `PublicEndpoint` bean.

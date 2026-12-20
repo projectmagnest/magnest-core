@@ -1,5 +1,6 @@
 package io.projectmagnest.core.auth.application.usecase
 
+import io.projectmagnest.core.auth.application.port.UserActivity
 import io.projectmagnest.core.auth.application.port.WebSessionRepository
 import io.projectmagnest.core.auth.domain.SessionToken
 import io.projectmagnest.core.auth.domain.WebSession
@@ -11,6 +12,7 @@ import java.util.UUID
 /** Signs a browser in: creates a session and returns its token for the cookie. */
 open class StartWebSessionUseCase(
     private val repository: WebSessionRepository,
+    private val activity: UserActivity,
     private val clock: Clock,
     private val newId: () -> UUID = UUID::randomUUID,
     private val newToken: () -> SessionToken = SessionToken::generate,
@@ -29,6 +31,7 @@ open class StartWebSessionUseCase(
                 lastUsedAt = now,
             )
         repository.insert(session)
+        activity.recordUse(command.userId, now)
         return StartedWebSessionResult(token, session)
     }
 }

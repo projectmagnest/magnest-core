@@ -43,6 +43,11 @@
   place-items: center;
 }
 
+.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .title {
   margin: 0;
   font-family: var(--font-display);

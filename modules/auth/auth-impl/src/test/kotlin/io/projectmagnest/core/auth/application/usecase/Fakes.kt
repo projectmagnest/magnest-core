@@ -124,6 +124,9 @@ class InMemorySecondFactorRepository : SecondFactorRepository {
     override fun delete(userId: UUID) {
         rows.remove(userId)
     }
+
+    override fun enabledSince(userIds: Collection<UUID>): Map<UUID, Instant> =
+        userIds.mapNotNull { id -> rows[id]?.enabledAt?.let { id to it } }.toMap()
 }
 
 class InMemoryRecoveryCodeRepository : RecoveryCodeRepository {

@@ -1,5 +1,7 @@
 package io.projectmagnest.core.users.api
 
+import java.time.Instant
+
 /** What other contexts may ask the users context. */
 interface UsersFacade {
     /**
@@ -54,6 +56,15 @@ interface UsersFacade {
     fun changePassword(
         id: UserId,
         newPassword: String,
+    )
+
+    /**
+     * Notes that the user used Magnest at [at] (Admin › Users, "last use"). Called by auth when it records a
+     * session's use, at most once a minute per session; an older time than the stored one changes nothing.
+     */
+    fun recordUse(
+        id: UserId,
+        at: Instant,
     )
 }
 

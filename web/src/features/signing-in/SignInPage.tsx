@@ -6,7 +6,7 @@ import { ApiError } from '@/shared/api';
 import { Alert, AuthWindow, Button, TextField } from '@/shared/ui';
 import { useSignIn, useSignedInUser } from './api';
 import { SECOND_FACTOR_PATH, type SignInState } from './RequireSignedIn';
-import { useSecondsLeft, waitUnit } from './waitTime';
+import { useSecondsLeft, waitUnit } from '@/shared/lib';
 import styles from './SigningIn.module.css';
 
 type Field = 'login' | 'password';

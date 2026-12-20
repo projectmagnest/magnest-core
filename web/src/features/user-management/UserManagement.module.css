@@ -1,0 +1,293 @@
+/* Admin pages and the join page (PRD design/screens/user-management). */
+.table {
+  /* The containing block of the visually hidden header label: without it, that label escapes the sideways
+     scrolling and makes the whole page wider than a phone screen. */
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  /* Narrow screens: the table scrolls sideways inside its frame. */
+  overflow-x: auto;
+}
+
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  text-align: left;
+  padding: 10px var(--space-4);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line-height);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-line-height);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.small {
+  font-size: var(--type-caption-size);
+  color: var(--text-muted);
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--secondary-soft);
+  color: var(--secondary);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+}
+
+.right {
+  text-align: right;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--type-body-sm-size);
+  color: var(--text-muted);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 1px solid var(--border-control);
+}
+
+.link code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.dialogText {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dialogButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.stateIcon {
+  display: block;
+  color: var(--warning);
+}
+
+.footerLink {
+  margin: 0;
+  font-size: var(--type-body-sm-size);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.userAvatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+}
+
+.userAvatar.small {
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+
+.userAvatar.large {
+  width: 48px;
+  height: 48px;
+  font-size: 18px;
+}
+
+.userAvatar.primary {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.userAvatar.secondary {
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.userAvatar.accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.userAvatar.warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.userAvatar.success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.search {
+  position: relative;
+  flex: 0 1 280px;
+}
+
+.search svg {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  color: var(--text-muted);
+}
+
+.search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px 0 36px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 1px solid var(--border-control);
+  color: var(--text);
+  font: inherit;
+}
+
+.search input:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.panelAlert {
+  padding: 0 var(--space-6) var(--space-4);
+}
+
+/* Settings › Profile (PRD mockup settings-profile.html). */
+.readOnly {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.readOnlyLabel {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.readOnlyValue {
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+
+.start {
+  align-self: flex-start;
+}
+
+.formButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

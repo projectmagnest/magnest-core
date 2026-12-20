@@ -5,11 +5,11 @@ import { useNavigate } from 'react-router';
 import { ApiError, api, unwrap } from '@/shared/api';
 import { Alert, AppPage, Button, TextField } from '@/shared/ui';
 import { secondFactorQueryKey, useConfirmSecondFactor, useSecondFactor, useSignedInUser } from './api';
-import { useCopy } from './copyText';
+import { useCopy } from '@/shared/lib';
 import { QrCode } from './QrCode';
 import { RecoveryCodesView } from './RecoveryCodesView';
 import { SECURITY_PATH } from './SecuritySettingsPage';
-import { useSecondsLeft } from './waitTime';
+import { useSecondsLeft } from '@/shared/lib';
 import styles from './SecuritySettings.module.css';
 
 /** "JBSWY3DPEHPK3PXP" → "JBSW Y3DP EHPK 3PXP", easier to type into an app. */

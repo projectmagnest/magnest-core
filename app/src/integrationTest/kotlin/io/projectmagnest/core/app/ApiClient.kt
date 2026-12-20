@@ -57,6 +57,16 @@ class ApiClient(
 
     fun delete(path: String): Reply = send(HttpMethod.DELETE, path, null)
 
+    fun put(
+        path: String,
+        json: String? = null,
+    ): Reply = send(HttpMethod.PUT, path, json)
+
+    fun patch(
+        path: String,
+        json: String,
+    ): Reply = send(HttpMethod.PATCH, path, json)
+
     private fun send(
         method: HttpMethod,
         path: String,

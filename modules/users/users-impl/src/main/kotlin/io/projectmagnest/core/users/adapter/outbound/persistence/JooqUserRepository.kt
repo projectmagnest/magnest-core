@@ -5,14 +5,20 @@ import io.projectmagnest.core.users.adapter.outbound.persistence.jooq.tables.ref
 import io.projectmagnest.core.users.api.Role
 import io.projectmagnest.core.users.api.UserId
 import io.projectmagnest.core.users.application.port.UserRepository
+import io.projectmagnest.core.users.domain.AccountTakenException
 import io.projectmagnest.core.users.domain.DisplayName
 import io.projectmagnest.core.users.domain.EmailAddress
+import io.projectmagnest.core.users.domain.NamesInUse
 import io.projectmagnest.core.users.domain.StoredCredentials
 import io.projectmagnest.core.users.domain.User
 import io.projectmagnest.core.users.domain.Username
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record4
+import org.jooq.impl.DSL
 import org.jooq.impl.DSL.lower
+import org.jooq.impl.DSL.selectOne
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Repository
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -34,6 +40,22 @@ class JooqUserRepository(
         )
 
     override fun insert(
+        user: User,
+        passwordHash: String,
+    ) {
+        try {
+            insertAccount(user, passwordHash)
+        } catch (exception: DuplicateKeyException) {
+            // Another request took the username or email address since the caller checked (unique indexes).
+            val message = exception.mostSpecificCause.message.orEmpty()
+            throw AccountTakenException.of(
+                usernameTaken = USERNAME_INDEX in message,
+                emailTaken = EMAIL_INDEX in message,
+            ) ?: exception
+        }
+    }
+
+    private fun insertAccount(
         user: User,
         passwordHash: String,
     ) {
@@ -115,6 +137,17 @@ class JooqUserRepository(
             .execute()
     }
 
+    override fun namesInUse(
+        username: String,
+        email: String?,
+    ): NamesInUse {
+        fun anyWith(condition: Condition) = DSL.exists(selectOne().from(APP_USER).where(condition))
+        val usernameInUse = anyWith(lower(APP_USER.USERNAME).eq(username.lowercase()))
+        val emailInUse = email?.let { anyWith(lower(APP_USER.EMAIL).eq(it.lowercase())) } ?: DSL.falseCondition()
+        val row = dsl.select(DSL.field(usernameInUse), DSL.field(emailInUse)).fetchSingle()
+        return NamesInUse(username = row.value1() == true, email = row.value2() == true)
+    }
+
     override fun findCredentialsByLogin(login: String): StoredCredentials? {
         val lowered = login.lowercase()
         return dsl
@@ -126,14 +159,19 @@ class JooqUserRepository(
             .fetchOne { record -> record.toCredentials() }
     }
 
-    private fun Record4<UUID?, String?, OffsetDateTime?, OffsetDateTime?>.toCredentials() =
-        StoredCredentials(
-            userId = UserId(value1()!!),
-            passwordHash = value2()!!,
-            active = value3() == null && value4() == null,
-        )
-
-    private fun Role.dbValue(): String = name.lowercase()
-
-    private fun roleOf(value: String): Role = Role.valueOf(value.uppercase())
+    private companion object {
+        const val USERNAME_INDEX = "app_user_username_key"
+        const val EMAIL_INDEX = "app_user_email_key"
+    }
 }
+
+private fun Record4<UUID?, String?, OffsetDateTime?, OffsetDateTime?>.toCredentials() =
+    StoredCredentials(
+        userId = UserId(value1()!!),
+        passwordHash = value2()!!,
+        active = value3() == null && value4() == null,
+    )
+
+private fun Role.dbValue(): String = name.lowercase()
+
+private fun roleOf(value: String): Role = Role.valueOf(value.uppercase())

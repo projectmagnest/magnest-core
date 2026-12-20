@@ -2,6 +2,7 @@ package io.projectmagnest.core.auth.config
 
 import io.projectmagnest.core.auth.api.PublicEndpoint
 import io.projectmagnest.core.openapi.auth.api.AuthApi
+import io.projectmagnest.core.openapi.auth.api.JoinApi
 import io.projectmagnest.core.openapi.auth.api.PasswordApi
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -26,4 +27,11 @@ class AuthPublicEndpoints {
 
     @Bean
     fun resetPasswordPublicEndpoint() = PublicEndpoint(PasswordApi.PATH_RESET_PASSWORD, "POST")
+
+    /** The invited person has no account yet; the 256-bit token in the body is the proof (CORE-USER-2). */
+    @Bean
+    fun checkInvitationPublicEndpoint() = PublicEndpoint(JoinApi.PATH_CHECK_INVITATION, "POST")
+
+    @Bean
+    fun joinPublicEndpoint() = PublicEndpoint(JoinApi.PATH_JOIN, "POST")
 }

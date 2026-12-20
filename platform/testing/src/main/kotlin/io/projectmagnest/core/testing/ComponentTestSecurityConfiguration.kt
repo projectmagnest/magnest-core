@@ -15,8 +15,9 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 /**
  * Security for component tests, where the auth module is not present. It follows the same contract as
  * the real configuration in auth-impl: [PublicEndpoint] beans are open, every other request needs a
- * signed-in user, and CSRF is on (single-page-app mode, like the real one). Use `@WithMockUser`
- * (spring-security-test) for endpoints that need a user and `with(csrf())` for state-changing requests.
+ * signed-in user (`/api/v1/admin/` paths: with the Admin role), and CSRF is on (single-page-app mode, like the real
+ * one). Use `@WithMockUser` (spring-security-test) for endpoints that need a user and `with(csrf())` for
+ * state-changing requests.
  * Like auth's, it refuses Spring Security's password check, so Spring Boot creates no generated user.
  */
 @TestConfiguration(proxyBeanMethods = false)
@@ -43,6 +44,10 @@ class ComponentTestSecurityConfiguration {
                             .matcher(endpoint.method?.let(HttpMethod::valueOf), endpoint.pathPattern)
                     auth.requestMatchers(matcher).permitAll()
                 }
+                // Like auth's rules: user management needs the Admin role.
+                auth
+                    .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/api/v1/admin/**"))
+                    .hasRole("ADMIN")
                 auth.anyRequest().authenticated()
             }.exceptionHandling { it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)) }
             .csrf { it.spa() }

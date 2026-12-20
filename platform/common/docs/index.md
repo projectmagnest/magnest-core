@@ -9,7 +9,8 @@ on nothing.
 
 | Package | Content |
 | --- | --- |
-| `io.projectmagnest.core.common.error` | `MagnestException` and its kinds: `NotFoundException` (404), `ConflictException` (409), `RuleViolationException` (422), `UnauthenticatedException` (401, could not sign in, e.g. `auth.wrong-login`), `ForbiddenException` (403), `TooManyAttemptsException` (429, carries `retryAfter`). |
+| `io.projectmagnest.core.common.error` | `MagnestException` and its kinds: `BadRequestException` (400, a wrong request parameter, e.g. `paging.cursor-invalid`), `NotFoundException` (404), `ConflictException` (409), `RuleViolationException` (422), `UnauthenticatedException` (401, could not sign in, e.g. `auth.wrong-login`), `ForbiddenException` (403), `TooManyAttemptsException` (429, carries `retryAfter`). |
+| `io.projectmagnest.core.common.paging` | Lists loaded in parts: `PageRequest` (`limit` 1–100, default 50, `after`), `PageCursor` (opaque), `Page<T>` (`items`, `next`), `CursorCodec` (cursor format, fingerprint), `InvalidPageRequestException` (`paging.limit-invalid`, `paging.cursor-invalid`). Used by ports and use cases; the SQL side is `platform:persistence`. See [paging](../../../platform/persistence/docs/paging.md). |
 | `io.projectmagnest.core.common.throttle` | `FailedAttempts`: the rule for wrong attempts in a row (5 free, then 30 s doubling up to 15 min). Used by setup codes (in memory) and by auth for passwords and second factor codes (in the database). |
 | `io.projectmagnest.core.common.crypto` | `Hmac.sha1`: keyed hashes from the JDK for domain code, which rule A2 keeps away from `javax.crypto` (auth's TOTP codes). |
 | `io.projectmagnest.core.common.net` | `NetworkAddress` (parses IPv4/IPv6 literals only, never DNS; `attemptKey()` groups IPv6 by /64 for counting failed attempts), `AddressRange` (CIDR, `contains`). Used for trusted proxies and attempt counting. |

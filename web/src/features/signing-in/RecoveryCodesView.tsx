@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { AppPage, Alert, Button, Card, Tag } from '@/shared/ui';
-import { downloadText, useCopy } from './copyText';
+import { downloadText, useCopy } from '@/shared/lib';
 import styles from './SecuritySettings.module.css';
 
 export const RECOVERY_CODES_FILE = 'magnest-recovery-codes.txt';

@@ -57,4 +57,14 @@ class FakeUsersFacade : UsersFacade {
     ) {
         logins.replaceAll { _, entry -> if (entry.first.id == id) entry.first to newPassword else entry }
     }
+
+    /** Last use per user, as recorded by auth. */
+    val lastUse = java.util.concurrent.ConcurrentHashMap<UserId, java.time.Instant>()
+
+    override fun recordUse(
+        id: UserId,
+        at: java.time.Instant,
+    ) {
+        lastUse.merge(id, at) { old, new -> maxOf(old, new) }
+    }
 }

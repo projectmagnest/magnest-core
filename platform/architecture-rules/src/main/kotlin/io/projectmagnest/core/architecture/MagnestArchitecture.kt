@@ -5,6 +5,7 @@ object MagnestArchitecture {
     const val ROOT = "io.projectmagnest.core"
     const val COMMON = "$ROOT.common"
     const val OPENAPI = "$ROOT.openapi"
+    const val PERSISTENCE = "$ROOT.persistence"
 
     val CONTEXTS = listOf("setup", "users", "auth", "content", "canvas", "sharing", "storage")
 

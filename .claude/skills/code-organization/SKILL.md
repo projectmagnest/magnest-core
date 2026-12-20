@@ -1,6 +1,6 @@
 ---
 name: code-organization
-description: Where code goes in magnest-core and which dependencies are allowed - bounded-context modules (-api/-impl), hexagonal packages, naming, database schema ownership and the ArchUnit rules A1-A12. Use before creating or moving any Kotlin class, package, module dependency or migration, and when an ArchitectureTest or a Gradle dependency check fails.
+description: Where code goes in magnest-core and which dependencies are allowed - bounded-context modules (-api/-impl), hexagonal packages, naming, database schema ownership and the ArchUnit rules A1-A13. Use before creating or moving any Kotlin class, package, module dependency or migration, and when an ArchitectureTest or a Gradle dependency check fails.
 ---
 
 # Code organization
@@ -23,8 +23,9 @@ event. Never create a "shared" or "utils" context.
 | Something another context needs to call or receive (facade interface, DTO, event, id type) | `<context>-api` | `io.projectmagnest.core.<context>.api` |
 | Anything else of the context | `<context>-impl` | `io.projectmagnest.core.<context>.<layer>` |
 | Spring wiring of all contexts, application.yml, static web hosting | `:app` | `io.projectmagnest.core.app` |
-| Error base classes, used by every context, no business meaning | `:platform:common` (ask first) | `io.projectmagnest.core.common` |
+| Error base classes, paging types (`PageRequest`, `Page`), used by every context, no business meaning | `:platform:common` (ask first) | `io.projectmagnest.core.common` |
 | Spring web infrastructure for every module | `:platform:web` | `io.projectmagnest.core.web` |
+| jOOQ helpers for persistence adapters (keyset paging `KeysetListing`) | `:platform:persistence` | `io.projectmagnest.core.persistence` (only from `adapter.outbound.persistence`, A13) |
 | Test infrastructure | `:platform:testing` | `io.projectmagnest.core.testing` |
 
 `-api` modules: plain Kotlin only (A10). Keep them small: an `-api` is a promise to other contexts.
@@ -58,9 +59,17 @@ allowed in `application`.
   turn the dependency around: the context that needs something declares an interface in its own `-api`, and the
   context that knows the answer provides the bean (e.g. `auth-api` `HttpsRequirement` and `ServerKeys`, implemented
   by setup, because setup already depends on auth; like `PublicEndpoint`).
-- The users context cannot use `auth-api` (`auth-api` uses `users-api`, so that would be a cycle): an HTTP endpoint
-  about users' accounts that needs `PublicEndpoint`, `HttpsRequirement` or `MagnestPrincipal` lives in auth and calls a
-  users facade (e.g. reset links: auth's `PasswordController` → `users-api` `AccountRecoveryFacade`).
+- The users context cannot use `auth-api` (`auth-api` uses `users-api`, so that would be a cycle). A **public**
+  endpoint about users' accounts (needs `PublicEndpoint` or `HttpsRequirement`) lives in auth and calls a users facade
+  (reset links: auth's `PasswordController` → `AccountRecoveryFacade`; joining: `JoinController` →
+  `InvitationsFacade`). A **signed-in** endpoint can live in users-impl: it reads the signed-in user as `users-api`
+  `AccountPrincipal` (implemented by auth's `MagnestPrincipal`; users' `adapter/inbound/rest/CurrentAccount.kt`),
+  `AccountAccess` (second factors for Admin › Users, implemented by auth's `adapter/inbound/facade/AccountAccessAdapter`)
+  and `PasswordConfirmation` (asking the password again, auth's `PasswordConfirmationAdapter`).
+- Steps shared by several use cases of a context (e.g. users' "lock, then check the caller is still an active admin")
+  are internal top-level functions in `application/usecase/<Topic>.kt` (a Kotlin file facade, allowed by A9), not a
+  helper class. When detekt's `TooManyFunctions` hits a use case, split it by topic (users: `UserAdministrationUseCase`,
+  `SignInHelpUseCase`, `UserDeletionUseCase`) rather than raising the limit.
 - Code that drives several contexts at once without belonging to any (e.g. the admin command) lives in `:app` and
   uses only `-api` facades.
 - Gradle: `implementation(project(":modules:<other>:<other>-api"))` in your `-impl` build file. Never another `-impl`.

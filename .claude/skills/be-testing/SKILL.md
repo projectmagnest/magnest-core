@@ -25,7 +25,9 @@ the happy path across contexts.
 - JUnit 5 + Kotest assertions (`shouldBe`, `shouldThrow<...>`), no Spring.
 - Replace ports with hand-written fakes (`private class InMemoryXRepository : XRepository`), see
   `RecordFirstStartUseCaseTest`. Use MockK only when a fake is impractical; never mock domain classes.
-- Time: `Clock.fixed(Instant.parse("..."), ZoneOffset.UTC)`. Ids: pass a generator lambda.
+- Time: `Clock.fixed(Instant.parse("..."), ZoneOffset.UTC)` or the users fakes' `MutableClock` to step across a
+  limit (`RESTORE_PERIOD` minus and plus a second). Ids: pass a generator lambda. Component tests use the real clock:
+  move a stored time instead (`UPDATE … SET deleted_at = now() - 31 days`), then run the job or use case.
 - `@ParameterizedTest` for value lists (`InstallationSettingsTest`).
 
 ## Component tests
@@ -74,6 +76,32 @@ the happy path across contexts.
 - Log output (e.g. the setup code): `@ExtendWith(OutputCaptureExtension::class)` and `CapturedOutput`.
 - Validate every new endpoint's responses with the OpenAPI validator (see `ServerInfoIntegrationTest`,
   `contractValidator.validateResponse(...)`; `report.messages shouldBe emptyList()`).
+
+## Paged lists
+
+The generic guarantees (no repeats or gaps, end detection, index use, strict cursors) are proven once in
+`platform:persistence` `KeysetListingTest`. Per list, a component test walks the whole list over HTTP with a small
+`limit` and several rows with equal sort values (assert the ids equal the expected order, no repeats, last
+`nextCursor` null) and checks a foreign or broken cursor (400 `paging.cursor-invalid`) and a wrong `limit` (400
+`paging.limit-invalid`). A list that is ordered by an expression also gets a query-plan look if it is expected to
+grow large.
+
+## Races and events
+
+- A rule that must hold when two requests come at once (last admin, a link used once) gets a component test that
+  runs both through the real use case and database at the same moment: `CyclicBarrier` + a 2-thread pool, both
+  outcomes collected with `runCatching`, then the invariant checked; repeat it (users' `UsersComponentTest` races two
+  admins 20 times). Prove the invariant, not which thread won.
+- Shared test data helpers live next to the module's test helpers (users: `TestAccounts.kt` `DSLContext.insertUser`,
+  unit fakes in `Fakes.kt`), not copied into each test class.
+- Published events: `@RecordApplicationEvents` on the class and an `ApplicationEvents` test parameter
+  (`events.stream(UserDisabled::class.java)`). The listener of another context gets its own component test that
+  publishes the event in a transaction (`TransactionTemplate`) and checks the effect (auth's
+  `UserEventsListenerComponentTest`).
+- Component tests do not use the app's Jackson settings: optional fields come back as JSON `null`
+  (`node["nextCursor"]?.takeUnless { it.isNull }`).
+- MockMvc Kotlin DSL: pass a prepared request block by name (`mockMvc.put(url, dsl = setup)`); positionally it is
+  taken as a URI variable and the request goes out without sign-in or CSRF (403).
 
 ## Conventions (all levels)
 

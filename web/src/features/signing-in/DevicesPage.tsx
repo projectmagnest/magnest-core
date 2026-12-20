@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { type Schemas } from '@/shared/api';
 import { Alert, AppPage, Button, Card, Tag } from '@/shared/ui';
 import { useDevices, useSignOutDevice, useSignOutOtherDevices } from './api';
-import { useFormatLastUse } from './formatting';
+import { useFormatLastUse } from '@/shared/lib';
 import { ComputerIcon, PhoneIcon } from './icons';
 import styles from './SecuritySettings.module.css';
 

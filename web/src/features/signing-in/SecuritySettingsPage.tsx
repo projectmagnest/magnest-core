@@ -4,10 +4,10 @@ import { useNavigate } from 'react-router';
 import { ApiError } from '@/shared/api';
 import { Alert, AppPage, Button, Card, Tag, TextField } from '@/shared/ui';
 import { useChangePassword, useSecondFactor, useSignedInUser } from './api';
-import { useFormatDate } from './formatting';
+import { useFormatDate } from '@/shared/lib';
 import { RecoveryCodesView } from './RecoveryCodesView';
 import { NewCodesDialog, TurnOffDialog } from './SecondFactorDialogs';
-import { useSecondsLeft } from './waitTime';
+import { useSecondsLeft } from '@/shared/lib';
 import styles from './SecuritySettings.module.css';
 
 export const SECURITY_PATH = '/settings/security';

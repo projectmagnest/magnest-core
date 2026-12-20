@@ -11,6 +11,7 @@ import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition
 import io.projectmagnest.core.architecture.MagnestArchitecture.COMMON
 import io.projectmagnest.core.architecture.MagnestArchitecture.CONTEXTS
 import io.projectmagnest.core.architecture.MagnestArchitecture.OPENAPI
+import io.projectmagnest.core.architecture.MagnestArchitecture.PERSISTENCE
 import io.projectmagnest.core.architecture.MagnestArchitecture.adapterPackage
 import io.projectmagnest.core.architecture.MagnestArchitecture.apiPackage
 import io.projectmagnest.core.architecture.MagnestArchitecture.applicationPackage
@@ -217,6 +218,19 @@ object MagnestRules {
             .should()
             .beFreeOfCycles()
             .because("A12: a cycle between contexts means they are one context, or need an event instead of a call")
+
+    /** A13: the shared jOOQ helpers (platform:persistence, e.g. keyset paging) stay in the persistence adapter. */
+    fun persistenceHelpersOnlyInPersistence(context: String): ArchRule =
+        noClasses()
+            .that()
+            .resideOutsideOfPackage("${adapterPackage(context)}.outbound.persistence..")
+            .and()
+            .resideInAPackage("${MagnestArchitecture.contextPackage(context)}..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("$PERSISTENCE..")
+            .allowEmptyShould(true)
+            .because("A13: platform:persistence is SQL; use cases see only platform:common's Page and PageRequest")
 
     private fun notKotlinFileFacade(): DescribedPredicate<JavaClass> =
         DescribedPredicate.describe("not a Kotlin file facade") { !it.simpleName.endsWith("Kt") }

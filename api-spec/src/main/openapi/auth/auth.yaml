@@ -254,6 +254,58 @@ paths:
           description: The new password is set; sign in with it.
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/join/check:
+    post:
+      operationId: checkInvitation
+      tags: [join]
+      summary: Check an invitation link before showing the account form
+      description: |
+        Public: the invited person has no account yet; the 256-bit token in the body is the proof. The token is the
+        last part of the link `/join/<token>`, sent in the body so it does not end up in logs. Answers who sent it
+        (CORE-USER-2). Error codes: `users.invitation-invalid` (404: unknown, used, cancelled, expired, or its
+        admin is no longer an active admin), `auth.https-required` (403, public server over plain HTTP).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationRequest'
+      responses:
+        '200':
+          description: The invitation works.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationInfo'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/join:
+    post:
+      operationId: join
+      tags: [join]
+      summary: Create an account with an invitation link
+      description: |
+        Public. Uses the invitation up (it works once, also when sent twice at the same moment) and creates a
+        Member with an empty library, who is signed in at once: the response sets the session cookie
+        (CORE-USER-2). Nothing is used up when the answer is an error. Usernames cannot contain @; usernames and
+        email addresses are unique ignoring case, also against deleted accounts in their 30 days.
+
+        Error codes: `users.invitation-invalid` (404), `users.username-taken`, `users.email-taken`,
+        `users.username-and-email-taken` (409), `users.username-invalid`, `users.display-name-invalid`,
+        `users.email-invalid`, `users.password-invalid` (422), `auth.https-required` (403).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRequest'
+      responses:
+        '201':
+          description: The account exists and this browser is signed in (session cookie set).
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/auth/devices:
     get:
       operationId: listDevices
@@ -459,6 +511,41 @@ components:
           type: string
           format: password
           description: Must not be empty; no other rules.
+    InvitationRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: The last part of the invitation link.
+    InvitationInfo:
+      type: object
+      required: [invitedBy]
+      properties:
+        invitedBy:
+          type: string
+          description: Display name of the admin who made the invitation.
+    JoinRequest:
+      type: object
+      required: [token, username, displayName, password]
+      properties:
+        token:
+          type: string
+          description: The last part of the invitation link.
+        username:
+          type: string
+          description: Used to sign in; 1 to 64 characters, no @ and no spaces. Cannot be changed later.
+        displayName:
+          type: string
+          description: Shown to other people on this server; 1 to 100 characters.
+        password:
+          type: string
+          format: password
+          description: Not empty; no other rules (a second factor is recommended instead).
+        email:
+          type: string
+          nullable: true
+          description: Optional; works as a login instead of the username.
     Device:
       type: object
       required: [id, kind, lastUsedAt, current]

@@ -31,7 +31,7 @@ dependencyResolutionManagement {
 // Bounded contexts. Each one has an -api and an -impl module. See docs/architecture-overview.md.
 val contexts = listOf("setup", "users", "auth", "content", "canvas", "sharing", "storage")
 
-include(":platform:common", ":platform:web", ":platform:architecture-rules", ":platform:testing")
+include(":platform:common", ":platform:web", ":platform:persistence", ":platform:architecture-rules", ":platform:testing")
 include(":api-spec")
 contexts.forEach { context ->
     include(":modules:$context:$context-api", ":modules:$context:$context-impl")

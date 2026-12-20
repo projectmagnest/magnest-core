@@ -23,6 +23,12 @@ sealed class MagnestException(
     }
 }
 
+/** The request itself is wrong, e.g. a list position (cursor) that was not made by this listing. HTTP 400. */
+open class BadRequestException(
+    code: String,
+    message: String,
+) : MagnestException(code, message)
+
 /** The requested thing does not exist, or the caller may not know that it exists. HTTP 404. */
 open class NotFoundException(
     code: String,

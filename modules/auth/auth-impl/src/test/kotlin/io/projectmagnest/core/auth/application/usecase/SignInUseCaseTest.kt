@@ -32,7 +32,7 @@ class SignInUseCaseTest {
             CountFailedAttemptsUseCase(failedSignIns, clock),
             InMemorySecondFactorRepository(),
             InMemoryPendingSignInRepository(),
-            StartWebSessionUseCase(sessions, clock),
+            StartWebSessionUseCase(sessions, { _, _ -> }, clock),
             clock,
         )
     private val robin = UserSummary(UserId(UUID.randomUUID()), "robin", "Robin", setOf(Role.MEMBER))

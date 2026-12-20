@@ -1,5 +1,6 @@
 package io.projectmagnest.core.web
 
+import io.projectmagnest.core.common.error.BadRequestException
 import io.projectmagnest.core.common.error.ConflictException
 import io.projectmagnest.core.common.error.ForbiddenException
 import io.projectmagnest.core.common.error.MagnestException
@@ -68,6 +69,7 @@ class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {
 
     private fun statusOf(exception: MagnestException): HttpStatus =
         when (exception) {
+            is BadRequestException -> HttpStatus.BAD_REQUEST
             is NotFoundException -> HttpStatus.NOT_FOUND
             is ConflictException -> HttpStatus.CONFLICT
             is RuleViolationException -> HttpStatus.UNPROCESSABLE_CONTENT

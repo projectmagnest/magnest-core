@@ -14,7 +14,7 @@ when someone [signs in](signing-in.md) (CORE-AUTH-1).
 | Lifetime | Ends after **30 days without use**. Every use (recorded at most once a minute) moves the end, and the cookie is sent again with a fresh `Max-Age`. |
 | Ended | Expired, signed out, unknown token, or the user is disabled or deleted: the request is anonymous and the cookie is cleared. |
 | Sign out | `DELETE /api/v1/auth/session` deletes the row and clears the cookie. Other browsers stay signed in. |
-| Sign out elsewhere | From Settings › Devices, one or all other sessions; changing the password ends all others; a new password from a reset link ends all of them ([devices and password](devices-and-password.md)). |
+| Sign out elsewhere | From Settings › Devices, one or all other sessions; changing the password ends all others; a new password from a reset link ends all of them ([devices and password](devices-and-password.md)); an admin disabling the account ends all of them (`UserDisabled`). |
 | Browser | The `User-Agent` (at most 200 characters) is kept; the device list shows it as "Firefox on Windows" (`BrowserName`). |
 | Spring session | None: `SessionCreationPolicy.STATELESS`. The cookie is checked by `WebSessionAuthenticationFilter` on every request. |
 

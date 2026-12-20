@@ -4,7 +4,7 @@ import { ApiError, type Schemas } from '@/shared/api';
 import { Alert, Button, Dialog, TextField } from '@/shared/ui';
 import { useCreateRecoveryCodes, useTurnOffSecondFactor } from './api';
 import { WarningIcon } from './icons';
-import { useSecondsLeft } from './waitTime';
+import { useSecondsLeft } from '@/shared/lib';
 import styles from './SecuritySettings.module.css';
 
 /** Six digits (spaces allowed) are a code from the app; anything else is taken as a recovery code. */

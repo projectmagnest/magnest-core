@@ -15,7 +15,7 @@ In Docker they come from `docker/.env` (see `docker/.env.example`).
 | `MAGNEST_DATA_DIR` | `magnest.data-dir` | `/var/lib/magnest/data` | Small files: the server secret key. See [secret key](../../modules/setup/docs/secret-key.md). |
 | `MAGNEST_STORAGE_MEDIA_DIR` | `magnest.storage.media-dir` | `/var/lib/magnest/media` | Media files. Must be writable, or the server does not start. In Docker choose the host folder with `MAGNEST_MEDIA_DIR` instead. |
 | `MAGNEST_AUTH_CLEANUP_CRON` | `magnest.auth.cleanup-cron` | `0 30 3 * * *` | When the daily clean-up of old sessions and counts of wrong sign-ins runs (Spring cron, server time). See [signing in](../../modules/auth/docs/signing-in.md#daily-clean-up). |
-| `MAGNEST_USERS_CLEANUP_CRON` | `magnest.users.cleanup-cron` | `0 40 3 * * *` | When reset links a week past their expiry are removed. See [reset links](../../modules/users/docs/reset-links.md). |
+| `MAGNEST_USERS_CLEANUP_CRON` | `magnest.users.cleanup-cron` | `0 40 3 * * *` | When the daily clean-up of the users context runs (Spring cron, server time): one-time links a week past their expiry, and accounts deleted more than 30 days ago are removed for good. See [reset links](../../modules/users/docs/reset-links.md) and [deleting accounts](../../modules/users/docs/administration.md#deleting-restoring-removing). |
 | `MAGNEST_TRUSTED_PROXIES` | `magnest.trusted-proxies` | empty | Reverse proxies whose `X-Forwarded-*` headers are believed (addresses or CIDR, comma-separated). See [HTTPS](../../modules/setup/docs/https.md). |
 
 Fixed choices in `application.yml`:

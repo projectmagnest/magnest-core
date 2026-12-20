@@ -3,6 +3,7 @@ package io.projectmagnest.core.auth.application.usecase
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.projectmagnest.core.auth.application.port.UserActivity
 import io.projectmagnest.core.users.api.Role
 import io.projectmagnest.core.users.api.UserId
 import io.projectmagnest.core.users.api.UserSummary
@@ -19,8 +20,10 @@ class WebSessionUseCasesTest {
     private val repository = InMemoryWebSessionRepository()
     private val user = UserSummary(UserId(UUID.randomUUID()), "robin", "Robin", setOf(Role.ADMIN, Role.MEMBER))
     private val activeUsers = mutableMapOf(user.id to user)
-    private val startSession = StartWebSessionUseCase(repository, clock)
-    private val authenticate = AuthenticateWebSessionUseCase(repository, { activeUsers[it] }, clock)
+    private val lastUse = mutableMapOf<UserId, Instant>()
+    private val activity = UserActivity { id, at -> lastUse[id] = at }
+    private val startSession = StartWebSessionUseCase(repository, activity, clock)
+    private val authenticate = AuthenticateWebSessionUseCase(repository, { activeUsers[it] }, activity, clock)
     private val end = EndWebSessionUseCase(repository)
 
     @Test
@@ -55,6 +58,24 @@ class WebSessionUseCasesTest {
             .lastUsedAt shouldBe clock.now
         clock.now = clock.now.plus(Duration.ofDays(29))
         authenticate.execute(started.token.value).shouldBeInstanceOf<AuthenticateWebSessionResult.SignedIn>()
+    }
+
+    @Test
+    @Tag("CORE-USER-4")
+    fun `signing in and using a session count as the user's last use, at most once a minute`() {
+        // when
+        val started = startSession.execute(StartWebSessionCommand(user.id, null))
+
+        // then
+        lastUse[user.id] shouldBe start
+
+        // when: within the minute nothing is written, after it the new time is
+        clock.now = start.plusSeconds(30)
+        authenticate.execute(started.token.value)
+        lastUse[user.id] shouldBe start
+        clock.now = start.plusSeconds(61)
+        authenticate.execute(started.token.value)
+        lastUse[user.id] shouldBe clock.now
     }
 
     @Test

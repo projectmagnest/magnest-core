@@ -19,6 +19,17 @@ import {
   TURN_ON_PATH,
   TurnOnSecondFactorPage,
 } from '@/features/signing-in';
+import {
+  ADMIN_INVITATIONS_PATH,
+  ADMIN_USERS_PATH,
+  AdminInvitationsPage,
+  AdminUsersPage,
+  JOIN_PATH,
+  JoinPage,
+  PROFILE_PATH,
+  ProfilePage,
+  RequireAdmin,
+} from '@/features/user-management';
 import { NotFoundPage } from './NotFoundPage';
 import { AppShell } from './shell/AppShell';
 
@@ -36,6 +47,7 @@ export const routes = [
       { path: SECOND_FACTOR_PATH, element: <CodeSignInPage method="app" /> },
       { path: RECOVERY_CODE_PATH, element: <CodeSignInPage method="recovery" /> },
       { path: RESET_PASSWORD_PATH, element: <ResetPasswordPage /> },
+      { path: JOIN_PATH, element: <JoinPage /> },
       {
         element: <RequireSignedIn />,
         children: [
@@ -45,9 +57,17 @@ export const routes = [
             element: <AppShell />,
             children: [
               { path: '/', element: <HomePage /> },
+              { path: PROFILE_PATH, element: <ProfilePage /> },
               { path: SECURITY_PATH, element: <SecuritySettingsPage /> },
               { path: TURN_ON_PATH, element: <TurnOnSecondFactorPage /> },
               { path: DEVICES_PATH, element: <DevicesPage /> },
+              {
+                element: <RequireAdmin />,
+                children: [
+                  { path: ADMIN_USERS_PATH, element: <AdminUsersPage /> },
+                  { path: ADMIN_INVITATIONS_PATH, element: <AdminInvitationsPage /> },
+                ],
+              },
             ],
           },
         ],

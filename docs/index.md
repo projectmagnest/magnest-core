@@ -32,6 +32,7 @@ This repository documents how they are built.
 | --- | --- |
 | `platform:common`: shared kernel, error codes | [platform/common](platform/common/index.md) |
 | `platform:web`: problem details, clock | [platform/web](platform/web/index.md) |
+| `platform:persistence`: jOOQ helpers, keyset paging | [platform/persistence](platform/persistence/index.md), [paging](platform/persistence/paging.md) |
 | `platform:architecture-rules`: ArchUnit rules | [platform/architecture-rules](platform/architecture-rules/index.md) |
 | `platform:testing`: test infrastructure | [platform/testing](platform/testing/index.md) |
 | `api-spec`: the HTTP API contract | [api-spec](api-spec/index.md), [conventions](api-spec/api-conventions.md), [versioning](api-spec/versioning.md) |

@@ -49,6 +49,11 @@ class FakeUsersFacade : UsersFacade {
         id: UserId,
         newPassword: String,
     ) = Unit
+
+    override fun recordUse(
+        id: UserId,
+        at: java.time.Instant,
+    ) = Unit
 }
 
 /** The auth context is not on the classpath of setup's component tests. */

@@ -1,0 +1,39 @@
+# Shared parameters for lists loaded in parts (keyset paging). Referenced by every paged list operation.
+# Contract, guarantees and how to add a list: api-spec/docs/api-conventions.md#paged-lists and
+# platform/persistence/docs/paging.md.
+openapi: 3.0.3
+info:
+  title: Paging
+  version: 1.0.0
+paths: {}
+components:
+  parameters:
+    PageLimit:
+      name: limit
+      in: query
+      required: false
+      description: >-
+        How many items to return at most, 1 to 100; 50 when left out. Any other value is answered with 400
+        `paging.limit-invalid`. A page can hold fewer items even when more follow only at the end of the list.
+      schema:
+        type: integer
+        format: int32
+    PageAfter:
+      name: after
+      in: query
+      required: false
+      description: >-
+        Where to continue: the `nextCursor` of the previous page, sent back unchanged. Leave it out for the first
+        page. Send the same filters as for the first page. A cursor that is malformed, older than the server's
+        format, longer than 1024 characters, or was made for another list, sort or filter is answered with 400
+        `paging.cursor-invalid`; load the list from the start then.
+      schema:
+        type: string
+  schemas:
+    NextCursor:
+      type: string
+      nullable: true
+      description: >-
+        Opaque position after the last item of this page, for the `after` parameter of the next request. Left out
+        (or `null`) when this page ends the list. Do not parse it or keep it for long: it is only valid together with the
+        filters of this request.

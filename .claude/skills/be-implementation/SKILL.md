@@ -36,12 +36,19 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
    - Other contexts: inject their `-api` facade in an outbound adapter that implements your port
      (e.g. setup's `FirstAdminCreator` → `UsersFacade`). The domain never sees another context's types (A2):
      keep their ids as `UUID` in the domain and convert in the use case or adapter.
-   - The signed-in user in a controller: `@AuthenticationPrincipal principal: MagnestPrincipal` (`auth-api`).
+   - The signed-in user in a controller: `@AuthenticationPrincipal principal: MagnestPrincipal` (`auth-api`); in the
+     users context, which may not use `auth-api`, `currentAccount()` (`AccountPrincipal` from `users-api`).
+   - Admin-only endpoints go under `/api/v1/admin/`: the security rules let only admins through (403 for a Member).
+     The use case still checks that the caller is an active admin (the role can change in the same moment).
      The client's address and HTTPS: `request.remoteAddr` and `request.isSecure` (already corrected for trusted
      proxies by `TrustedProxyFilter`); never read `X-Forwarded-*` yourself.
    - Jobs on a timer: `adapter/inbound/schedule/<Thing>Job` with `@Scheduled(cron = "\${magnest.<context>.<x>-cron:...}")`
      that only calls a use case (example: auth's `SignInCleanupJob`). `:app` switches scheduling on; component tests
-     call the job directly. Document the cron setting in `app/docs/configuration.md`.
+     call the job directly. Document the cron setting in `app/docs/configuration.md`. A job that changes many items
+     asks a use case for a bounded batch of ids, then handles each in its own transaction, re-checking the condition
+     under the lock, and logs a failure instead of stopping (users' `UsersCleanupJob` removing deleted accounts).
+   - Enum query or path parameters: declare the enum in the spec in lowercase; `platform/web` reads it by its API
+     value (`ApiEnumConverterFactory`), so the controller receives the generated enum.
    - Starting files or checks on startup: an `ApplicationRunner` or a bean that fails fast, plus a
      `FailureAnalyzer` in `META-INF/spring.factories` that tells the admin what to do (see setup's
      `SecretKeyFailureAnalyzer`, storage's `MediaFolderFailureAnalyzer`). A setting check that must come before
@@ -51,14 +58,25 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
 8. **Wiring**: `config/<Context>ModuleConfiguration`: `@Bean` per use case; `PublicEndpoint` beans for public
    endpoints (everything else needs sign-in; state-changing calls also need the CSRF header, public or not); `@ConfigurationProperties` for settings (add them to
    `app/docs/configuration.md` and, for admins, `docker/.env.example`).
-9. **Events**: define the event in your `-api`, publish with `ApplicationEventPublisher` from the use case's
-   adapter or use case port; consume in `adapter/inbound/event` with `@TransactionalEventListener` when the
-   reaction must see committed data.
+9. **Events**: define the event in your `-api`, publish through a use case port implemented with
+   `ApplicationEventPublisher` in `adapter/outbound/event` (example: users' `UserEventPublisher` →
+   `SpringUserEventPublisher`, events `UserDisabled`/`UserEnabled`); consume in `adapter/inbound/event`. Use
+   `@EventListener` when the reaction must happen in the same transaction (auth deletes a disabled user's sessions:
+   if that fails, the user is not disabled either), `@TransactionalEventListener` when it must see committed data.
+   - **Rules across rows** ("at least one active admin"): take a transaction-scoped advisory lock first
+     (`pg_advisory_xact_lock`, one fixed key per rule, behind a repository method like `lockAdministration`), then
+     re-check the caller's rights and count. A row lock is not enough when the rows to protect are not known up front.
 10. **Tests** at every level that applies (`be-testing` skill), then `./gradlew spotlessApply check`.
 11. **Docs**: update `modules/<context>/docs/` (built-so-far table, tables, endpoints, decisions) and any
     affected platform/app docs (`docs` skill).
 
 ## Rules of thumb
+
+- **Long lists** are paged with keysets, never with offsets or by returning everything:
+  `platform/persistence/docs/paging.md` ("Adding a paged list"): spec parameters from `common/paging.yaml`,
+  `<Thing>Page { items, nextCursor }`, an index on exactly the sort keys (id last, no `NULL` keys), one
+  `KeysetListing` per list in the repository, `PageRequest`/`Page` in ports and use cases,
+  `PageRequest.of(limit, after)` in the controller. Every value the `WHERE` uses goes into the listing's `filters`.
 
 - **Security**: passwords with Argon2id; tokens, sessions, links and codes stored only as hashes; the same
   error for "no such user" and "wrong password"; never log secrets or personal data beyond ids.
@@ -75,7 +93,10 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
   (auth's `JooqFailedSignInStore`); a failure that is counted and then thrown needs
   `@Transactional(noRollbackFor = [...])` so the count is kept. In auth, wrap any secret check in
   `CountFailedAttemptsUseCase.attempt(key, address) { check }`; asking a signed-in user for the password again goes
-  through `ConfirmPasswordUseCase` (counted like sign-in).
+  through `ConfirmPasswordUseCase` (counted like sign-in). Another context asks through users-api
+  `PasswordConfirmation` (implemented by auth; users' profile email change) and throws its own error code; it also
+  needs `noRollbackFor` for that error, and checks the input's shape before the password and anything that reveals
+  other accounts (e.g. "email taken") after it.
 - **Secrets at rest** (TOTP secrets and similar): encrypt with a key from `auth-api` `ServerKeys.derive("<context>.<purpose>")`
   (HKDF from the server's secret key file, provided by setup), never with the key file itself; add the purpose to
   `modules/setup/docs/secret-key.md`. One-time codes and tokens are stored as hashes instead.

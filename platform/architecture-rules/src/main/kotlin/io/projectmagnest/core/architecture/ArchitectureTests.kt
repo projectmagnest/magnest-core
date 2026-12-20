@@ -36,6 +36,10 @@ abstract class ImplModuleArchitectureTest(
     fun `A5 jooq only in persistence adapter`() = MagnestRules.jooqOnlyInPersistence(context).check(classes)
 
     @Test
+    fun `A13 persistence helpers only in persistence adapter`() =
+        MagnestRules.persistenceHelpersOnlyInPersistence(context).check(classes)
+
+    @Test
     fun `A6 openapi only in rest adapter`() = MagnestRules.openApiOnlyInRest(context).check(classes)
 
     @Test

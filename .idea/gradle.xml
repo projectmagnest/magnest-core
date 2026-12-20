@@ -48,6 +48,7 @@
             <option value="$PROJECT_DIR$/platform" />
             <option value="$PROJECT_DIR$/platform/architecture-rules" />
             <option value="$PROJECT_DIR$/platform/common" />
+            <option value="$PROJECT_DIR$/platform/persistence" />
             <option value="$PROJECT_DIR$/platform/testing" />
             <option value="$PROJECT_DIR$/platform/web" />
             <option value="$PROJECT_DIR$/web" />
