@@ -13,6 +13,7 @@ plugins {
 
 val specDir = layout.projectDirectory.dir("src/main/openapi")
 val rootSpec = specDir.file("magnest-api.yaml")
+val templatesDir = layout.projectDirectory.dir("src/main/openapi-templates/kotlin-spring")
 val generatedSources = layout.buildDirectory.dir("generated/openapi")
 
 /** Contexts that own a part of the API: one folder with <context>.yaml each. */
@@ -56,6 +57,10 @@ val generateApiTasks =
                     "generateJsonIncludeAnnotations" to "false",
                     "sourceFolder" to "src/main/kotlin",
                 )
+            // One template override (api-spec/src/main/openapi-templates): a binary request body (image upload)
+            // becomes an InputStreamResource, which Spring hands over unread, instead of MultipartFile, which
+            // cannot read a raw body.
+            templateDir = templatesDir
             globalProperties = mapOf("apis" to "", "models" to "", "supportingFiles" to "false")
         }
     }

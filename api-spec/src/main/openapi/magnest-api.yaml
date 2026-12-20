@@ -29,6 +29,14 @@ tags:
     description: User management by admins (CORE-USER-4 to 10). Owned by the users context.
   - name: profile
     description: The signed-in user's own profile (CORE-USER-11). Owned by the users context.
+  - name: images
+    description: Saving images (CORE-IMG). Owned by the content context.
+  - name: library
+    description: The user's library and Unsorted (CORE-LIB, CORE-COL-8). Owned by the content context.
+  - name: collections
+    description: The user's collections (CORE-COL). Owned by the content context.
+  - name: items
+    description: One saved image, its files and details (CORE-ITEM). Owned by the content context.
 paths:
   /api/v1/server/info:
     $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1info'
@@ -96,5 +104,45 @@ paths:
     $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1restore'
   /api/v1/users/me/profile:
     $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1profile'
+  /api/v1/users/me/image-save-mode:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1image-save-mode'
   /api/v1/users/me/email:
     $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1email'
+  /api/v1/images:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1images'
+  /api/v1/images/limits:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1images~1limits'
+  /api/v1/images/disk-space:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1images~1disk-space'
+  /api/v1/library/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1library~1items'
+  /api/v1/library/unsorted/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1library~1unsorted~1items'
+  /api/v1/library/counts:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1library~1counts'
+  /api/v1/collections:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections'
+  /api/v1/collections/{collectionId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}'
+  /api/v1/collections/{collectionId}/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1items'
+  /api/v1/collections/{collectionId}/items/removal:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1items~1removal'
+  /api/v1/items/{itemId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}'
+  /api/v1/items/{itemId}/details:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1details'
+  /api/v1/items/trash:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1trash'
+  /api/v1/items/collection-count:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1collection-count'
+  /api/v1/items/{itemId}/file:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1file'
+  /api/v1/items/{itemId}/preview/{size}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1preview~1{size}'
+  /api/v1/items/{itemId}/download:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1download'
+  /api/v1/items/restore:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1restore'
+  /api/v1/collections/{collectionId}/restore:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1restore'

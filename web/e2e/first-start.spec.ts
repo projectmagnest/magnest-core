@@ -21,14 +21,14 @@ test('CORE-START-3: creates the first admin, signs them in and recommends the se
 
   // The recommendation can be skipped; the admin is signed in.
   await page.getByRole('button', { name: 'Skip for now' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
 
   // CORE-START-6: a home server over plain HTTP tells the admin that passwords are sent unencrypted.
   await expect(page.getByText('Passwords are sent unencrypted.')).toBeVisible();
 
   // CORE-START-5: the setup address now leads away from setup.
   await page.goto('/setup');
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
 
   // CORE-AUTH-3: signing out (side menu) ends access in this browser.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Sign out' }).click();

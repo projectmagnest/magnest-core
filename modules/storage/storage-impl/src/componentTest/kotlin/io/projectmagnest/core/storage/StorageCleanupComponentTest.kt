@@ -1,0 +1,99 @@
+package io.projectmagnest.core.storage
+
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.projectmagnest.core.storage.adapter.inbound.schedule.StorageCleanupJob
+import io.projectmagnest.core.storage.api.FileUsage
+import io.projectmagnest.core.storage.api.FileVariant
+import io.projectmagnest.core.storage.api.ImageUploads
+import io.projectmagnest.core.storage.api.SaveMode
+import io.projectmagnest.core.storage.api.StoredFileId
+import io.projectmagnest.core.storage.api.StoredFiles
+import io.projectmagnest.core.testing.ComponentTest
+import org.jooq.DSLContext
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
+
+/** The daily removal of files nothing uses any more, with the real database and media folder. */
+@ComponentTest
+class StorageCleanupComponentTest(
+    @Autowired private val uploads: ImageUploads,
+    @Autowired private val files: StoredFiles,
+    @Autowired private val job: StorageCleanupJob,
+    @Autowired private val dsl: DSLContext,
+) {
+    @Test
+    fun `removes a file that no item uses a day after it was last saved, and keeps used ones`() {
+        // given
+        val unused = save("small.png")
+        val used = save("still.gif")
+        val recent = save("still.webp")
+        USED += used
+        claimDaysAgo(unused, 2)
+        claimDaysAgo(used, 2)
+
+        // when
+        job.run()
+
+        // then
+        files.open(unused, FileVariant.STORED).shouldBeNull()
+        files.open(unused, FileVariant.SMALL).shouldBeNull()
+        files.findByFingerprint(sha256Of("small.png")) shouldBe emptySet()
+        files.open(used, FileVariant.STORED).shouldNotBeNull()
+        files.open(recent, FileVariant.STORED).shouldNotBeNull()
+    }
+
+    @Test
+    fun `saving the same content again protects an old unused file`() {
+        val file = save("animated.webp")
+        claimDaysAgo(file, 2)
+
+        save("animated.webp") shouldBe file
+        job.run()
+
+        files.open(file, FileVariant.STORED).shouldNotBeNull()
+    }
+
+    private fun save(fixture: String): StoredFileId =
+        uploads.store(uploads.receive(Files.newInputStream(fixture(fixture))), SaveMode.ORIGINAL).id
+
+    private fun claimDaysAgo(
+        id: StoredFileId,
+        days: Int,
+    ) {
+        dsl
+            .execute(
+                "UPDATE storage.stored_file SET claimed_at = now() - make_interval(days => ?) WHERE id = ?",
+                days,
+                id.value,
+            ).shouldBe(1)
+    }
+
+    private fun sha256Of(fixture: String): String =
+        java.util.HexFormat
+            .of()
+            .formatHex(
+                java.security.MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(Files.readAllBytes(fixture(fixture))),
+            )
+
+    private fun fixture(name: String): Path = Path.of(javaClass.getResource("/images/$name")!!.toURI())
+
+    @TestConfiguration
+    class Usage {
+        /** Content's answer in this test: only the files in [USED] are used. */
+        @Bean
+        fun fileUsage() = FileUsage { ids -> ids.filter { it in USED }.toSet() }
+    }
+
+    private companion object {
+        val USED: MutableSet<StoredFileId> = ConcurrentHashMap.newKeySet()
+    }
+}

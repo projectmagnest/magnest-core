@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet, ScrollRestoration, useNavigate } from 'react-router';
 import { DEVICES_PATH, SECURITY_PATH, SIGN_IN_PATH, useSignedInUser, useSignOut } from '@/features/signing-in';
+import { COLLECTIONS_PATH, LIBRARY_PATH } from '@/features/library';
 import { ADMIN_INVITATIONS_PATH, ADMIN_USERS_PATH, PROFILE_PATH } from '@/features/user-management';
-import { Alert, Logo } from '@/shared/ui';
-import { ChevronIcon, LibraryIcon, MenuIcon, SignOutIcon } from './icons';
+import { DiskSpaceBanner, SavingProvider } from '@/features/saving-images';
+import { Alert, Logo, ToastProvider } from '@/shared/ui';
+import { ChevronIcon, CollectionsIcon, LibraryIcon, MenuIcon, SignOutIcon } from './icons';
 import styles from './AppShell.module.css';
 
 /**
@@ -12,7 +14,7 @@ import styles from './AppShell.module.css';
  * on the right. At the bottom of the menu: the signed-in user and the sign-out button (CORE-AUTH-3). On small screens
  * the menu opens from a button in the top bar.
  *
- * Only pages that exist are listed; Collections and Shared with me join when they are built. The Admin
+ * Only pages that exist are listed; Shared with me and Trash join when they are built. The Admin
  * section is shown to admins only.
  */
 export function AppShell() {
@@ -37,86 +39,100 @@ export function AppShell() {
   }, [menuOpen]);
 
   return (
-    <div className={styles['shell']}>
-      <header className={styles['top']}>
-        <button
-          type="button"
-          className={styles['menuButton']}
-          aria-label={t('shell.menu')}
-          aria-expanded={menuOpen}
-          aria-controls="main-menu"
-          onClick={() => {
-            setMenuOpen((open) => !open);
-          }}
-        >
-          <MenuIcon />
-        </button>
-        <Logo />
-      </header>
-      <nav
-        id="main-menu"
-        aria-label={t('shell.mainMenu')}
-        className={[styles['side'], menuOpen ? styles['open'] : undefined].filter(Boolean).join(' ')}
-      >
-        <div className={styles['sideLogo']}>
+    <div className={styles['frame']}>
+      {/* Above everything, on every page (CORE-IMG-11, 12). */}
+      <DiskSpaceBanner />
+      <div className={styles['shell']}>
+        <header className={styles['top']}>
+          <button
+            type="button"
+            className={styles['menuButton']}
+            aria-label={t('shell.menu')}
+            aria-expanded={menuOpen}
+            aria-controls="main-menu"
+            onClick={() => {
+              setMenuOpen((open) => !open);
+            }}
+          >
+            <MenuIcon />
+          </button>
           <Logo />
-        </div>
-        <NavLink to="/" end className={cls('mainLink')} onClick={closeMenu}>
-          <LibraryIcon />
-          {t('shell.library')}
-        </NavLink>
-        <div className={styles['separator']} aria-hidden="true" />
-        <details className={styles['group']} open>
-          <summary>
-            <span>{t('shell.settings')}</span>
-            <span className={styles['chevron']}>
-              <ChevronIcon />
-            </span>
-          </summary>
-          <div className={styles['groupLinks']}>
-            <NavLink to={PROFILE_PATH} className={cls('subLink')} onClick={closeMenu}>
-              {t('shell.profile')}
-            </NavLink>
-            <NavLink to={SECURITY_PATH} className={cls('subLink')} onClick={closeMenu}>
-              {t('shell.security')}
-            </NavLink>
-            <NavLink to={DEVICES_PATH} className={cls('subLink')} onClick={closeMenu}>
-              {t('shell.devices')}
-            </NavLink>
+        </header>
+        <nav
+          id="main-menu"
+          aria-label={t('shell.mainMenu')}
+          className={[styles['side'], menuOpen ? styles['open'] : undefined].filter(Boolean).join(' ')}
+        >
+          <div className={styles['sideLogo']}>
+            <Logo />
           </div>
-        </details>
-        {isAdmin && (
+          <NavLink to={LIBRARY_PATH} end className={cls('mainLink')} onClick={closeMenu}>
+            <LibraryIcon />
+            {t('shell.library')}
+          </NavLink>
+          <NavLink to={COLLECTIONS_PATH} className={cls('mainLink')} onClick={closeMenu}>
+            <CollectionsIcon />
+            {t('shell.collections')}
+          </NavLink>
+          <div className={styles['separator']} aria-hidden="true" />
           <details className={styles['group']} open>
             <summary>
-              <span>{t('shell.admin')}</span>
+              <span>{t('shell.settings')}</span>
               <span className={styles['chevron']}>
                 <ChevronIcon />
               </span>
             </summary>
             <div className={styles['groupLinks']}>
-              <NavLink to={ADMIN_USERS_PATH} className={cls('subLink')} onClick={closeMenu}>
-                {t('shell.users')}
+              <NavLink to={PROFILE_PATH} className={cls('subLink')} onClick={closeMenu}>
+                {t('shell.profile')}
               </NavLink>
-              <NavLink to={ADMIN_INVITATIONS_PATH} className={cls('subLink')} onClick={closeMenu}>
-                {t('shell.invitations')}
+              <NavLink to={SECURITY_PATH} className={cls('subLink')} onClick={closeMenu}>
+                {t('shell.security')}
+              </NavLink>
+              <NavLink to={DEVICES_PATH} className={cls('subLink')} onClick={closeMenu}>
+                {t('shell.devices')}
               </NavLink>
             </div>
           </details>
+          {isAdmin && (
+            <details className={styles['group']} open>
+              <summary>
+                <span>{t('shell.admin')}</span>
+                <span className={styles['chevron']}>
+                  <ChevronIcon />
+                </span>
+              </summary>
+              <div className={styles['groupLinks']}>
+                <NavLink to={ADMIN_USERS_PATH} className={cls('subLink')} onClick={closeMenu}>
+                  {t('shell.users')}
+                </NavLink>
+                <NavLink to={ADMIN_INVITATIONS_PATH} className={cls('subLink')} onClick={closeMenu}>
+                  {t('shell.invitations')}
+                </NavLink>
+              </div>
+            </details>
+          )}
+          <CurrentUser />
+        </nav>
+        {menuOpen && (
+          <div
+            className={styles['scrim']}
+            aria-hidden="true"
+            onClick={() => {
+              setMenuOpen(false);
+            }}
+          />
         )}
-        <CurrentUser />
-      </nav>
-      {menuOpen && (
-        <div
-          className={styles['scrim']}
-          aria-hidden="true"
-          onClick={() => {
-            setMenuOpen(false);
-          }}
-        />
-      )}
-      <main className={styles['main']}>
-        <Outlet />
-      </main>
+        <main className={styles['main']}>
+          <ToastProvider>
+            <SavingProvider>
+              <Outlet />
+            </SavingProvider>
+          </ToastProvider>
+        </main>
+        {/* Back from an image returns to the same place in the grid (CORE-LIB-1). */}
+        <ScrollRestoration />
+      </div>
     </div>
   );
 }

@@ -19,6 +19,12 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
   `userEvent.setup()`.
 - Paged lists: answer the first request with `nextCursor` and assert the `after` parameter of the second; click
   "Show more" (jsdom has no `IntersectionObserver`, so the button is the way in tests).
+- Content pages: `fakeContent(...)` from `@/test/content` (stateful fake of the content API, records requests;
+  `image(n)`, `collection(n, name, ids)`) after `signedIn()` from `@/test/handlers`. Use one `userEvent.setup()`
+  instance when a key must stay held (Shift-click).
+- Uploads: `fakeContent` answers `POST /api/v1/images` (duplicates by file text, `uploadAnswer` for failures) and
+  the save mode; MSW intercepts XHR too. Make image files from bytes (`Uint8Array`), never from a `'\x89PNG'`
+  string (UTF-8). Previews are empty in jsdom; assert names and sizes.
 - Query by role, label and visible text (Testing Library priority). Assert what the user sees.
 - Run: `pnpm test` / `pnpm test:watch` in `web/`, or `./gradlew :web:webTest`.
 
@@ -54,6 +60,17 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 - Run everything: `./gradlew :web:e2eTest` (builds the image, starts compose on port 18080, runs, tears down).
 - Against a running, freshly installed home server: `MAGNEST_E2E_URL=http://localhost:8080 pnpm e2e` in `web/`
   (reset first: `./gradlew :app:localReset`).
+- Content specs sign in a fresh member per test (`newMember`, `saveImages`, `createCollection` in `e2e/content.ts`;
+  PNGs are made in the test with `png()`, `{ noise: true }` when compression must pay off), so parallel tests and
+  projects never share a library. Drop and paste: a `DataTransfer` built in the page, sent with `dispatchEvent`
+  (`saving.spec.ts`).
+- A story that needs other server settings (disk thresholds) restarts the server container in the last stage:
+  `${MAGNEST_E2E_COMPOSE} up -d --wait --force-recreate --no-deps magnest` with the settings in the environment
+  (`disk-space.spec.ts`), and puts the normal settings back in `afterAll`. Run it by hand with `MAGNEST_IMAGE`,
+  `MAGNEST_INSTALLATION_TYPE=home`, `MAGNEST_PORT=18080` and `MAGNEST_E2E_COMPOSE` exported, as Gradle does.
+- Several requests at the same time failing with 403 points at the CSRF token changing between them (see auth's
+  [web session](../../../modules/auth/docs/web-session.md#csrf)); log the answers with `page.on('response')`
+  rather than guessing.
 - Failure artefacts: `web/test-results/` (trace, screenshot); `pnpm exec playwright show-trace <trace.zip>`.
 
 ## Verifying a UI change yourself (before saying "done")
@@ -65,13 +82,18 @@ Unit tests do not show whether a page looks right. For any visible change:
    :app:bootRun -Pmagnest.profiles=local` in the background (http://localhost:8080), `./gradlew :app:localReset`
    for a fresh first start, `-Pmagnest.profiles=local,local-https` for a public server on https://localhost:8443
    (setup code in the log). Stop what you started afterwards.
+   For web-only changes on top of the E2E server: Vite with `MAGNEST_SERVER=http://localhost:18080 pnpm exec vite`
+   (hot reload, real API), and `MAGNEST_E2E_URL=http://localhost:5173 pnpm exec playwright test --project <name>
+   --no-deps` runs specs against the current code. The E2E database is disposable (`docker exec
+   magnest-e2e-postgres-1 psql ...` to repair test data); never touch the local `magnest-dev` database.
 2. Take screenshots at desktop and phone size (from `web/`, with Gradle's Node on the PATH, see `web/docs/index.md`):
    ```bash
    node scripts/screenshot.mjs /<path> <scratchpad>/shots http://localhost:18080
    ```
    It prints the PNG paths; open them with the Read tool. For a flow (submit, next page), write a short
    Playwright script in the scratchpad that waits for each page's heading before its screenshot (a screenshot
-   right after navigation may show an empty page that is still loading).
+   right after navigation may show an empty page that is still loading). An overlay or panel that appears after
+   an event needs an `expect(...).toBeVisible()` before its screenshot, too.
 3. Compare with the PRD mockup of that screen (open the mockup HTML the same way if needed): layout, spacing,
    colours, texts, states. Check keyboard focus and the phone layout.
 4. Stop the environment: `./gradlew :web:e2eDown`.

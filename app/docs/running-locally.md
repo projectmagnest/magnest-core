@@ -3,7 +3,9 @@
 [Back to app](index.md)
 
 Start Magnest on your machine to try a change by hand: the server from the IDE or Gradle, PostgreSQL in Docker,
-and optionally the web app with hot reload. Needs Docker and JDK 25; Node and pnpm are downloaded by Gradle.
+and optionally the web app with hot reload. Needs Docker, JDK 25 and the image library libvips (`brew install vips`
+on macOS, `apt install libvips42` on Debian/Ubuntu: the server and the storage tests do not start without it); Node
+and pnpm are downloaded by Gradle.
 
 ## Quick start
 

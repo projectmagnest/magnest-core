@@ -1,0 +1,70 @@
+package io.projectmagnest.core.content.adapter.inbound.rest
+
+import io.projectmagnest.core.content.application.usecase.RoomForImagesUseCase
+import io.projectmagnest.core.content.application.usecase.UploadImageCommand
+import io.projectmagnest.core.content.application.usecase.UploadImageResult
+import io.projectmagnest.core.content.application.usecase.UploadImageUseCase
+import io.projectmagnest.core.openapi.content.api.ImagesApi
+import io.projectmagnest.core.openapi.content.model.DiskSpace
+import io.projectmagnest.core.openapi.content.model.DiskState
+import io.projectmagnest.core.openapi.content.model.DuplicateHandling
+import io.projectmagnest.core.openapi.content.model.DuplicateOf
+import io.projectmagnest.core.openapi.content.model.ImageLimits
+import io.projectmagnest.core.openapi.content.model.ImageUploadResult
+import io.projectmagnest.core.openapi.content.model.SaveMode
+import org.springframework.core.io.InputStreamResource
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+import io.projectmagnest.core.storage.api.SaveMode as StorageSaveMode
+
+/** Saving one image per request; the body is the file, streamed to storage (CORE-IMG-1 to 7). */
+@RestController
+class ImagesController(
+    private val upload: UploadImageUseCase,
+    private val roomForImages: RoomForImagesUseCase,
+) : ImagesApi {
+    override fun getDiskSpace(): ResponseEntity<DiskSpace> =
+        roomForImages.execute(admin = currentUserIsAdmin()).let { room ->
+            ResponseEntity.ok(DiskSpace(DiskState.valueOf(room.state.name), room.freeBytes, room.totalBytes))
+        }
+
+    override fun getImageLimits(): ResponseEntity<ImageLimits> =
+        upload.limits().let { ResponseEntity.ok(ImageLimits(it.maxFileSize, it.maxPixels)) }
+
+    override fun uploadImage(
+        mode: SaveMode,
+        body: InputStreamResource,
+        collectionId: UUID?,
+        duplicates: DuplicateHandling?,
+        fileName: String?,
+    ): ResponseEntity<ImageUploadResult> {
+        val result =
+            body.inputStream.use { input ->
+                upload.execute(
+                    UploadImageCommand(
+                        owner = currentOwner(),
+                        input = input,
+                        mode = StorageSaveMode.valueOf(mode.name),
+                        collectionId = collectionId,
+                        saveDuplicates = duplicates == DuplicateHandling.SAVE,
+                        fileName = fileName,
+                    ),
+                )
+            }
+        return when (result) {
+            is UploadImageResult.Saved -> {
+                ResponseEntity.status(HttpStatus.CREATED).body(ImageUploadResult(item = result.image.toGridImage()))
+            }
+
+            is UploadImageResult.HeldBack -> {
+                ResponseEntity.ok(
+                    ImageUploadResult(
+                        duplicateOf = DuplicateOf(result.duplicate.itemId, result.duplicate.savedAt.toApi()),
+                    ),
+                )
+            }
+        }
+    }
+}

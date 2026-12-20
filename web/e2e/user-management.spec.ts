@@ -16,7 +16,7 @@ async function signInAsAdmin(page: Page) {
   await page.getByLabel('Username or email').fill(ADMIN.username);
   await page.getByLabel('Password').fill(ADMIN.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
 }
 
 /** The side menu; on a phone it opens from the button in the top bar first. */
@@ -61,7 +61,7 @@ test('CORE-USER-1, CORE-USER-2: an invited person joins in another browser and i
   await invited.getByRole('button', { name: 'Create account' }).click();
 
   // then: signed in as a Member, without the Admin menu
-  await expect(invited.getByRole('heading', { name: 'Welcome, Mark' })).toBeVisible();
+  await expect(invited.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   const menu = await mainMenu(invited);
   await expect(menu.getByText(`${username} · Member`)).toBeVisible();
   await expect(menu.getByRole('link', { name: 'Invitations' })).toHaveCount(0);
@@ -120,7 +120,7 @@ async function joinedMember(page: Page, browser: Browser) {
   await member.getByLabel('Display name').fill(`Ira ${username}`);
   await member.getByLabel('Password').fill('iras secret');
   await member.getByRole('button', { name: 'Create account' }).click();
-  await expect(member.getByRole('heading', { name: `Welcome, Ira ${username}` })).toBeVisible();
+  await expect(member.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   return { context, member, username };
 }
 
@@ -191,7 +191,7 @@ test('CORE-USER-9: disabling signs the user out at once; enabling lets them sign
   // then: the same password works again (the form clears it after a wrong attempt)
   await member.getByLabel('Password').fill('iras secret');
   await member.getByRole('button', { name: 'Sign in' }).click();
-  await expect(member.getByRole('heading', { name: `Welcome, Ira ${username}` })).toBeVisible();
+  await expect(member.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await context.close();
 });
 
@@ -255,7 +255,7 @@ test('CORE-USER-8, CORE-USER-7: an admin turns off a lost second factor and make
   await expect(member.getByText('Your password was reset')).toBeVisible();
   await expect(member.getByText('Your second factor was turned off')).toBeVisible();
   await member.getByRole('button', { name: 'Continue to Magnest' }).click();
-  await expect(member.getByRole('heading', { name: `Welcome, Ira ${username}` })).toBeVisible();
+  await expect(member.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await context.close();
 });
 
@@ -294,7 +294,7 @@ test('CORE-USER-10: deleting signs the user out at once; the account is listed a
   // Ira signs in again with the same password (the form cleared it after the refusal).
   await member.getByLabel('Password').fill('iras secret');
   await member.getByRole('button', { name: 'Sign in' }).click();
-  await expect(member.getByRole('heading', { name: `Welcome, Ira ${username}` })).toBeVisible();
+  await expect(member.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await context.close();
 });
 
@@ -333,7 +333,7 @@ test('CORE-USER-11: a member changes the display name, and adds an email address
   await member.getByLabel('Username or email').fill(address);
   await member.getByLabel('Password').fill('iras secret');
   await member.getByRole('button', { name: 'Sign in' }).click();
-  await expect(member.getByRole('heading', { name: `Welcome, Ira M ${username}` })).toBeVisible();
+  await expect(member.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await context.close();
 });
 

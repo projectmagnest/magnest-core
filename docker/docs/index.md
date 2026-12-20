@@ -7,7 +7,7 @@ Docker Compose is the one official way to run Magnest
 
 | File | Content |
 | --- | --- |
-| `docker/Dockerfile` | Image from the boot jar: Temurin 25 JRE on Alpine, layered (dependencies change rarely), runs as user `magnest`, health check on `/actuator/health/liveness`. |
+| `docker/Dockerfile` | Image from the boot jar: Temurin 25 JRE on Alpine with the image library libvips (see [third-party licences](third-party-licences.md)), layered (dependencies change rarely), runs as user `magnest`, health check on `/actuator/health/liveness`. |
 | `docker/compose.yaml` | Magnest + PostgreSQL 18. The database is only on an internal network without published ports. Volumes for data, media and the database. |
 | `docker/compose.e2e.yaml` | Overrides for E2E tests: database in memory. |
 | `docker/magnest-admin` | Admin commands inside the container, e.g. `docker compose exec magnest magnest-admin reset-admin <username>`. See [admin command](../../app/docs/admin-command.md). |
@@ -33,6 +33,18 @@ network, so Magnest sees HTTPS and the real client addresses (see
 An admin who can no longer sign in (forgotten password, lost phone) gets a reset link with
 `docker compose exec magnest magnest-admin reset-admin <username> [--turn-off-second-factor]`
 ([admin command](../../app/docs/admin-command.md)).
+
+## Reverse proxy upload limit
+
+Images are uploaded one file per request, up to `MAGNEST_IMAGES_MAX_FILE_SIZE` (35 MB by default). A reverse proxy
+often has a lower limit of its own and then refuses larger images before Magnest sees them. Set it at least as
+high as Magnest's limit, for example:
+
+| Proxy | Setting |
+| --- | --- |
+| nginx | `client_max_body_size 40m;` (default 1 MB) |
+| Caddy | no limit by default; with `request_body { max_size 40MB }` set it at least as high |
+| Traefik | no limit by default; the `buffering` middleware's `maxRequestBodyBytes` must be at least as high |
 
 ## Volumes
 

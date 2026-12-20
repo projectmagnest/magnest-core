@@ -1,6 +1,7 @@
 package io.projectmagnest.core.auth.config
 
 import io.projectmagnest.core.auth.adapter.inbound.rest.CsrfCookieFilter
+import io.projectmagnest.core.auth.adapter.inbound.rest.NewSessionCsrfFilter
 import io.projectmagnest.core.auth.adapter.inbound.rest.WebSessionAuthenticationFilter
 import io.projectmagnest.core.auth.api.PublicEndpoint
 import io.projectmagnest.core.auth.application.usecase.AuthenticateWebSessionUseCase
@@ -15,6 +16,8 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository
 import org.springframework.security.web.csrf.CsrfFilter
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 
@@ -29,7 +32,10 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  * - Signed in means: a valid `magnest_session` cookie ([WebSessionAuthenticationFilter]). Spring's own HTTP
  *   session is never created.
  * - CSRF: every state-changing request, public ones included, needs the token from the `XSRF-TOKEN` cookie in the
- *   `X-XSRF-TOKEN` header (Spring Security's single-page-app mode).
+ *   `X-XSRF-TOKEN` header (Spring Security's single-page-app mode). The token stays the same for the browser: the
+ *   session filter signs every request in, which Spring would otherwise take for a new sign-in and answer with a new
+ *   token each time, so that a request the browser holds back for a moment (uploads) is refused. A new token comes
+ *   only with a new session ([NewSessionCsrfFilter]).
  * - Spring Security's own password check is not used: [noPasswordAuthentication] refuses it.
  */
 @Configuration(proxyBeanMethods = false)
@@ -55,6 +61,7 @@ class SecurityConfiguration {
         authenticateWebSession: AuthenticateWebSessionUseCase,
     ): SecurityFilterChain {
         val paths = PathPatternRequestMatcher.withDefaults()
+        val csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse()
         return http
             .authorizeHttpRequests { auth ->
                 publicEndpoints.forEach { endpoint ->
@@ -73,10 +80,14 @@ class SecurityConfiguration {
                 WebSessionAuthenticationFilter(authenticateWebSession),
                 AnonymousAuthenticationFilter::class.java,
             ).addFilterAfter(CsrfCookieFilter(), CsrfFilter::class.java)
+            .addFilterAfter(NewSessionCsrfFilter(csrfTokens), WebSessionAuthenticationFilter::class.java)
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .exceptionHandling { it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)) }
-            .csrf { it.spa() }
-            .formLogin { it.disable() }
+            .csrf {
+                it.spa()
+                it.csrfTokenRepository(csrfTokens)
+                it.sessionAuthenticationStrategy(NullAuthenticatedSessionStrategy())
+            }.formLogin { it.disable() }
             .httpBasic { it.disable() }
             .logout { it.disable() }
             .requestCache { it.disable() }

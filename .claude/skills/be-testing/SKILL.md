@@ -52,6 +52,21 @@ the happy path across contexts.
   beans (preferred) or `@MockkBean` (springmockk).
 - The database is shared by tests in the same Spring context: create your own data with unique values and
   do not assume an empty table, or clean up what you create.
+- A module whose component-test classpath needs another context's `-api` types (fakes, principals) adds them as
+  `"componentTestImplementation"(project(":modules:<other>:<other>-api"))`: `implementation` dependencies of the
+  module are not visible there (content's build file).
+- Time-dependent behaviour (orders, 30 days in the trash): a `@Component` `TestClock : Clock` in the componentTest
+  source set replaces the server's clock (`@ConditionalOnMissingBean`); move it forward in the test (content).
+- A test that compares an order "by id" with equal times sorts the expected UUIDs as PostgreSQL does: by their hex
+  text (`sortedByDescending { it.toString() }`), not with `UUID.compareTo` (signed).
+- Images: storage's component tests use the real libvips with fixtures from `scripts/make-image-fixtures.py` (in
+  `storage-impl/src/componentTest/resources/images/`; regenerate rather than edit). Other modules fake storage-api
+  (content's `FakeStorage`: any bytes are an image, `GIF…` is animated, `reject:<REASON>` is refused). libvips must
+  be installed for storage's tests and for every `:app` test (the server refuses to start without it).
+- Behaviour that depends on the machine (free disk space) is tested with settings no machine meets
+  (`@TestPropertySource(properties = ["magnest.storage.full-space=1000000TB"])`, one small class per setting, since
+  each starts its own context) and with a rule in the domain tested by unit tests (`DiskThresholdsTest`). Fakes of
+  other contexts expose the state to set (`FakeStorage.disk`); `signedInAs(user, admin = true)` for what admins see.
 
 ## Integration tests
 
@@ -74,6 +89,9 @@ the happy path across contexts.
 - A restart: start a second application with `SpringApplicationBuilder(...).run("--prop=value", ...)` (command line
   args; default properties lose against `application.yml`) on the same database and data folder.
 - Log output (e.g. the setup code): `@ExtendWith(OutputCaptureExtension::class)` and `CapturedOutput`.
+- Files: `ApiClient.upload(path, bytes)` sends a raw body like the web app; `Reply.bytes` holds binary answers. Make
+  test images in the test (`BufferedImage` + `ImageIO`, PNG/JPEG); check WebP by its `RIFF` header (ImageIO cannot
+  read it). Add new tables with users' data to `resetToFreshInstallation()` (content, storage done).
 - Validate every new endpoint's responses with the OpenAPI validator (see `ServerInfoIntegrationTest`,
   `contractValidator.validateResponse(...)`; `report.messages shouldBe emptyList()`).
 

@@ -68,7 +68,7 @@ describe('AccountNoticePage', () => {
     fakeServer({ setup: completed, user: admin });
     const { router } = renderApp('/notice');
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Robin' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 

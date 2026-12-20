@@ -1,0 +1,350 @@
+/* The item view of the PRD mockups (design/screens/item-view/item.html). */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.steps {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.step {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.step:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-8);
+  align-items: start;
+}
+
+/* The whole image is visible, whatever its shape. */
+.frame {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  height: calc(100vh - 160px);
+  min-height: 320px;
+  padding: var(--space-6);
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--bg) 60%, black);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  touch-action: pan-y;
+}
+
+.show {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.texts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.titleField,
+.descriptionField {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+.titleField {
+  font-family: var(--type-h2-family);
+  font-size: var(--type-h2-size);
+  line-height: var(--type-h2-line-height);
+  font-weight: var(--type-h2-weight);
+}
+
+.descriptionField {
+  resize: none;
+  overflow: hidden;
+  line-height: var(--type-body-line-height);
+}
+
+.titleField::placeholder,
+.descriptionField::placeholder {
+  color: var(--text-muted);
+}
+
+.titleField:hover,
+.descriptionField:hover {
+  border-color: var(--border-control);
+}
+
+.titleField:focus,
+.descriptionField:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.saved,
+.saveError {
+  min-height: 20px;
+  margin: 0;
+  font-size: var(--type-body-sm-size);
+}
+
+.saved {
+  color: var(--success);
+}
+
+.saveError {
+  color: var(--danger);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line-height);
+  font-weight: 600;
+}
+
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  font-size: var(--type-body-sm-size);
+  font-weight: 600;
+}
+
+.chip a {
+  color: var(--text);
+}
+
+.chip button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.chip button:hover {
+  color: var(--text);
+}
+
+.anchor {
+  position: relative;
+}
+
+.addChip {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px dashed var(--border-control);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--type-body-sm-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.addChip:hover {
+  border-color: var(--primary);
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 15;
+  width: 320px;
+  max-width: calc(100vw - 2 * var(--space-4));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-overlay);
+}
+
+.popover:focus {
+  outline: none;
+}
+
+.facts {
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+
+.fact {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--type-body-sm-size);
+}
+
+.fact dt {
+  color: var(--text-muted);
+}
+
+.fact dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.trash {
+  color: var(--danger);
+}
+
+.trash:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.fullSize {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: auto;
+  background: color-mix(in srgb, var(--bg) 92%, black);
+  cursor: zoom-out;
+}
+
+.fullSize:focus {
+  outline: none;
+}
+
+.fullSize img {
+  display: block;
+  max-width: none;
+  margin: auto;
+}
+
+.closeFull {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+@media (max-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .frame {
+    height: auto;
+    max-height: 70vh;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .frame img {
+    max-height: 70vh;
+    border-radius: var(--radius-lg);
+  }
+}

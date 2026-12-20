@@ -65,6 +65,10 @@ export function usePagedQuery<T>({ queryKey, fetchPage, getId, enabled = true }:
     loadMoreFailed: query.isFetchNextPageError,
     hasMore: hasNextPage,
     isLoadingMore: isFetchingNextPage,
+    /** Loads the first page again after it failed. */
+    retry: () => {
+      void query.refetch();
+    },
     loadMore: () => {
       // One request at a time: without cancelRefetch: false, a second call would cancel and repeat the running one.
       if (hasNextPage) void fetchNextPage({ cancelRefetch: false });

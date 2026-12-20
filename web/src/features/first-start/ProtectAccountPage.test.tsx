@@ -22,7 +22,7 @@ describe('ProtectAccountPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Robin' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 

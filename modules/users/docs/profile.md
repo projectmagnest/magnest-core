@@ -10,14 +10,16 @@ Any signed-in user changes their own account here; nobody changes another user's
 | Username | Shown read-only. It cannot be changed in the MVP: there is no endpoint, and `PATCH …/profile` ignores a `username` field. |
 | Display name | Changed at any time, no password (1 to 100 characters, trimmed; `users.display-name-invalid`). The menu and greeting show it at once. |
 | Email address | Adding, changing and removing it all need the current password. It is a second way to sign in. |
+| Image save mode | `original` or `compressed`: the save popup starts with the user's last choice (CORE-IMG-3). Column `image_save_mode`, default `original` (migration `V202612210200`; the first version of the column was never used). |
 
 ## Endpoints
 
 | Endpoint | Answer |
 | --- | --- |
-| `GET /api/v1/users/me/profile` | `{username, displayName, email}` |
+| `GET /api/v1/users/me/profile` | `{username, displayName, email, imageSaveMode}` |
 | `PATCH /api/v1/users/me/profile {displayName}` | The profile as it is now. |
 | `PUT /api/v1/users/me/email {email, password}` | The profile as it is now; `email` null or empty removes it. |
+| `PUT /api/v1/users/me/image-save-mode {imageSaveMode}` | The profile as it is now. The web app sends it when the user saves images with a changed choice (CORE-IMG-3). |
 
 Errors of the email change, checked in this order:
 
@@ -46,7 +48,7 @@ Errors of the email change, checked in this order:
 
 ## Tests
 
-- Component: `ProfileComponentTest` (users, with `FakePasswordConfirmation`).
+- Component: `ProfileComponentTest` (users, with `FakePasswordConfirmation`); `ImageSaveModeComponentTest` (CORE-IMG-3).
 - Integration: `UserManagementIntegrationTest` (real counting: five wrong passwords, then 429; signing in with the
-  new address).
+  new address); `SavingImagesIntegrationTest` (save mode).
 - Web: `ProfilePage.test.tsx`; E2E: `user-management.spec.ts` (CORE-USER-11).

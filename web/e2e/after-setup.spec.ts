@@ -40,7 +40,7 @@ test('CORE-AUTH-1, CORE-AUTH-3: sign in with the username, see the user in the m
   await signIn(page, ADMIN.username, ADMIN.password);
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   const menu = await openMenu(page, isMobile);
   await expect(menu.getByText('robin · Admin')).toBeVisible();
   await menu.getByRole('button', { name: 'Sign out' }).click();
@@ -56,7 +56,7 @@ test('CORE-AUTH-1: the email address works in the same field, in any case', asyn
 
   await signIn(page, ADMIN.email.toUpperCase(), ADMIN.password);
 
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
 });
 
 test('CORE-AUTH-1: a wrong password shows one message for login and password', async ({ page }) => {

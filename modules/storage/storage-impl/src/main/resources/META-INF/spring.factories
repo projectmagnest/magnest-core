@@ -1,1 +1,2 @@
-org.springframework.boot.diagnostics.FailureAnalyzer=io.projectmagnest.core.storage.config.MediaFolderFailureAnalyzer
+org.springframework.boot.diagnostics.FailureAnalyzer=io.projectmagnest.core.storage.config.MediaFolderFailureAnalyzer,\
+  io.projectmagnest.core.storage.config.LibvipsFailureAnalyzer

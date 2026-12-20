@@ -13,6 +13,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   server.resetHandlers();
+  server.events.removeAllListeners();
   cleanup();
 });
 afterAll(() => {

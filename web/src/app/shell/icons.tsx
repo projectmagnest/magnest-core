@@ -19,6 +19,14 @@ export function LibraryIcon() {
   );
 }
 
+export function CollectionsIcon() {
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" {...stroke}>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
+  );
+}
+
 export function ChevronIcon() {
   return (
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" {...stroke} strokeWidth={1.6}>

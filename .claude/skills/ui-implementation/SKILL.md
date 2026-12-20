@@ -62,9 +62,25 @@ at `../magnest-docs`). The mockups are the visual target; match them.
   `@/shared/lib`; add new ones there instead of copying them between features.
 - Long lists (`<Thing>Page` answers): `usePagedQuery` (`@/shared/api`) with every filter in the query key and a
   debounced search, `LoadMore` (`@/shared/ui`) at the end; no client-side sorting or filtering of paged data.
+- Content pages (images, collections, item view) build on `@/features/library`: `ImageGrid` for any grid (it brings
+  selection, "…" menu, bar, dialogs), the hooks in its `api.ts`, `useImageActions` for trash/remove with their
+  messages, `itemPath`/`gridPath`. Do not copy them into another feature. Actions on a thing: a `Menu` ("…");
+  short outcomes and "Undo": `useToast()` (one message, survives navigation); an "Undo" calls `useUndo()` (plain
+  calls), never a `useMutation` of a page that may be gone by then (TanStack drops `mutate` callbacks after unmount).
+- After a mutation that removes what the current page shows (trash a collection or image), invalidate without
+  awaiting (`useContentMutation` does) and navigate in the caller, or the page reloads it, gets 404 and unmounts the
+  caller before its `onSuccess` runs.
 
 - TypeScript strict; no `any`, no non-null `!` on API data; narrow instead.
-- No `fetch` outside `src/shared/api`. No server state in `useState`; it lives in TanStack Query.
+- No `fetch` outside `src/shared/api`. No server state in `useState`; it lives in TanStack Query. File uploads with
+  progress use `upload()` from `@/shared/api` (XHR, CSRF header, `ApiError`); a queue that outlives the page (the
+  upload queue) is a plain class read with `useSyncExternalStore`, not React state.
+- A feature that must start something owned by a feature above it (an "Add images" button in `library` opening the
+  save popup of `saving-images`) uses a context the lower feature defines and the higher one provides
+  (`AddImagesContext`); never import upwards (cycle). Page-wide listeners (drop, paste, `beforeunload`) live in a
+  provider in the app shell, added in effects and removed on unmount. Something that must turn an action off
+  everywhere (full disk) goes through the same context (`AddImages.unavailable`); the control stays focusable with
+  `aria-disabled` and a `role="tooltip"` reason, never plain `disabled` (no hover, no focus, no reason).
 - CSRF is handled by the API client (`X-XSRF-TOKEN` on state-changing calls); never call the API another way.
 - One filled primary button per view (PRD). Dark theme only.
 - Fonts and assets are bundled; never load from a CDN.

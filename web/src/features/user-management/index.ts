@@ -4,3 +4,4 @@ export { ADMIN_USERS_PATH, AdminUsersPage } from './AdminUsersPage';
 export { JOIN_PATH, JoinPage } from './JoinPage';
 export { PROFILE_PATH, ProfilePage } from './ProfilePage';
 export { RequireAdmin } from './RequireAdmin';
+export { profileQueryKey, useProfile } from './api';

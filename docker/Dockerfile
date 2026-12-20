@@ -6,6 +6,20 @@ COPY app/build/libs/magnest.jar magnest.jar
 RUN java -Djarmode=tools -jar magnest.jar extract --layers --launcher --destination extracted
 
 FROM eclipse-temurin:25-jre-alpine
+# Image library libvips with AVIF (libheif + dav1d) for saving images (CORE-IMG; docker/docs/third-party-licences.md).
+# HEIC is not supported (patents, PRD content model): libheif's HEVC decoder (libde265) is removed in the same layer,
+# so it is never part of the image, and the build fails if it is still there. The list of native packages and their
+# licences is written into the image.
+RUN apk info | sort > /tmp/base-packages \
+    && apk add --no-cache vips vips-heif \
+    && rm -f /usr/lib/libheif/libheif-libde265.so /usr/lib/libde265.so* \
+    && ! find / -xdev -name '*de265*' -o -xdev -name '*x265*' | grep . \
+    && mkdir -p /usr/share/licenses/magnest \
+    && apk info | sort | comm -13 /tmp/base-packages - > /tmp/added-packages \
+    && apk list -I 2>/dev/null | grep -F -f /tmp/added-packages \
+       | sed -E 's/^([^ ]+) [^ ]+ \{[^}]*\} \(([^)]*)\).*/\1: \2/' \
+       > /usr/share/licenses/magnest/native-libraries.txt \
+    && rm /tmp/base-packages /tmp/added-packages
 RUN addgroup -S magnest && adduser -S -G magnest magnest \
     && mkdir -p /var/lib/magnest/data /var/lib/magnest/media \
     && chown -R magnest:magnest /var/lib/magnest
@@ -22,4 +36,5 @@ EXPOSE 8080
 VOLUME ["/var/lib/magnest/data", "/var/lib/magnest/media"]
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=3 \
     CMD wget -qO- http://localhost:8080/actuator/health/liveness > /dev/null || exit 1
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]
+# --enable-native-access: libvips is called through Java FFM (storage).
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "--enable-native-access=ALL-UNNAMED", "org.springframework.boot.loader.launch.JarLauncher"]

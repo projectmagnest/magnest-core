@@ -106,9 +106,12 @@
     },
     "passwordSaved": "Your new password is saved. Sign in with it."
   },
-  "home": {
-    "title": "Welcome, {{name}}",
-    "description": "Your Magnest server is running. Your library comes next.",
+  "notFound": {
+    "title": "Page not found",
+    "description": "This address does not lead anywhere in Magnest.",
+    "home": "Go to the start page"
+  },
+  "banners": {
     "httpBannerTitle": "Passwords are sent unencrypted.",
     "httpBanner": "This server is opened over plain HTTP. That is fine inside your home network. From outside, use a VPN or a reverse proxy with HTTPS.",
     "secondFactorTitle": "Add a second factor",
@@ -117,20 +120,6 @@
     "secondFactorAdminText": "Anyone who learns your password can manage this server.",
     "secondFactorAdd": "Add a second factor",
     "secondFactorDismiss": "Not now"
-  },
-  "serverInfo": {
-    "serverVersion": "Server version",
-    "apiVersion": "API version",
-    "installationType": "Installation",
-    "installation": {
-      "home": "Home",
-      "public": "Public"
-    }
-  },
-  "notFound": {
-    "title": "Page not found",
-    "description": "This address does not lead anywhere in Magnest.",
-    "home": "Go to the start page"
   },
   "shell": {
     "menu": "Menu",
@@ -147,7 +136,8 @@
     "devices": "Devices",
     "admin": "Admin",
     "invitations": "Invitations",
-    "users": "Users"
+    "users": "Users",
+    "collections": "Collections"
   },
   "security": {
     "title": "Security",
@@ -279,7 +269,8 @@
     "loading": "Loading…",
     "shown_one": "{{count}} item shown",
     "shown_other": "{{count}} items shown",
-    "failed": "The next part could not be loaded. Try again."
+    "failed": "The next part could not be loaded. Try again.",
+    "tryAgain": "Try again"
   },
   "invitations": {
     "title": "Invitations",
@@ -463,5 +454,241 @@
     "tooMany_one": "Too many wrong attempts. Wait {{count}} second, then try again.",
     "tooMany_other": "Too many wrong attempts. Wait {{count}} seconds, then try again.",
     "failed": "That did not work. Try again in a moment."
+  },
+  "formats": {
+    "jpeg": "JPEG",
+    "png": "PNG",
+    "gif": "GIF",
+    "webp": "WebP",
+    "avif": "AVIF"
+  },
+  "library": {
+    "title": "Library",
+    "description_one": "{{count, number}} image · newest first",
+    "description_other": "{{count, number}} images · newest first",
+    "emptyTitle": "Your library is empty",
+    "emptyText": "Drop images anywhere on this page, paste them, or choose them from your device."
+  },
+  "grid": {
+    "label": "Images",
+    "untitled": "Image saved {{date}}",
+    "select": "Select {{name}}",
+    "actions": "Actions for {{name}}",
+    "addToCollection": "Add to collection",
+    "download": "Download",
+    "selectOne": "Select",
+    "trash": "Move to trash",
+    "removeFromCollection": "Remove from collection",
+    "selection": "Selected images",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "clearSelection": "Clear the selection",
+    "loadFailed": "These images could not be loaded."
+  },
+  "contentToasts": {
+    "trashed": "Moved to the trash.",
+    "trashedIn_one": "Moved to the trash. It was in {{count}} collection.",
+    "trashedIn_other": "Moved to the trash. It was in {{count}} collections.",
+    "trashedMany_one": "{{count}} image moved to the trash.",
+    "trashedMany_other": "{{count}} images moved to the trash.",
+    "trashedManyIn_one": "{{total}} images moved to the trash. 1 of them was in a collection.",
+    "trashedManyIn_other": "{{total}} images moved to the trash. {{count}} of them were in collections.",
+    "removed_one": "Removed from \"{{name}}\".",
+    "removed_other": "{{count}} images removed from \"{{name}}\".",
+    "added_one": "Added to \"{{name}}\".",
+    "added_other": "Added to {{count}} collections.",
+    "undo": "Undo",
+    "failed": "That did not work. Try again."
+  },
+  "chooser": {
+    "title": "Add to collection",
+    "list": "Choose collections",
+    "none": "You have no collections yet.",
+    "newCollection": "New collection",
+    "create": "Create",
+    "add_one": "Add to {{count}} collection",
+    "add_other": "Add to {{count}} collections",
+    "cancel": "Cancel",
+    "done": "Done",
+    "loadFailed": "Your collections could not be loaded."
+  },
+  "collectionName": {
+    "label": "Name",
+    "required": "Enter a name.",
+    "invalid": "A name has at most 100 characters.",
+    "reserved": "\"{{name}}\" is a name Magnest uses. Choose another one.",
+    "taken": "You already have a collection called \"{{name}}\"."
+  },
+  "download": {
+    "title": "Download",
+    "asSaved": "As saved ({{format}}, {{size}})",
+    "convert": "Convert to {{format}}",
+    "animatedOnly": "An animated image can only be downloaded as saved.",
+    "close": "Close"
+  },
+  "collections": {
+    "title": "Collections",
+    "count_one": "{{count, number}} collection",
+    "count_other": "{{count, number}} collections",
+    "view": "View",
+    "large": "Large entries",
+    "tiles": "Tiles",
+    "newCollection": "New collection",
+    "unsorted": "Unsorted",
+    "images_one": "{{count, number}} image",
+    "images_other": "{{count, number}} images",
+    "empty": "Empty",
+    "emptyEntry": "Nothing here yet. Add images, or drop them here.",
+    "loadFailed": "Your collections could not be loaded.",
+    "createTitle": "New collection",
+    "create": "Create collection",
+    "cancel": "Cancel",
+    "editTitle": "Edit collection",
+    "descriptionLabel": "Description (optional)",
+    "descriptionInvalid": "A description has at most 2000 characters.",
+    "save": "Save",
+    "failed": "That did not work. Try again."
+  },
+  "collection": {
+    "back": "Collections",
+    "description_one": "{{count, number}} image · newest first",
+    "description_other": "{{count, number}} images · newest first",
+    "moreActions": "More actions for this collection",
+    "edit": "Edit",
+    "trash": "Move to trash",
+    "empty": "Nothing here yet. Add images, or drop them here.",
+    "notFound": "Collection not found",
+    "notFoundText": "It does not exist, or it is not yours.",
+    "loadFailed": "The collection could not be loaded.",
+    "trashed": "\"{{name}}\" moved to the trash. Its images stay in your library.",
+    "restoredAs": "Restored as \"{{name}}\", because the name was taken."
+  },
+  "unsorted": {
+    "title": "Unsorted",
+    "description_one": "{{count, number}} image · not in any collection yet",
+    "description_other": "{{count, number}} images · not in any collection yet",
+    "empty": "Every image is in a collection."
+  },
+  "itemView": {
+    "previous": "Previous image",
+    "next": "Next image",
+    "title": "Title",
+    "titleHint": "Add a title",
+    "description": "Description",
+    "descriptionHint": "Add a description",
+    "saved": "Saved",
+    "saveFailed": "Not saved. Try again.",
+    "titleTooLong": "A title has at most 200 characters.",
+    "descriptionTooLong": "A description has at most 2000 characters.",
+    "collections": "Collections",
+    "removeFrom": "Remove from {{name}}",
+    "addToCollection": "Add to collection",
+    "details": "Details",
+    "size": "Size",
+    "sizeValue": "{{width}} × {{height}} px",
+    "format": "Format",
+    "fileSize": "File size",
+    "savedAt": "Saved",
+    "source": "Source",
+    "download": "Download",
+    "trash": "Move to trash",
+    "fullSize": "Show in full size",
+    "closeFullSize": "Close the full size",
+    "notFound": "Image not found",
+    "notFoundText": "It does not exist, or it is not yours.",
+    "loadFailed": "The image could not be loaded."
+  },
+  "saving": {
+    "addImages": "Add images",
+    "addImagesTo": "Add images to {{name}}",
+    "chooseFiles": "Choose images",
+    "dropTitle": "Drop images to add them",
+    "dropText": "You choose the collection in the next step.",
+    "popupTitle_one": "Save {{count, number}} image",
+    "popupTitle_other": "Save {{count, number}} images",
+    "popupNothing": "No images to save",
+    "popupSubtitle": "Choose a collection",
+    "images": "Images to save",
+    "collections": "Collection",
+    "unsorted": "Unsorted",
+    "youAreHere": "You are here",
+    "newCollection": "New collection",
+    "newCollectionName": "Name of the new collection",
+    "rejectedTitle_one": "{{count, number}} file cannot be saved",
+    "rejectedTitle_other": "{{count, number}} files cannot be saved",
+    "rejected": {
+      "svg": "{{name}}: SVG is not supported, because it can contain scripts",
+      "heic": "{{name}}: HEIC is not supported, save it as JPEG first",
+      "unsupported": "{{name}}: this format is not supported",
+      "tooLarge": "{{name}}: {{size}}, the limit is {{limit}}"
+    },
+    "mode": "How to save",
+    "original": "Original",
+    "compressed": "Compressed",
+    "originalHint": "The file is kept exactly as it is.",
+    "compressedHint": "Smaller files, up to 2560 px on the longest side. The original is not kept.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "createFailed": "The collection could not be created. Try again."
+  },
+  "uploads": {
+    "region": "Uploads",
+    "progressTitle_one": "Saving {{count, number}} image",
+    "progressTitle_other": "Saving {{count, number}} images",
+    "progressTo": "{{saved, number}} of {{total, number}} saved to {{target}}",
+    "progress": "{{saved, number}} of {{total, number}} saved",
+    "doneTitle_one": "{{count, number}} image saved",
+    "doneTitle_other": "{{count, number}} images saved",
+    "failedTitle": "{{saved, number}} saved, {{failed, number}} failed",
+    "savedTo": "Saved to {{target}}",
+    "unsorted": "Unsorted",
+    "waiting": "Waiting",
+    "sending": "{{percent}}% of {{size}}",
+    "saved": "Saved",
+    "retry": "Retry",
+    "retryName": "Retry {{name}}",
+    "cancelRest": "Cancel the rest",
+    "close": "Close",
+    "hideList": "Hide the list",
+    "showList": "Show the list",
+    "leaveWarning": "Images are still being saved. Leave anyway?",
+    "failure": {
+      "connection": "Connection lost",
+      "server": "Something went wrong on the server",
+      "diskFull": "The server is out of space. Try again later",
+      "tooManyRequests": "Too many uploads at once. Try again",
+      "unsupported": "This format is not supported",
+      "heic": "HEIC is not supported, save it as JPEG first",
+      "tooLarge": "This file is larger than the limit of {{limit}}",
+      "tooLargeServer": "This file is too large for the server",
+      "tooManyPixels": "This image has more than {{megapixels}} megapixels",
+      "unreadable": "This file is damaged and cannot be read",
+      "collectionGone": "The collection no longer exists",
+      "fileName": "The file name is too long",
+      "signedOut": "You are signed out. Sign in and try again",
+      "other": "The image could not be saved"
+    },
+    "duplicatesTitle_one": "Already in your library",
+    "duplicatesTitle_other": "{{count, number}} already in your library",
+    "duplicatesOne": "This image was not saved again",
+    "duplicatesSavedTo_one": "{{count, number}} new image was saved to {{target}}",
+    "duplicatesSavedTo_other": "{{count, number}} new images were saved to {{target}}",
+    "duplicatesNoneSaved": "No new images were saved",
+    "savedOn": "Saved on {{date}}",
+    "open": "Open",
+    "openName": "Open {{name}}",
+    "skip": "Skip",
+    "skipAll": "Skip all",
+    "saveAnyway": "Save anyway",
+    "saveAllAnyway": "Save all anyway"
+  },
+  "diskSpace": {
+    "lowTitle": "The server is running out of disk space.",
+    "lowText": "You can still save for now. An admin needs to free up space.",
+    "lowTextAdmin": "{{free}} of {{total}} is left. Free up space, or move the media files to a larger disk.",
+    "fullTitle": "The server has no space left for new images.",
+    "fullText": "Saving images is off until an admin frees up space. Everything already saved is safe.",
+    "saveOff": "No space left on the server. Saving is off until an admin frees up space."
   }
 }

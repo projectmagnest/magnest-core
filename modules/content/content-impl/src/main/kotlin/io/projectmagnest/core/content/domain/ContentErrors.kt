@@ -1,0 +1,47 @@
+package io.projectmagnest.core.content.domain
+
+import io.projectmagnest.core.common.error.BadRequestException
+import io.projectmagnest.core.common.error.ConflictException
+import io.projectmagnest.core.common.error.NotFoundException
+import io.projectmagnest.core.common.error.RuleViolationException
+
+/** The item does not exist, is in the trash or belongs to someone else: all answered alike (CORE-ITEM-1). */
+class ItemNotFoundException : NotFoundException("content.item-not-found", "The item was not found.")
+
+/** The collection does not exist, is in the trash or belongs to someone else. */
+class CollectionNotFoundException :
+    NotFoundException("content.collection-not-found", "The collection was not found.")
+
+/** The image has no preview of this kind (an animated preview of a still image). */
+class PreviewNotFoundException : NotFoundException("content.preview-not-found", "The preview was not found.")
+
+/** A collection name is empty or longer than 100 characters (CORE-COL-3). */
+class CollectionNameInvalidException :
+    RuleViolationException("content.collection-name-invalid", "A name needs 1 to 100 characters.")
+
+/** "Unsorted" and "Magpie" are names of built-in collections (CORE-COL-3). */
+class CollectionNameReservedException :
+    RuleViolationException("content.collection-name-reserved", "This name belongs to a built-in collection.")
+
+/** The user already has a collection with this name, ignoring case (CORE-COL-3). */
+class CollectionNameTakenException :
+    ConflictException("content.collection-name-taken", "You already have a collection with this name.")
+
+/** A collection description longer than 2000 characters. */
+class CollectionDescriptionInvalidException :
+    RuleViolationException("content.collection-description-invalid", "A description has at most 2000 characters.")
+
+/** An item title longer than 200 characters (CORE-ITEM-3). */
+class TitleInvalidException : RuleViolationException("content.title-invalid", "A title has at most 200 characters.")
+
+/** An item description longer than 2000 characters (CORE-ITEM-3). */
+class DescriptionInvalidException :
+    RuleViolationException("content.description-invalid", "A description has at most 2000 characters.")
+
+/** More items in one request than allowed, or none. */
+class TooManyItemsException :
+    RuleViolationException("content.too-many-items", "Send 1 to ${ItemSelection.MAX_ITEMS} items at once.")
+
+/** The uploaded file's name is longer than 255 characters. */
+class FileNameInvalidException :
+    BadRequestException("content.file-name-invalid", "A file name has at most 255 characters.")

@@ -70,6 +70,13 @@ allowed in `application`.
   are internal top-level functions in `application/usecase/<Topic>.kt` (a Kotlin file facade, allowed by A9), not a
   helper class. When detekt's `TooManyFunctions` hits a use case, split it by topic (users: `UserAdministrationUseCase`,
   `SignInHelpUseCase`, `UserDeletionUseCase`) rather than raising the limit.
+- Files belong to storage, items to content (CORE-IMG): content-impl uses storage-api's `ImageUploads` and
+  `StoredFiles` directly in its use cases (they are already narrow interfaces made for content) and implements
+  storage-api's `FileUsage` (`ContentFileUsage`), so storage's clean-up can ask which files are still used without
+  knowing items. Content checks the owner, then asks storage for the bytes; storage has no HTTP endpoints for files.
+- Bean names come from class names across **all** modules: two `@Component`s named `UserEventsListener` in two
+  contexts stop the app (integration tests fail, component tests do not notice). Prefix listeners and jobs with the
+  context when the plain name is generic (`ContentUserEventsListener`).
 - Code that drives several contexts at once without belonging to any (e.g. the admin command) lives in `:app` and
   uses only `-api` facades.
 - Gradle: `implementation(project(":modules:<other>:<other>-api"))` in your `-impl` build file. Never another `-impl`.

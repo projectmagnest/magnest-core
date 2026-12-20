@@ -1,0 +1,99 @@
+package io.projectmagnest.core.content.domain
+
+/**
+ * Text a user types, with spaces around it removed; empty means none. [ofOptional] refuses text longer than
+ * [maxLength] characters (counted as Unicode code points, like PostgreSQL's `char_length`).
+ */
+private fun optionalText(
+    value: String?,
+    maxLength: Int,
+    invalid: () -> Exception,
+): String? {
+    val trimmed = value?.trim().orEmpty()
+    if (trimmed.codePointCount(0, trimmed.length) > maxLength) throw invalid()
+    return trimmed.ifEmpty { null }
+}
+
+/** An item's optional title (CORE-ITEM-3). */
+object ItemTitle {
+    const val MAX_LENGTH = 200
+
+    fun ofOptional(value: String?): String? = optionalText(value, MAX_LENGTH) { TitleInvalidException() }
+}
+
+/** An item's optional description (CORE-ITEM-3). */
+object ItemDescription {
+    const val MAX_LENGTH = 2000
+
+    fun ofOptional(value: String?): String? = optionalText(value, MAX_LENGTH) { DescriptionInvalidException() }
+}
+
+/** A collection's optional description (CORE-COL-5). */
+object CollectionDescription {
+    const val MAX_LENGTH = 2000
+
+    fun ofOptional(value: String?): String? =
+        optionalText(value, MAX_LENGTH) { CollectionDescriptionInvalidException() }
+}
+
+/** A collection's name (CORE-COL-3): required, at most 100 characters, not the name of a built-in collection. */
+@JvmInline
+value class CollectionName private constructor(
+    val value: String,
+) {
+    /**
+     * This name, or the first numbered one ("Autumn palette 2", "… 3") that is not in [taken] (lower-case names of
+     * the user's collections outside the trash), shortened so that the number fits (CORE-COL-7).
+     */
+    fun firstFree(taken: Set<String>): CollectionName =
+        generateSequence(1) { it + 1 }
+            .map { if (it == 1) this else numbered(it) }
+            .first { it.value.lowercase() !in taken }
+
+    private fun numbered(number: Int): CollectionName {
+        val suffix = " $number"
+        return CollectionName(value.take(MAX_LENGTH - suffix.length).trimEnd() + suffix)
+    }
+
+    companion object {
+        const val MAX_LENGTH = 100
+
+        /** Built-in collections, compared ignoring case. */
+        private val RESERVED = setOf("unsorted", "magpie")
+
+        fun of(value: String): CollectionName {
+            val name = optionalText(value, MAX_LENGTH) { CollectionNameInvalidException() }
+            if (name == null) throw CollectionNameInvalidException()
+            if (name.lowercase() in RESERVED) throw CollectionNameReservedException()
+            return CollectionName(name)
+        }
+    }
+}
+
+/**
+ * The name of the file on the user's device (CORE-IMG-10): folders, control characters and spaces around it are
+ * removed; empty means none.
+ */
+object UploadFileName {
+    const val MAX_LENGTH = 255
+
+    private val CONTROL = Regex("\\p{Cntrl}")
+
+    fun ofOptional(value: String?): String? {
+        val withoutFolders = value?.substringAfterLast('/')?.substringAfterLast('\\')
+        val clean = withoutFolders?.replace(CONTROL, "")?.trim().orEmpty()
+        if (clean.codePointCount(0, clean.length) > MAX_LENGTH) throw FileNameInvalidException()
+        return clean.ifEmpty { null }
+    }
+}
+
+/** Several items chosen at once: 1 to [MAX_ITEMS], repeats ignored. */
+object ItemSelection {
+    const val MAX_ITEMS = 500
+
+    fun <T> of(ids: kotlin.collections.Collection<T>): Set<T> {
+        val distinct = ids.toSet()
+        if (distinct.isEmpty() || distinct.size > MAX_ITEMS) throw TooManyItemsException()
+        return distinct
+    }
+}

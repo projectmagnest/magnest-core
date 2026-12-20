@@ -6,6 +6,7 @@ import io.projectmagnest.core.users.application.port.ProfileRepository
 import io.projectmagnest.core.users.domain.AccountTakenException
 import io.projectmagnest.core.users.domain.DisplayName
 import io.projectmagnest.core.users.domain.EmailAddress
+import io.projectmagnest.core.users.domain.ImageSaveMode
 import io.projectmagnest.core.users.domain.Profile
 import io.projectmagnest.core.users.domain.UserNotFoundException
 import io.projectmagnest.core.users.domain.WrongPasswordException
@@ -13,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional
 
 /**
  * A user edits their own profile (CORE-USER-11): the display name at any time; adding, changing or removing the
- * email address only with the password. The username cannot be changed.
+ * email address only with the password; the save popup's last choice (CORE-IMG-3). The username cannot be changed.
  */
 open class ProfileUseCase(
     private val profiles: ProfileRepository,
@@ -29,6 +30,17 @@ open class ProfileUseCase(
     ): Profile {
         get(user)
         profiles.updateDisplayName(user, DisplayName.of(displayName))
+        return get(user)
+    }
+
+    /** Remembers the save popup's choice for next time (CORE-IMG-3). */
+    @Transactional
+    open fun changeImageSaveMode(
+        user: UserId,
+        mode: ImageSaveMode,
+    ): Profile {
+        get(user)
+        profiles.updateImageSaveMode(user, mode)
         return get(user)
     }
 

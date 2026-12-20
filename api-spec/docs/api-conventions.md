@@ -30,6 +30,11 @@
   with `Set-Cookie`.
 - Describe every property; descriptions end up in the clients of other repositories.
 - Lists that can grow are loaded in parts: see [paged lists](#paged-lists).
+- A file upload is one request per file with the file as the raw body (`application/octet-stream`,
+  `type: string, format: binary`), metadata in query parameters; no multipart. The controller gets an
+  `InputStreamResource` and streams it (see [template override](index.md#what-the-build-does)).
+- A file download returns `Resource`; previews and stored files that never change are sent with
+  `Cache-Control: private, max-age=31536000, immutable`.
 
 ## Paged lists
 

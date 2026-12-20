@@ -53,7 +53,7 @@ describe('SignInPage', () => {
     await fillAndSubmit('Robin@Example.com', 'secret');
 
     // then
-    expect(await screen.findByRole('heading', { name: 'Welcome, Robin' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(sent).toEqual({ login: 'Robin@Example.com', password: 'secret' });
   });
@@ -132,7 +132,7 @@ describe('SignInPage', () => {
 
     const { router } = renderApp('/sign-in');
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Robin' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 });

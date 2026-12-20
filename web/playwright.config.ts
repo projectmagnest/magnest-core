@@ -6,8 +6,9 @@ import { defineConfig, devices } from '@playwright/test';
 // The server can be set up only once, so the projects run in stages (dependencies):
 //   1. setup-desktop, setup-phone: the setup page while setup is open (nothing is submitted)
 //   2. first-start: creates the admin and walks through the first start (desktop)
-//   3. desktop, phone, user-management-*: everything after setup
-//   4. account: changes the admin's own account, last
+//   3. desktop, phone, user-management-*, library-*, saving-*: everything after setup
+//   4. account: changes the admin's own account
+//   5. disk-space: storage per user, then restarts the server with other disk settings, last
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -54,12 +55,53 @@ export default defineConfig({
       // After the desktop run: the last-admin test needs Robin to be the only admin (see the spec).
       dependencies: ['user-management-desktop'],
     },
+    // Library, collections and the item view; every test signs in a new member of its own.
+    {
+      name: 'library-desktop',
+      testMatch: /library\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['first-start'],
+    },
+    {
+      name: 'library-phone',
+      testMatch: /library\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+      dependencies: ['first-start'],
+    },
+    // Saving images in the web app; every test signs in a new member of its own.
+    {
+      name: 'saving-desktop',
+      testMatch: /saving\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['first-start'],
+    },
+    {
+      name: 'saving-phone',
+      testMatch: /saving\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+      dependencies: ['first-start'],
+    },
     // Changes the admin's own account (second factor, password), so it runs alone, after everything that signs in.
     {
       name: 'account',
       testMatch: /account\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
-      dependencies: ['desktop', 'phone', 'user-management-phone'],
+      dependencies: [
+        'desktop',
+        'phone',
+        'user-management-phone',
+        'library-desktop',
+        'library-phone',
+        'saving-desktop',
+        'saving-phone',
+      ],
+    },
+    // Restarts the server with other disk settings (CORE-IMG-11, 12), so it runs last, alone.
+    {
+      name: 'disk-space',
+      testMatch: /disk-space\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['account'],
     },
   ],
 });

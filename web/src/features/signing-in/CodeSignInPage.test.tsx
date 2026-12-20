@@ -45,7 +45,7 @@ describe('CodeSignInPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     // then
-    expect(await screen.findByRole('heading', { name: 'Welcome, Robin' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
     expect(sent).toEqual([{ code: '123 456' }]);
   });
 
@@ -115,7 +115,7 @@ describe('CodeSignInPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     // then
-    expect(await screen.findByRole('heading', { name: 'Welcome, Robin' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
     expect(sent).toEqual([{ code: 'hvue-n8ws' }]);
   });
 

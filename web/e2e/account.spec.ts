@@ -24,7 +24,7 @@ async function otherBrowser(browser: Browser) {
   const context = await browser.newContext();
   const page = await context.newPage();
   await signIn(page);
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   return { context, page };
 }
 
@@ -67,7 +67,7 @@ test('CORE-AUTH-5: signing in asks for a code after the password, and each code 
   await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
   await page.getByLabel('Code', { exact: true }).fill(code);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await signOut(page);
 
   await signIn(page);
@@ -83,7 +83,7 @@ test('CORE-AUTH-6: a recovery code signs in once; a new set replaces the old one
   await page.getByRole('link', { name: 'Use a recovery code' }).click();
   await page.getByLabel('Recovery code').fill(recoveryCodes[0] ?? '');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
 
   await page.goto('/settings/security');
   await expect(page.getByText('9 of 10 left. Creating new ones makes the old set stop working.')).toBeVisible();
@@ -115,7 +115,7 @@ test('CORE-AUTH-4: turning off needs the password and a code; a recovery code wo
   await page.getByRole('link', { name: 'Use a recovery code' }).click();
   await page.getByLabel('Recovery code').fill(recoveryCodes[0] ?? '');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await page.goto('/settings/security');
 
   await page.getByRole('button', { name: 'Turn off' }).click();
@@ -128,7 +128,7 @@ test('CORE-AUTH-4: turning off needs the password and a code; a recovery code wo
   await expect(page.getByText('Your admin account has no second factor')).toBeVisible();
   await signOut(page);
   await signIn(page);
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
 });
 
 test('CORE-AUTH-8: the devices page lists the browsers and signs them out at once', async ({ page, browser }) => {
@@ -156,7 +156,7 @@ test('CORE-AUTH-8: the devices page lists the browsers and signs them out at onc
 test('CORE-AUTH-9: changing the password signs out the other browsers', async ({ page, browser }) => {
   const other = await otherBrowser(browser);
   await signIn(page);
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await page.goto('/settings/security');
 
   await page.getByLabel('Current password').fill(ADMIN.password);
@@ -190,7 +190,7 @@ test('CORE-AUTH-12, CORE-AUTH-10: the server command makes a reset link; the new
   // A locked-out admin with a second factor, still signed in on another browser.
   const other = await otherBrowser(browser);
   await signIn(page);
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await page.goto('/settings/security/second-factor');
   const key = (await page.getByTestId('totp-key').textContent()) ?? '';
   await page.getByLabel('Code', { exact: true }).fill(totp(key));
@@ -226,9 +226,9 @@ test('CORE-AUTH-12, CORE-AUTH-10: the server command makes a reset link; the new
   await expect(page.getByText('Your password was reset')).toBeVisible();
   await expect(page.getByText('Your second factor was turned off')).toBeVisible();
   await page.getByRole('button', { name: 'Continue to Magnest' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Welcome, Robin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await expect(page.getByText('Your account was changed')).toBeHidden();
 
   // The link worked once.

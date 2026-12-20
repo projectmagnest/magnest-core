@@ -30,7 +30,7 @@ describe('SetupGate', () => {
 
     const { router } = renderApp('/setup');
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, Robin' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/');
     });

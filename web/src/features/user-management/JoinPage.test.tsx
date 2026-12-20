@@ -66,7 +66,7 @@ describe('JoinPage', () => {
     await fillIn({ email: 'mark@example.com' });
 
     // then
-    expect(await screen.findByRole('heading', { name: 'Welcome, Mark' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(sent).toEqual([
       { token: TOKEN, username: 'mark', displayName: 'Mark', password: 'pw', email: 'mark@example.com' },

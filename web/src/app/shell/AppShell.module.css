@@ -1,6 +1,13 @@
 /* App shell from the PRD mockups (design/screens/signing-in/settings-security.html): side menu 220–240px. */
-.shell {
+.frame {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.shell {
+  flex: 1 0 auto;
   display: flex;
   background: var(--bg);
 }

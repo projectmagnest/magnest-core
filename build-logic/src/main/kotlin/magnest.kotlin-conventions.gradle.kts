@@ -41,6 +41,7 @@ tasks.withType<Test>().configureEach {
     // `--tests '*ArchitectureTest'` across all modules must not fail in modules without such a test.
     filter.isFailOnNoMatchingTests = false
     jvmArgs("-XX:+EnableDynamicAgentLoading") // MockK / ByteBuddy agent
+    jvmArgs("--enable-native-access=ALL-UNNAMED") // libvips through Java FFM (storage, CORE-IMG)
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 

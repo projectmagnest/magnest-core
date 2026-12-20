@@ -1,0 +1,46 @@
+.group {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.option {
+  width: 44px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.option:hover {
+  color: var(--text);
+}
+
+.option[aria-checked='true'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.stretch .option {
+  flex: 1;
+}
+
+.text {
+  width: auto;
+  height: 40px;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.text[aria-checked='true'] {
+  color: var(--text);
+}

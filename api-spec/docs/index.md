@@ -25,4 +25,10 @@ The HTTP API contract, written first (API-first). Code is generated from it; it 
 
 The web app generates its TypeScript types from the same source (`web`: `pnpm generate`).
 
+**Template override.** `src/main/openapi-templates/kotlin-spring/optionalDataType.mustache` replaces one generator
+template: a binary request body (`application/octet-stream`, `type: string, format: binary`, used for image uploads)
+becomes `org.springframework.core.io.InputStreamResource`, which Spring hands to the controller unread, so large
+files stream to disk. The stock template makes it a `MultipartFile`, which cannot read a raw body. Everything else
+is the stock template; binary responses stay `Resource`. Check the override when the generator version changes.
+
 More: [API conventions](api-conventions.md), [versioning and compatibility](versioning.md).

@@ -6,25 +6,26 @@ import io.projectmagnest.core.users.application.port.ProfileRepository
 import io.projectmagnest.core.users.domain.AccountTakenException
 import io.projectmagnest.core.users.domain.DisplayName
 import io.projectmagnest.core.users.domain.EmailAddress
+import io.projectmagnest.core.users.domain.ImageSaveMode
 import io.projectmagnest.core.users.domain.Profile
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.lower
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Repository
 
-/** Display name and email address in `users.app_user`. */
+/** Display name, email address and image save mode in `users.app_user`. */
 @Repository
 class JooqProfileRepository(
     private val dsl: DSLContext,
 ) : ProfileRepository {
     override fun find(id: UserId): Profile? =
         dsl
-            .select(APP_USER.USERNAME, APP_USER.DISPLAY_NAME, APP_USER.EMAIL)
+            .select(APP_USER.USERNAME, APP_USER.DISPLAY_NAME, APP_USER.EMAIL, APP_USER.IMAGE_SAVE_MODE)
             .from(APP_USER)
             .where(APP_USER.ID.eq(id.value))
             .and(APP_USER.DISABLED_AT.isNull)
             .and(APP_USER.DELETED_AT.isNull)
-            .fetchOne { Profile(it.value1()!!, it.value2()!!, it.value3()) }
+            .fetchOne { Profile(it.value1()!!, it.value2()!!, it.value3(), ImageSaveMode.ofStored(it.value4()!!)) }
 
     override fun updateDisplayName(
         id: UserId,
@@ -33,6 +34,17 @@ class JooqProfileRepository(
         dsl
             .update(APP_USER)
             .set(APP_USER.DISPLAY_NAME, displayName.value)
+            .where(APP_USER.ID.eq(id.value))
+            .execute()
+    }
+
+    override fun updateImageSaveMode(
+        id: UserId,
+        mode: ImageSaveMode,
+    ) {
+        dsl
+            .update(APP_USER)
+            .set(APP_USER.IMAGE_SAVE_MODE, mode.stored)
             .where(APP_USER.ID.eq(id.value))
             .execute()
     }

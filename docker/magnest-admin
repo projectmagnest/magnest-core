@@ -11,5 +11,5 @@ fi
 command="$1"
 shift
 cd /opt/magnest
-exec java -XX:MaxRAMPercentage=25 -XX:TieredStopAtLevel=1 \
+exec java -XX:MaxRAMPercentage=25 -XX:TieredStopAtLevel=1 --enable-native-access=ALL-UNNAMED \
     org.springframework.boot.loader.launch.JarLauncher "--magnest.command=$command" "$@"

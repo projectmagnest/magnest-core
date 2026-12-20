@@ -145,6 +145,27 @@ class SessionControllerComponentTest(
         csrfCookie.isHttpOnly shouldBe false
     }
 
+    @Test
+    fun `a signed-in browser keeps its CSRF token, so requests sent at the same time all pass`() {
+        val session = startSession()
+        val csrf = csrfCookie()
+
+        // A request while signed in neither clears the token nor replaces it.
+        val read =
+            mockMvc
+                .get("/api/v1/auth/session") { cookie(session, csrf) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+        read.response.getHeaders("Set-Cookie").filter { it.startsWith("XSRF-TOKEN=") } shouldBe emptyList()
+
+        // A change sent with the token the browser had before that request still passes.
+        mockMvc
+            .delete("/api/v1/auth/session") {
+                cookie(session, csrf)
+                header("X-XSRF-TOKEN", csrf.value)
+            }.andExpect { status { isNoContent() } }
+    }
+
     /** What the web app does: read the XSRF-TOKEN cookie from any response and send it back as a header. */
     private fun csrfCookie(): Cookie =
         mockMvc

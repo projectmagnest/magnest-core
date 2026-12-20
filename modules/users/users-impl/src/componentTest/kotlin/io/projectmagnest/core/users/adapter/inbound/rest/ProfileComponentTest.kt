@@ -156,3 +156,49 @@ class ProfileComponentTest(
         emailOf(mark) shouldBe null
     }
 }
+
+@ComponentTest
+@Tag("CORE-IMG-3")
+class ImageSaveModeComponentTest(
+    @Autowired private val mockMvc: MockMvc,
+    @Autowired private val dsl: DSLContext,
+) {
+    @AfterEach
+    fun cleanUp() {
+        dsl.execute("DELETE FROM users.app_user")
+    }
+
+    @Test
+    fun `the save popup starts with original and then remembers the user's last choice`() {
+        val mark = dsl.insertUser("mark", "Mark")
+        val other = dsl.insertUser("anna", "Anna")
+        mockMvc.get("/api/v1/users/me/profile") { with(signedInAs(mark)) }.andExpect {
+            jsonPath("$.imageSaveMode") { value("original") }
+        }
+
+        mockMvc
+            .put("/api/v1/users/me/image-save-mode") {
+                with(signedInAs(mark))
+                with(csrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"imageSaveMode":"compressed"}"""
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.imageSaveMode") { value("compressed") }
+            }
+
+        mockMvc.get("/api/v1/users/me/profile") { with(signedInAs(mark)) }.andExpect {
+            jsonPath("$.imageSaveMode") { value("compressed") }
+        }
+        mockMvc.get("/api/v1/users/me/profile") { with(signedInAs(other)) }.andExpect {
+            jsonPath("$.imageSaveMode") { value("original") }
+        }
+        mockMvc
+            .put("/api/v1/users/me/image-save-mode") {
+                with(signedInAs(mark))
+                with(csrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"imageSaveMode":"prompt"}"""
+            }.andExpect { status { isBadRequest() } }
+    }
+}

@@ -1,0 +1,113 @@
+/* The image grid of the PRD library mockups (design/screens/library/library.html). */
+.grid {
+  display: flex;
+  align-items: flex-start;
+}
+
+.column {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cell {
+  position: relative;
+}
+
+.tile {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.tile:hover {
+  border-color: var(--border-control);
+}
+
+.tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.selected .tile {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.label {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  color: var(--text);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line-height);
+  font-weight: 600;
+}
+
+/* Checkbox and menu button: shown while pointed at or focused, while selecting, and the menu always on touch. */
+.control {
+  position: absolute;
+  top: var(--space-2);
+  opacity: 0;
+}
+
+.cell:hover .control,
+.cell:focus-within .control,
+.selecting .check,
+.selected .control {
+  opacity: 1;
+}
+
+.check {
+  left: var(--space-2);
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+}
+
+.more {
+  right: var(--space-2);
+}
+
+.moreButton {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.moreButton[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.cell:has([aria-expanded='true']) .control {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .more {
+    opacity: 1;
+  }
+
+  .moreButton {
+    width: 44px;
+    height: 44px;
+  }
+}

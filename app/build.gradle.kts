@@ -52,6 +52,7 @@ tasks.register<Exec>("dockerImage") {
 // Profiles for bootRun: ./gradlew :app:bootRun -Pmagnest.profiles=local (or local,local-https).
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     providers.gradleProperty("magnest.profiles").orNull?.let { systemProperty("spring.profiles.active", it) }
+    jvmArgs("--enable-native-access=ALL-UNNAMED") // libvips through Java FFM (storage)
 }
 
 val devCompose = listOf(dockerExecutable(), "compose", "-f", "docker/compose.dev.yaml")

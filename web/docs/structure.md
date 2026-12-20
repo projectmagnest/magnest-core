@@ -6,14 +6,14 @@
 web/src
 ├── main.tsx               entry: global styles, i18n, <App/>
 ├── app/                   App (providers), router, query client, app-wide pages (not found), shell/ (side menu)
-├── features/<feature>/    one folder per feature: first-start, signing-in, user-management, home, server-info, ...
+├── features/<feature>/    one folder per feature: first-start, signing-in, user-management, library, collections, item-view, saving-images, server-info, ...
 │   ├── index.ts           public surface: the only file other code imports
 │   ├── <Name>Page.tsx     pages (routes)
 │   ├── components/        components used only by this feature (optional)
 │   ├── api.ts             TanStack Query hooks for this feature's endpoints
 │   └── *.test.tsx         tests next to the code
 ├── shared/
-│   ├── api/               typed client (openapi-fetch), ApiError, unwrap, usePagedQuery; generated/schema.d.ts
+│   ├── api/               typed client (openapi-fetch), ApiError, unwrap, usePagedQuery, upload (XHR with progress); generated/schema.d.ts
 │   ├── lib/               helpers without UI used by several features: useCopy, downloadText, date, time and byte formatting, useDebouncedValue, useSecondsLeft/waitUnit (waiting after too many attempts)
 │   └── ui/                UI kit components (Page, Tag, Alert, Logo, ...) with CSS Modules
 ├── design/                tokens.json (copy from the PRD), global.css, generated/tokens.css
@@ -27,6 +27,33 @@ web/src
 - **Features are isolated.** Import another feature only through its `index.ts` (ESLint
   `no-restricted-imports`). Shared code goes to `shared/`, never into another feature.
 - Feature folder names follow the PRD feature names in kebab case (`signing-in`, `user-management`).
+- **Content features** build on `library`: it owns the image grid (`ImageGrid`: columns, selection, "…" menu, bar),
+  the content hooks (`api.ts`: grids, counts, collections, items, and `useUndo` for "Undo" from a message), the
+  collection chooser, download choices, `useImageActions` (trash, remove from a collection, each with its message)
+  and the paths (`itemPath`, `gridPath`). `collections` and `item-view` import them from `@/features/library`;
+  `library` never imports them, so there is no cycle. Content mutations invalidate everything under `['content']`
+  without waiting, so a page can leave a collection or image it just moved to the trash before it is loaded again.
+- **Saving images** (`saving-images`, CORE-IMG-1 to 7) sits around every page of the app shell: `SavingProvider`
+  (inside `ToastProvider`) owns the hidden file input, paste and drop on the whole page (with the drop overlay), the
+  save popup (`SaveDialog`), the upload queue (`UploadManager` in `uploads.ts`, three files at a time, read with
+  `useSyncExternalStore`) and the upload panel at the bottom right. It outlives the page, so uploads go on while the
+  user browses, and a warning comes before the browser tab closes while files are sent. Pages offer "Add images"
+  with `AddImagesButton` from `@/features/library`, which only asks `AddImagesContext` (provided by
+  `SavingProvider`) to choose files for a `SaveTarget`; `library` never imports `saving-images`, the provider
+  imports `library`. Files are checked in the browser first (`fileChecks.ts`: format by content, SVG and HEIC
+  refused with a reason, size from `GET /api/v1/images/limits`); the server checks everything again. Saved files
+  invalidate `['content']` at most every 600 ms.
+- **Disk warning** (CORE-IMG-11, 12): `DiskSpaceBanner` from `saving-images` sits above the whole app shell (side menu
+  included) and asks `GET /api/v1/images/disk-space` every minute (`useDiskSpace`, shared with `SavingProvider`). On
+  a full disk `SavingProvider` sets `AddImages.unavailable`: every `AddImagesButton` turns off (`aria-disabled`, still
+  focusable, the reason as a tooltip), and dropped or pasted files get the reason as a message instead of the popup.
+  An upload refused with `storage.disk-full` asks again at once.
+- **Uploads** use `upload()` from `@/shared/api` (`XMLHttpRequest`, because `fetch` reports no upload progress; adds
+  the CSRF header like the client and throws `ApiError`, status 0 when the connection is lost).
+- **Messages** (`useToast` from `@/shared/ui`) come from `ToastProvider` in the app shell and outlive the page that
+  showed them; an "Undo" in a message therefore uses plain calls (`useUndo`), not a `useMutation` of the page.
+- **Scroll position**: `ScrollRestoration` in the app shell returns a grid to the same place when the user goes back
+  from an image (the item view goes back in the history when it was opened from a grid, `state.fromGrid`).
 - **Data fetching** only with TanStack Query hooks in the feature's `api.ts`, calling `api.GET/POST(...)` from
   `@/shared/api` and `unwrap(...)`. Never call `fetch` directly. Query keys are constants next to the hook.
 - **Long lists** (any operation answering a `<Thing>Page`) load in parts with `usePagedQuery` from
@@ -57,7 +84,12 @@ web/src
 
 | Path | Page | Feature |
 | --- | --- | --- |
-| `/` | Library (start page until the library exists): welcome, HTTP hint for admins on a home server, second factor recommendation, server facts. In the app shell. | `home` |
+| `/` | Library: all images, newest first, loads in parts; empty state; HTTP hint for admins on a home server and the second factor recommendation above the grid; selection bar (CORE-LIB-1 to 4, CORE-START-6, CORE-AUTH-4). In the app shell. | `library` |
+| `/collections` | Collections: Unsorted first, large entries or tiles (remembered per browser), New collection (CORE-COL-1, 2, 3). | `collections` |
+| `/collections/unsorted` | Unsorted: images in no collection (CORE-COL-8). | `collections` |
+| `/collections/:collectionId` | One collection: grid, Edit, Move to trash with "Undo", remove images (CORE-COL-4 to 7). | `collections` |
+| (any page in the app shell) | Saving images: "Add images" buttons, drop and paste anywhere, the save popup (collection, new collection, save mode), the upload panel with progress, retry, duplicates; the disk warning at the top (CORE-IMG-1 to 7, 11, 12). No route of its own. | `saving-images` |
+| `/items/:itemId?in=library\|unsorted\|collection&collectionId=` | Item view: the image large, full size, previous/next in the grid's order, title and description, collections, details, download, Move to trash with "Undo" (CORE-ITEM-1 to 7). | `item-view` |
 | `/setup` | Create the first admin (with setup code on public servers) | `first-start` |
 | `/setup/protect-account` | Recommends a second factor right after setup ("Skip for now") | `first-start` |
 | `/sign-in` | Sign in with username or email and password; wait after wrong attempts (CORE-AUTH-1, 2) | `signing-in` |

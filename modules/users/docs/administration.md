@@ -63,10 +63,12 @@ time never overwrites a newer one.
 
 ## Storage
 
-`users-api` `StorageUsage.bytesByUser(ids)`: implemented by the context that stores content; until one exists, the
-users context counts 0 (`UsersModuleConfiguration`, `ObjectProvider.getIfAvailable`). The rule for implementations:
-a file counts for every user who has it in their library, even though it is stored once; originals and previews count.
-Asked once per page, for the users of that page.
+`users-api` `StorageUsage.bytesByUser(ids)`: implemented by content (`ContentStorageUsage`, see
+[content](../../../modules/content/docs/index.md)); without it, the users context counts 0 (`UsersModuleConfiguration`,
+`ObjectProvider.getIfAvailable`). The rule (CORE-IMG-13): the real size of every file the user has saved. A file
+several users have counts in full for each of them, even though it is stored once; a file in several of one user's
+items counts once; items in the trash count; previews and the Magpie artworks do not. Asked once per page, for the
+users of that page.
 
 ## List
 

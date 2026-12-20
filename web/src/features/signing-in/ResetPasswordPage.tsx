@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
@@ -55,10 +56,13 @@ export function ResetPasswordPage() {
     const found: Partial<Record<Field, string | undefined>> = {};
     if (!password) found.password = t('resetPassword.errors.passwordRequired');
     else if (repeat !== password) found.repeat = t('resetPassword.errors.noMatch');
-    setErrors(found);
     const form = event.currentTarget;
+    // On screen first (flushSync), then the focus: a frame later could still be before React renders the errors.
+    flushSync(() => {
+      setErrors(found);
+    });
     if (found.password ?? found.repeat) {
-      requestAnimationFrame(() => form.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus());
+      form.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
       return;
     }
     reset.mutate(

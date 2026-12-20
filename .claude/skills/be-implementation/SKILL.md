@@ -78,6 +78,22 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
   `KeysetListing` per list in the repository, `PageRequest`/`Page` in ports and use cases,
   `PageRequest.of(limit, after)` in the controller. Every value the `WHERE` uses goes into the listing's `filters`.
 
+- **Uploads and files** (content/storage): one request per file, raw body (`application/octet-stream`,
+  `format: binary`); the generated method gets an `InputStreamResource` (template override in `api-spec`, see
+  `api-spec/docs/index.md`) and streams it on. Never buffer a file in memory. File answers: `ResponseEntity<Resource>`
+  with an `InputStreamResource` (exactly that class: Spring then does not read it to count) plus `contentLength`;
+  stored files and previews are immutable (`Cache-Control: private, max-age=31536000, immutable`, `nosniff`,
+  `Content-Security-Policy: default-src 'none'`). Long processing (libvips) runs outside a transaction; write rows
+  after the files and let a clean-up remove files without rows.
+- **Native libraries** (libvips via vips-ffm in storage): `--enable-native-access=ALL-UNNAMED` on every JVM (tests,
+  bootRun, Docker ENTRYPOINT, `magnest-admin`); load once on start and fail with a `FailureAnalyzer` if missing; native
+  calls run on a fixed pool of platform threads, not on virtual threads. Licences of every native package go to
+  `docker/docs/third-party-licences.md`.
+- **jOOQ free edition**: `QUALIFY` and other SQL transformations need a commercial licence and fail at run time. "Top
+  n per group" is a `LATERAL` subquery (`crossJoin(lateral(select….asTable("x")))`, read the columns with
+  `x.field(COLUMN)`), as in content's `JooqCollectionRepository.newestImages`.
+- **Times** that are sort keys or compared again (cursors, neighbours, "Undo" with an old time) are truncated to
+  microseconds before they are stored (PostgreSQL's precision).
 - **Security**: passwords with Argon2id; tokens, sessions, links and codes stored only as hashes; the same
   error for "no such user" and "wrong password"; never log secrets or personal data beyond ids.
 - **Concurrency**: Spring MVC on virtual threads, write blocking code. Use coroutines only for internal

@@ -39,6 +39,14 @@ from the web app. Spring Security's SPA setup (`csrf.spa()`):
    (`web/src/shared/api/client.ts`).
 3. Without a matching header the server answers 403. This also applies to public endpoints such as
    `POST /api/v1/setup`.
+4. The token stays the same for a browser. `WebSessionAuthenticationFilter` signs in every request that carries the
+   session cookie, and Spring would take each of those for a new sign-in and replace the token
+   (`CsrfAuthenticationStrategy`). Then two requests sent at about the same time (the web app uploads three files at
+   once) would race: the first answer replaces the cookie, and the next request still carries the old token and is
+   refused. `SecurityConfiguration` therefore sets `NullAuthenticatedSessionStrategy` for CSRF.
+5. A new token comes with a new session instead: `NewSessionCsrfFilter` sends one whenever a response sets a new
+   `magnest_session` cookie (signing in, joining, the first admin), so a token planted in the browser before signing
+   in is worthless after it. Renewing the same session cookie keeps the token.
 
 Apps and extensions will use access tokens in the `Authorization` header instead of cookies; CSRF does not apply
 to them.

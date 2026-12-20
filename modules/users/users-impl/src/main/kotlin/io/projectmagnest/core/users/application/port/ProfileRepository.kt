@@ -3,6 +3,7 @@ package io.projectmagnest.core.users.application.port
 import io.projectmagnest.core.users.api.UserId
 import io.projectmagnest.core.users.domain.DisplayName
 import io.projectmagnest.core.users.domain.EmailAddress
+import io.projectmagnest.core.users.domain.ImageSaveMode
 import io.projectmagnest.core.users.domain.Profile
 
 /** The details a user changes themselves (CORE-USER-11). */
@@ -13,6 +14,11 @@ interface ProfileRepository {
     fun updateDisplayName(
         id: UserId,
         displayName: DisplayName,
+    )
+
+    fun updateImageSaveMode(
+        id: UserId,
+        mode: ImageSaveMode,
     )
 
     /** Whether an account other than [id] has [email], ignoring case; deleted accounts in their 30 days included. */

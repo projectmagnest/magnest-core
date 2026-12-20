@@ -19,12 +19,12 @@ This repository documents how they are built.
 | Context | Status | Documentation |
 | --- | --- | --- |
 | setup | Built: first start, setup page, setup code, secret key, HTTPS rules (CORE-START-1 to 6) | [modules/setup](modules/setup/index.md) |
-| users | Accounts, roles, first admin, password changes, reset links, account notices | [modules/users](modules/users/index.md) |
+| users | Accounts, roles, first admin, password changes, reset links, account notices, image save mode | [modules/users](modules/users/index.md) |
 | auth | Signing in (CORE-AUTH-1 to 6, 8 to 10, 12): sessions, CSRF, slowing down guessing, second factor, recovery codes, devices, password, reset links | [modules/auth](modules/auth/index.md) |
-| content | Planned | [modules/content](modules/content/index.md) |
+| content | Server built: saving images, library, collections, item view, trash with "Undo" and removal (CORE-IMG, LIB, COL, ITEM); web app: library, collections, item view, saving images, disk warning and storage per user | [modules/content](modules/content/index.md) |
 | canvas | Planned | [modules/canvas](modules/canvas/index.md) |
 | sharing | Planned | [modules/sharing](modules/sharing/index.md) |
-| storage | Media folder check on start | [modules/storage](modules/storage/index.md) |
+| storage | Media folder check on start; image files: receiving, libvips processing, previews, clean-up; free disk space (media and database disk) | [modules/storage](modules/storage/index.md) |
 
 ## Shared modules
 

@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type Ref } from 'react';
 import styles from './TextField.module.css';
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
@@ -8,10 +8,11 @@ interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id
   error?: string | undefined;
   /** Monospace with wide letter spacing, for codes. */
   mono?: boolean;
+  ref?: Ref<HTMLInputElement>;
 }
 
 /** UI kit text field: label, 44px input, hint or error in `danger` under it. */
-export function TextField({ label, hint, error, mono = false, className, ...input }: TextFieldProps) {
+export function TextField({ label, hint, error, mono = false, className, ref, ...input }: TextFieldProps) {
   const id = useId();
   const messageId = `${id}-message`;
   const message = error ?? hint;
@@ -21,6 +22,7 @@ export function TextField({ label, hint, error, mono = false, className, ...inpu
         {label}
       </label>
       <input
+        ref={ref}
         id={id}
         className={[styles['input'], mono ? styles['mono'] : undefined, error ? styles['invalid'] : undefined]
           .filter(Boolean)

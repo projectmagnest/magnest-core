@@ -17,7 +17,7 @@ Accounts, server roles (Admin, Member), invitations, account notices, profiles a
 
 | Module | Package | Content |
 | --- | --- | --- |
-| `users-api` | `io.projectmagnest.core.users.api` | `UsersFacade`, `AccountRecoveryFacade` (reset links, notices), `InvitationsFacade` (joining), `AccountPrincipal` (who is signed in, implemented by auth), `UserEvent` (`UserDisabled`, `UserEnabled`, `UserDeleted`, `UserRestored`, `UserPurged`), `AccountAccess` (second factors for admins, implemented by auth), `PasswordConfirmation` (asking the password again, implemented by auth), `StorageUsage` (implemented by content later), `UserId`, `Role`, `NewAccount`, `UserSummary`, `ResetLink`, `AccountNotice`. |
+| `users-api` | `io.projectmagnest.core.users.api` | `UsersFacade`, `AccountRecoveryFacade` (reset links, notices), `InvitationsFacade` (joining), `AccountPrincipal` (who is signed in, implemented by auth), `UserEvent` (`UserDisabled`, `UserEnabled`, `UserDeleted`, `UserRestored`, `UserPurged`), `AccountAccess` (second factors for admins, implemented by auth), `PasswordConfirmation` (asking the password again, implemented by auth), `StorageUsage` (implemented by content), `UserId`, `Role`, `NewAccount`, `UserSummary`, `ResetLink`, `AccountNotice`. |
 | `users-impl` | `io.projectmagnest.core.users` | Hexagonal implementation, see [code organization](../../../platform/architecture-rules/docs/rules.md). |
 
 ## Owned database schema

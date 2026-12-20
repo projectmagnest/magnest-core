@@ -1,0 +1,463 @@
+/* Save popup (PRD save-popup.html) */
+
+.popup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.subtitle {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  color: var(--text-muted);
+}
+
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumb img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.fileCard {
+  flex: 1 1 180px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+.fileCard > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fileName {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--type-body-sm-size);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fileSize {
+  font-size: var(--type-caption-size);
+}
+
+.reasons {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--surface-2);
+}
+
+.row input[type='radio'] {
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+}
+
+.chosen,
+.chosen:hover {
+  background: var(--primary-soft);
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowNote {
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+}
+
+.newRow {
+  align-items: flex-start;
+  padding: var(--space-2) var(--space-3);
+  cursor: default;
+}
+
+.newRow > input[type='radio'] {
+  margin-top: 14px;
+}
+
+.newField {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.nameInput {
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+}
+
+.nameInput.invalid {
+  border-color: var(--danger);
+}
+
+.nameError {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--type-caption-size);
+}
+
+.listButton {
+  align-self: flex-start;
+  margin: 0 var(--space-1);
+}
+
+.listError {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--danger);
+}
+
+.mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Files dragged over the page (PRD drop-files.html) */
+
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  padding: var(--space-6);
+  background: rgba(4, 6, 12, 0.82);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.dropArea {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
+  color: var(--primary);
+  text-align: center;
+}
+
+.dropArea svg {
+  width: 48px;
+  height: 48px;
+}
+
+.dropTitle {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--type-h2-family);
+  font-size: var(--type-h2-size);
+  line-height: var(--type-h2-line-height);
+  font-weight: var(--type-h2-weight);
+}
+
+.dropText {
+  margin: 0;
+  color: var(--text);
+}
+
+/* Upload panel (PRD upload-progress.html) */
+
+.panel {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 18;
+  width: 400px;
+  max-width: calc(100% - 2 * var(--space-6));
+  max-height: calc(100vh - 2 * var(--space-6));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+}
+
+.panelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3) var(--space-3) var(--space-4);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.panelSubtitle {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+}
+
+.iconButton {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.totalBar,
+.fileBar {
+  display: block;
+  height: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.totalBar span,
+.fileBar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.2s ease;
+}
+
+.fileBar {
+  margin-top: var(--space-1);
+  border-radius: var(--radius-pill);
+}
+
+.panelList {
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.uploadRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.panelList .uploadRow:first-child {
+  border-top: 0;
+}
+
+.rowThumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  overflow: hidden;
+}
+
+.rowThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rowStatus {
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+}
+
+.rowFailure {
+  color: var(--danger);
+  font-size: var(--type-caption-size);
+}
+
+.okIcon {
+  color: var(--success);
+  display: grid;
+}
+
+.failIcon {
+  color: var(--danger);
+  display: grid;
+}
+
+.rowLink {
+  padding: var(--space-2);
+  color: var(--primary);
+  font-size: var(--type-body-sm-size);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rowLink:hover {
+  text-decoration: underline;
+}
+
+.panelFoot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 768px) {
+  .panel {
+    right: var(--space-3);
+    bottom: var(--space-3);
+    max-width: calc(100% - 2 * var(--space-3));
+    max-height: 60vh;
+  }
+
+  .drop {
+    inset: var(--space-3);
+  }
+}
+
+/* Disk warning at the top of every page (PRD disk-low.html, disk-full.html) */
+
+.disk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.disk p {
+  margin: 0;
+}
+
+.disk svg {
+  flex: none;
+}
+
+.diskLow {
+  background: linear-gradient(var(--warning-soft), var(--warning-soft)), var(--bg);
+  border-bottom-color: var(--warning);
+}
+
+.diskLow svg {
+  color: var(--warning);
+}
+
+.diskFull {
+  background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--bg);
+  border-bottom-color: var(--danger);
+}
+
+.diskFull svg {
+  color: var(--danger);
+}
+
+@media (max-width: 768px) {
+  .disk {
+    padding: var(--space-3) var(--space-4);
+  }
+}

@@ -20,6 +20,7 @@ node-gradle = "7.1.0"
 openapi-generator = "7.28.0"
 openapi-diff = "2.1.7"
 bouncycastle = "1.87"         # Argon2id for Spring Security's Argon2PasswordEncoder (not in the Boot BOM)
+vips-ffm = "1.11.2"           # libvips binding (Java FFM, Apache-2.0): AVIF/WebP and image processing (CORE-IMG)
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -49,6 +50,7 @@ flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql
 postgresql = { module = "org.postgresql:postgresql" }
 jooq = { module = "org.jooq:jooq" }
 bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+vips-ffm-core = { module = "com.lopcode.vips-ffm:vips-ffm-core", version.ref = "vips-ffm" }
 
 # Tests
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }

@@ -10,11 +10,14 @@ import org.springframework.web.client.RestClient
 import javax.sql.DataSource
 
 /** One HTTP answer, read completely. */
-data class Reply(
+class Reply(
     val status: Int,
     val headers: HttpHeaders,
-    val body: String,
+    /** The body as it came, for files. */
+    val bytes: ByteArray,
 ) {
+    val body: String get() = bytes.toString(Charsets.UTF_8)
+
     fun cookie(name: String): String? =
         headers[HttpHeaders.SET_COOKIE]
             ?.firstOrNull { it.startsWith("$name=") }
@@ -67,10 +70,17 @@ class ApiClient(
         json: String,
     ): Reply = send(HttpMethod.PATCH, path, json)
 
+    /** Sends a file as the raw request body, like the web app's uploads. */
+    fun upload(
+        path: String,
+        file: ByteArray,
+    ): Reply = send(HttpMethod.POST, path, null, file)
+
     private fun send(
         method: HttpMethod,
         path: String,
         json: String?,
+        file: ByteArray? = null,
     ): Reply {
         if (method != HttpMethod.GET && "XSRF-TOKEN" !in cookies) get("/api/v1/setup")
         val reply =
@@ -83,12 +93,14 @@ class ApiClient(
                         headers.set(HttpHeaders.COOKIE, cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
                     }
                     cookies["XSRF-TOKEN"]?.let { headers.set("X-XSRF-TOKEN", it) }
-                }.apply { if (json != null) contentType(MediaType.APPLICATION_JSON).body(json) }
-                .exchange { _, response ->
+                }.apply {
+                    if (json != null) contentType(MediaType.APPLICATION_JSON).body(json)
+                    if (file != null) contentType(MediaType.APPLICATION_OCTET_STREAM).body(file)
+                }.exchange { _, response ->
                     Reply(
                         response.statusCode.value(),
                         response.headers,
-                        response.body.readAllBytes().toString(Charsets.UTF_8),
+                        response.body.readAllBytes(),
                     )
                 }
         reply.headers[HttpHeaders.SET_COOKIE].orEmpty().forEach { header ->
@@ -101,7 +113,7 @@ class ApiClient(
 
 /**
  * Puts the database back to a server that was just installed: no users, no sessions, no counts of wrong attempts, no
- * second factors, setup open.
+ * second factors, no saved images, setup open.
  */
 fun DataSource.resetToFreshInstallation() {
     connection.use { connection ->
@@ -114,6 +126,8 @@ fun DataSource.resetToFreshInstallation() {
             it.execute("TRUNCATE auth.pending_sign_in")
             it.execute("TRUNCATE users.one_time_link, users.account_notice")
             it.execute("UPDATE setup.installation SET setup_completed_at = NULL")
+            it.execute("TRUNCATE content.item, content.collection CASCADE")
+            it.execute("TRUNCATE storage.stored_file")
         }
     }
 }

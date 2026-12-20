@@ -14,7 +14,8 @@ interface LoadMoreProps {
 
 /**
  * End of a list loaded in parts: loads the next part a little before the end scrolls into view, and always offers a
- * "Show more" button for keyboards, screen readers and browsers without IntersectionObserver.
+ * "Show more" button for keyboards, screen readers and browsers without IntersectionObserver. After a failure the
+ * message says so and the button reads "Try again".
  */
 export function LoadMore({ hasMore, loading, failed = false, onLoadMore, shown }: LoadMoreProps) {
   const { t } = useTranslation();
@@ -53,7 +54,7 @@ export function LoadMore({ hasMore, loading, failed = false, onLoadMore, shown }
       )}
       {hasMore && (
         <Button variant="secondary" size="small" onClick={onLoadMore} disabled={loading}>
-          {loading ? t('paging.loading') : t('paging.showMore')}
+          {loading ? t('paging.loading') : failed ? t('paging.tryAgain') : t('paging.showMore')}
         </Button>
       )}
     </div>

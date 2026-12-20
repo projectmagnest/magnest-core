@@ -1,0 +1,154 @@
+.bannerTitle {
+  font-weight: 600;
+}
+
+.bannerActions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+/* Empty states (PRD library-empty.html): a quiet box with a title and how to begin. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-16) var(--space-6);
+  border: 1px dashed var(--border-control);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.emptyIcon {
+  color: var(--primary);
+}
+
+.empty h2 {
+  margin: 0;
+  font-family: var(--type-h2-family);
+  font-size: var(--type-h2-size);
+  line-height: var(--type-h2-line-height);
+  font-weight: var(--type-h2-weight);
+}
+
+.empty p {
+  margin: 0;
+  max-width: 480px;
+  color: var(--text-muted);
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-body-sm-size);
+}
+
+/* The collection chooser (PRD item-collections.html). */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.choiceList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.newCollection {
+  align-self: flex-start;
+}
+
+.newRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.newRow > :first-child {
+  flex: 1;
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Download choices (PRD item-download.html). */
+.downloads {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.download {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--type-body-sm-size);
+  font-weight: 600;
+}
+
+.download:hover {
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* "Add images" while saving is off (PRD disk-full.html): muted, focusable, the reason in a tooltip. */
+
+.addOff {
+  position: relative;
+  display: inline-flex;
+}
+
+.addOff > button,
+.addOff > button:hover {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  cursor: not-allowed;
+}
+
+.addOffTip {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 3;
+  width: 240px;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-overlay);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  text-align: left;
+}
+
+.addOff:hover .addOffTip,
+.addOff:focus-within .addOffTip {
+  display: block;
+}
+
+/* On phones the page's buttons sit on the left, under the title. */
+@media (max-width: 768px) {
+  .addOffTip {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 2 * var(--space-4));
+  }
+}

@@ -1,0 +1,201 @@
+package io.projectmagnest.core.content.adapter.outbound.persistence
+
+import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION
+import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION_ITEM
+import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.IMAGE_ITEM
+import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.ITEM
+import io.projectmagnest.core.content.application.port.ItemRepository
+import io.projectmagnest.core.content.domain.CollectionRef
+import io.projectmagnest.core.content.domain.Duplicate
+import io.projectmagnest.core.content.domain.ImageItem
+import io.projectmagnest.core.content.domain.NewImage
+import org.jooq.DSLContext
+import org.jooq.impl.DSL.countDistinct
+import org.jooq.impl.DSL.greatest
+import org.jooq.impl.DSL.lower
+import org.jooq.impl.DSL.`val`
+import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.util.UUID
+
+/** Items in `content.item` and `content.image_item`. */
+@Repository
+class JooqItemRepository(
+    private val dsl: DSLContext,
+) : ItemRepository {
+    @Transactional
+    override fun insertImage(
+        image: NewImage,
+        collectionId: UUID?,
+    ): Boolean {
+        // Locks the collection so that it cannot go to the trash between the check and the insert.
+        val collectionFound =
+            collectionId == null ||
+                dsl
+                    .select(COLLECTION.ID)
+                    .from(COLLECTION)
+                    .where(COLLECTION.ID.eq(collectionId))
+                    .and(COLLECTION.OWNER_ID.eq(image.owner))
+                    .and(COLLECTION.DELETED_AT.isNull)
+                    .forUpdate()
+                    .fetchOne() != null
+        if (collectionFound) {
+            insert(image)
+            collectionId?.let { addTo(it, image) }
+        }
+        return collectionFound
+    }
+
+    private fun insert(image: NewImage) {
+        val savedAt = image.savedAt.utc()
+        dsl
+            .insertInto(ITEM)
+            .set(ITEM.ID, image.id)
+            .set(ITEM.OWNER_ID, image.owner)
+            .set(ITEM.MEDIA_TYPE, "image")
+            .set(ITEM.FILE_NAME, image.fileName)
+            .set(ITEM.CREATED_AT, savedAt)
+            .set(ITEM.UPDATED_AT, savedAt)
+            .execute()
+        val file = image.file
+        dsl
+            .insertInto(IMAGE_ITEM)
+            .set(IMAGE_ITEM.ITEM_ID, image.id)
+            .set(IMAGE_ITEM.FILE_ID, file.fileId)
+            .set(IMAGE_ITEM.FORMAT, file.format.stored)
+            .set(IMAGE_ITEM.WIDTH, file.width)
+            .set(IMAGE_ITEM.HEIGHT, file.height)
+            .set(IMAGE_ITEM.SIZE, file.size)
+            .set(IMAGE_ITEM.ANIMATED, file.animated)
+            .set(IMAGE_ITEM.ANIMATED_PREVIEW, file.animatedPreview)
+            .execute()
+    }
+
+    private fun addTo(
+        collectionId: UUID,
+        image: NewImage,
+    ) {
+        val savedAt = image.savedAt.utc()
+        dsl
+            .insertInto(COLLECTION_ITEM)
+            .set(COLLECTION_ITEM.COLLECTION_ID, collectionId)
+            .set(COLLECTION_ITEM.ITEM_ID, image.id)
+            .set(COLLECTION_ITEM.ADDED_AT, savedAt)
+            .execute()
+        dsl
+            .update(COLLECTION)
+            .set(COLLECTION.SORT_AT, greatest(COLLECTION.SORT_AT, `val`(savedAt)))
+            .where(COLLECTION.ID.eq(collectionId))
+            .execute()
+    }
+
+    override fun findImage(
+        owner: UUID,
+        id: UUID,
+    ): ImageItem? =
+        dsl
+            .select(IMAGE_FIELDS)
+            .from(IMAGES)
+            .where(ITEM.ID.eq(id))
+            .and(ITEM.OWNER_ID.eq(owner))
+            .and(ITEM.DELETED_AT.isNull)
+            .fetchOne { it.toImage() }
+
+    override fun findDuplicate(
+        owner: UUID,
+        files: Set<UUID>,
+    ): Duplicate? =
+        dsl
+            .select(ITEM.ID, ITEM.CREATED_AT)
+            .from(IMAGES)
+            .where(ITEM.OWNER_ID.eq(owner))
+            .and(ITEM.DELETED_AT.isNull)
+            .and(IMAGE_ITEM.FILE_ID.`in`(files))
+            .orderBy(ITEM.CREATED_AT.desc(), ITEM.ID.desc())
+            .limit(1)
+            .fetchOne { Duplicate(it.value1()!!, it.value2()!!.toInstant()) }
+
+    override fun updateDetails(
+        owner: UUID,
+        id: UUID,
+        title: String?,
+        description: String?,
+        now: Instant,
+    ): Boolean =
+        dsl
+            .update(ITEM)
+            .set(ITEM.TITLE, title)
+            .set(ITEM.DESCRIPTION, description)
+            .set(ITEM.UPDATED_AT, now.utc())
+            .where(ITEM.ID.eq(id))
+            .and(ITEM.OWNER_ID.eq(owner))
+            .and(ITEM.DELETED_AT.isNull)
+            .execute() > 0
+
+    override fun trash(
+        owner: UUID,
+        ids: Set<UUID>,
+        now: Instant,
+    ) {
+        dsl
+            .update(ITEM)
+            .set(ITEM.DELETED_AT, now.utc())
+            .where(ITEM.ID.`in`(ids))
+            .and(ITEM.OWNER_ID.eq(owner))
+            .and(ITEM.DELETED_AT.isNull)
+            .execute()
+    }
+
+    override fun restore(
+        owner: UUID,
+        ids: Set<UUID>,
+    ) {
+        dsl
+            .update(ITEM)
+            .setNull(ITEM.DELETED_AT)
+            .where(ITEM.ID.`in`(ids))
+            .and(ITEM.OWNER_ID.eq(owner))
+            .and(ITEM.DELETED_AT.isNotNull)
+            .execute()
+    }
+
+    override fun countInCollections(
+        owner: UUID,
+        ids: Set<UUID>,
+    ): Int =
+        dsl
+            .select(countDistinct(COLLECTION_ITEM.ITEM_ID))
+            .from(COLLECTION_ITEM)
+            .join(COLLECTION)
+            .on(COLLECTION.ID.eq(COLLECTION_ITEM.COLLECTION_ID))
+            .where(COLLECTION_ITEM.ITEM_ID.`in`(ids))
+            .and(COLLECTION.OWNER_ID.eq(owner))
+            .and(COLLECTION.DELETED_AT.isNull)
+            .fetchSingle()
+            .value1()
+
+    override fun collectionsOf(itemId: UUID): List<CollectionRef> =
+        dsl
+            .select(COLLECTION.ID, COLLECTION.NAME)
+            .from(COLLECTION_ITEM)
+            .join(COLLECTION)
+            .on(COLLECTION.ID.eq(COLLECTION_ITEM.COLLECTION_ID))
+            .where(COLLECTION_ITEM.ITEM_ID.eq(itemId))
+            .and(COLLECTION.DELETED_AT.isNull)
+            .orderBy(lower(COLLECTION.NAME), COLLECTION.ID)
+            .fetch { CollectionRef(it.value1()!!, it.value2()!!) }
+
+    override fun filesInUse(files: Set<UUID>): Set<UUID> =
+        if (files.isEmpty()) {
+            emptySet()
+        } else {
+            dsl
+                .selectDistinct(IMAGE_ITEM.FILE_ID)
+                .from(IMAGE_ITEM)
+                .where(IMAGE_ITEM.FILE_ID.`in`(files))
+                .fetchSet(IMAGE_ITEM.FILE_ID)
+                .filterNotNull()
+                .toSet()
+        }
+}

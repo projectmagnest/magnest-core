@@ -1,0 +1,14 @@
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  font-size: var(--type-body-sm-size);
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.back:hover {
+  color: var(--primary-hover);
+}

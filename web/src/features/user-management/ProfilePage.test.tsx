@@ -38,7 +38,7 @@ describe('ProfilePage', () => {
   });
 
   it('CORE-USER-11: shows the username read-only and saves a new display name', async () => {
-    const sent = fakeProfile({ username: 'alex', displayName: 'Alex', email: null });
+    const sent = fakeProfile({ username: 'alex', displayName: 'Alex', email: null, imageSaveMode: 'original' });
     renderApp('/settings/profile');
 
     const card = await screen.findByRole('region', { name: 'Profile' });
@@ -58,8 +58,14 @@ describe('ProfilePage', () => {
 
   it('CORE-USER-11: adding an email address asks for the password, and a wrong one is shown at the field', async () => {
     let wrong = true;
-    const sent = fakeProfile({ username: 'alex', displayName: 'Alex', email: null }, () => {
-      if (!wrong) return HttpResponse.json({ username: 'alex', displayName: 'Alex', email: 'alex@example.com' });
+    const sent = fakeProfile({ username: 'alex', displayName: 'Alex', email: null, imageSaveMode: 'original' }, () => {
+      if (!wrong)
+        return HttpResponse.json({
+          username: 'alex',
+          displayName: 'Alex',
+          email: 'alex@example.com',
+          imageSaveMode: 'original',
+        });
       wrong = false;
       return HttpResponse.json(problem(422, 'users.wrong-password'), { status: 422 });
     });
@@ -91,7 +97,12 @@ describe('ProfilePage', () => {
   });
 
   it('CORE-USER-11: removing the email address also needs the password', async () => {
-    const sent = fakeProfile({ username: 'alex', displayName: 'Alex', email: 'alex@example.com' });
+    const sent = fakeProfile({
+      username: 'alex',
+      displayName: 'Alex',
+      email: 'alex@example.com',
+      imageSaveMode: 'original',
+    });
     renderApp('/settings/profile');
 
     const card = await screen.findByRole('region', { name: 'Email address' });
@@ -106,7 +117,7 @@ describe('ProfilePage', () => {
 
   it('CORE-USER-11: an address of another account and too many wrong passwords are explained', async () => {
     let answer: Response = HttpResponse.json(problem(409, 'users.email-taken'), { status: 409 });
-    fakeProfile({ username: 'alex', displayName: 'Alex', email: null }, () => answer);
+    fakeProfile({ username: 'alex', displayName: 'Alex', email: null, imageSaveMode: 'original' }, () => answer);
     renderApp('/settings/profile');
 
     const card = await screen.findByRole('region', { name: 'Email address' });
@@ -122,7 +133,7 @@ describe('ProfilePage', () => {
   });
 
   it('CORE-USER-11: Settings in the menu leads to Profile', async () => {
-    fakeProfile({ username: 'alex', displayName: 'Alex', email: null });
+    fakeProfile({ username: 'alex', displayName: 'Alex', email: null, imageSaveMode: 'original' });
     const { router } = renderApp('/settings/security');
 
     await userEvent.click(await screen.findByRole('link', { name: 'Profile' }));

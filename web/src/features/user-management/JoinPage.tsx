@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -79,14 +80,20 @@ function JoinForm({ token, join }: { token: string; join: ReturnType<typeof useJ
     else if (form.username.includes('@')) found.username = t('join.errors.usernameInvalid');
     if (!form.displayName.trim()) found.displayName = t('join.errors.displayNameRequired');
     if (!form.password) found.password = t('join.errors.passwordRequired');
-    setErrors(found);
     const formElement = event.currentTarget;
-    const focusFirstError = () =>
-      requestAnimationFrame(() => formElement.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus());
+    // The errors are put on screen first (flushSync), then the first invalid field gets the focus. Waiting for a
+    // frame instead could come before React renders them, and the focus would stay on the button.
+    const showErrors = (shown: Errors) => {
+      flushSync(() => {
+        setErrors(shown);
+      });
+      formElement.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+    };
     if (Object.values(found).some(Boolean)) {
-      focusFirstError();
+      showErrors(found);
       return;
     }
+    setErrors(found);
     const request: Schemas['JoinRequest'] = {
       token,
       username: form.username.trim(),
@@ -98,10 +105,7 @@ function JoinForm({ token, join }: { token: string; join: ReturnType<typeof useJ
       onSuccess: () => void navigate('/', { replace: true }),
       onError: (error) => {
         const fields = serverErrors(error);
-        if (fields) {
-          setErrors(fields);
-          focusFirstError();
-        }
+        if (fields) showErrors(fields);
       },
     });
   }

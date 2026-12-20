@@ -3,6 +3,7 @@ package io.projectmagnest.core.auth.adapter.inbound.rest
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.projectmagnest.core.auth.AuthComponentTest
 import io.projectmagnest.core.auth.FakeHttpsRequirement
@@ -68,6 +69,31 @@ class SignInComponentTest(
             status { isOk() }
             jsonPath("$.username") { value("robin") }
         }
+    }
+
+    @Test
+    @Tag("CORE-AUTH-3")
+    fun `signing in gives the browser a new CSRF token, so one planted before is worthless`() {
+        // given
+        val before = csrfCookie()
+
+        // when
+        val response =
+            mockMvc
+                .post("/api/v1/auth/sign-in") {
+                    contentType = MediaType.APPLICATION_JSON
+                    content = """{"login":"robin","password":"secret"}"""
+                    cookie(before)
+                    header("X-XSRF-TOKEN", before.value)
+                }.andExpect { status { isOk() } }
+                .andReturn()
+                .response
+
+        // then
+        val after = response.getHeaders("Set-Cookie").last { it.startsWith("XSRF-TOKEN=") }
+        val token = after.substringAfter('=').substringBefore(';')
+        token shouldNotBe ""
+        token shouldNotBe before.value
     }
 
     @Test

@@ -2,8 +2,11 @@ package io.projectmagnest.core.users.adapter.inbound.rest
 
 import io.projectmagnest.core.openapi.users.api.ProfileApi
 import io.projectmagnest.core.openapi.users.model.EmailChange
+import io.projectmagnest.core.openapi.users.model.ImageSaveModeChange
 import io.projectmagnest.core.openapi.users.model.ProfileUpdate
+import io.projectmagnest.core.openapi.users.model.SaveMode
 import io.projectmagnest.core.users.application.usecase.ProfileUseCase
+import io.projectmagnest.core.users.domain.ImageSaveMode
 import io.projectmagnest.core.users.domain.Profile
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.ResponseEntity
@@ -29,5 +32,20 @@ class ProfileController(
                 .toApi(),
         )
 
-    private fun Profile.toApi() = ApiProfile(username = username, displayName = displayName, email = email)
+    override fun changeImageSaveMode(imageSaveModeChange: ImageSaveModeChange): ResponseEntity<ApiProfile> =
+        ResponseEntity.ok(
+            profiles
+                .changeImageSaveMode(
+                    currentAccount().userId,
+                    ImageSaveMode.valueOf(imageSaveModeChange.imageSaveMode.name),
+                ).toApi(),
+        )
+
+    private fun Profile.toApi() =
+        ApiProfile(
+            username = username,
+            displayName = displayName,
+            email = email,
+            imageSaveMode = SaveMode.valueOf(imageSaveMode.name),
+        )
 }

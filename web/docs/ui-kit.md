@@ -25,7 +25,14 @@ never loads anything from Google (PRD rule).
 | Component | UI kit | Notes |
 | --- | --- | --- |
 | `Page` | Login window, simplified | Centred panel with the logo. Full screen on small screens. Pages outside the app shell: not found, server unreachable. |
-| `AppPage` | Page inside the app shell | Title (h1), muted description, optional `actions` on the right of the title (wrap below on small screens), content up to 760px wide, or 1080px with `wide` (Admin tables). Every page inside `AppShell` (Library, Settings, Admin). |
+| `AppPage` | Page inside the app shell | Title (h1), muted description, optional `actions` on the right of the title (wrap below on small screens), content up to 760px wide, 1080px with `wide` (Admin tables), the whole width with `full` (image grids); `back` puts a `BackLink` above the title. Every page inside `AppShell` (Library, Collections, Settings, Admin). |
+| `BackLink` | "‹ Collections" (collection.html) | Small teal link above a title back to where the page belongs; `onClick` may go back in the history instead (item view). |
+| `Menu` | Menu (image-menu.html) | A button (`aria-haspopup="menu"`) that opens `role="menu"` actions under it: arrow keys, Home, End, Escape (closes only the menu) and a click outside; focus returns to the button. `tone: 'danger'` for "Move to trash". Up to 768px a sheet at the bottom of the screen. |
+| `Checkbox` | Checkbox | 18px teal native checkbox with its label as a 40px row (lists of collections), or with `hideLabel` only an accessible name (the checkbox on an image). |
+| `SelectionBar` | Bar for selected images (library-selected.html) | Fixed at the bottom centre of the page (full width on phones): "3 selected", small action buttons, X to clear. |
+| `ToastProvider`, `useToast` | Message with "Undo" (library-moved-to-trash.html) | One short message at a time at the bottom, 8 s (longer while pointed at or focused), one optional action; `role="status"`. The provider sits in the app shell, so a message stays when the page changes. |
+| `SegmentedToggle` | View switch (collections.html), Original / Compressed (save-popup.html) | A radio group of icon buttons (large entries / tiles) or, without `icon`, text options; `stretch` makes the options share the width. |
+| Icons (`icons.tsx`) | — | Stroke icons in `currentColor`, among them `UploadIcon` (empty library, drop overlay), `FileImageIcon` (a file without preview), `CheckCircleIcon`, `CrossCircleIcon` (upload rows), `ChevronIcon` (collapse), `WarningIcon` (disk warning). |
 | `AuthWindow` | Login artwork | 1120×720 window (shorter on short screens; the form pane scrolls): logo, eyebrow, optional 48px icon, title, description, content, footer with version, release artwork on the right. Full screen without artwork up to 768px. Setup, recommendation, sign-in pages. |
 | `Button` | Button | Variants `primary` (teal, one per view), `secondary`, `quiet`, `danger` (confirms something destructive, in dialogs), `danger-outline` (offers it); `block` for full width; 44px, `size="small"` 36px (44px on touch screens) for actions in cards and lists. |
 | `Card` | Settings section | Surface, border, 16px radius, 24px padding; title in h3 size with an optional `aside` (tag or small button) on the right. Rendered as a labelled `section`. |
@@ -54,9 +61,24 @@ over a side panel).
 A table frame that scrolls sideways needs `position: relative`, or absolutely positioned content inside it (the
 visually hidden header label) widens the page past a phone screen.
 
+Saving images (`features/saving-images/Saving.module.css`, not in `shared/ui`): the save popup is a `Dialog` with
+thumbnails, the rejected files in an `Alert`, the collections as radio rows in a framed list ("You are here" on the
+open collection, "+ New collection" turns into an inline name field) and the mode `SegmentedToggle` with a hint. The
+upload panel (upload-progress.html) is fixed at the bottom right, 400px (full width on phones, above everything but
+dialogs): title and summary, a total progress bar, one row per file (preview, name, progress or status, Retry, Open
+for duplicates), and "Cancel the rest" or "Skip" / "Save anyway" at the bottom; it can be collapsed while busy and
+closes itself 5 s after everything was saved. The drop overlay (drop-files.html) darkens the page and shows a dashed
+teal frame with "Drop images to add them".
+
+The disk warning (disk-low.html, disk-full.html) is a full-width strip above the app shell: warning icon, bold title
+and text, a tinted background with a coloured line below (warning colour when space is low, danger when full),
+`role="alert"`, no close button. An "Add images" button that is off (`features/library`, `.addOff`) keeps its place,
+looks muted, stays focusable with `aria-disabled`, and shows the reason in a `role="tooltip"` box below it on hover
+and focus (right-aligned; left-aligned on phones).
+
 `Dialog` has `iconTone`: `warning` (default) or `danger` for destructive confirmations (delete an account).
 
-Still to build as features need them: Checkbox. Build each to match the PRD mockup of the screen
+Still to build as features need them. Build each to match the PRD mockup of the screen
 that needs it, add it to this table and export it from `src/shared/ui/index.ts`.
 
 ## Forms

@@ -1,0 +1,871 @@
+# Endpoints owned by the content context: saving images (CORE-IMG-*), the library (CORE-LIB-*), collections
+# (CORE-COL-*) and the item view (CORE-ITEM-*). Every operation needs a signed-in user and works on that user's own
+# content only: someone else's item or collection is answered exactly like one that does not exist (404).
+openapi: 3.0.3
+info:
+  title: Magnest API - content
+  version: 1.0.0
+paths:
+  /api/v1/images:
+    post:
+      operationId: uploadImage
+      tags: [images]
+      summary: Save one image
+      description: |
+        One request per file; the body is the file itself. The server checks the content, not the name: JPEG,
+        PNG, GIF, WebP and AVIF are saved (CORE-IMG-4). The size limit (35 MB by default) is measured before
+        compression, the pixel limit (100 megapixels by default) is checked before the image is unpacked.
+
+        With `duplicates=hold` (the default), a file whose exact bytes the user already has in their library (not in
+        the trash) is not saved and not kept: the answer is 200 with `duplicateOf`. Send the same file again with
+        `duplicates=save` to save it anyway (CORE-IMG-7). Only the user's own library is compared.
+
+        Otherwise the image is saved (201 with `item`): as it is, or compressed to WebP (`mode=compressed`, longest
+        side at most 2560 px, metadata kept; animated images and images that would get larger stay as they are,
+        CORE-IMG-3). It goes into the collection `collectionId`, or into none (Unsorted).
+
+        Error codes: `storage.image-unsupported`, `storage.image-heic` (save it as JPEG first),
+        `storage.image-too-large`, `storage.image-too-many-pixels`, `storage.image-unreadable` (422),
+        `storage.disk-full` (409, CORE-IMG-12), `content.collection-not-found` (404), `content.file-name-invalid`
+        (400: longer than 255 characters).
+      parameters:
+        - name: mode
+          in: query
+          required: true
+          description: Save the file as it is, or compressed (CORE-IMG-3).
+          schema:
+            $ref: '#/components/schemas/SaveMode'
+        - name: collectionId
+          in: query
+          required: false
+          description: The user's collection to put the image into; left out for Unsorted.
+          schema:
+            type: string
+            format: uuid
+        - name: duplicates
+          in: query
+          required: false
+          description: What to do with a file the user already has; `hold` when left out.
+          schema:
+            $ref: '#/components/schemas/DuplicateHandling'
+        - name: fileName
+          in: query
+          required: false
+          description: |
+            The name of the file on the user's device, kept as a detail (CORE-IMG-10) and used for downloads
+            without a title. At most 255 characters; folders and control characters are removed.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: The image was saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadResult'
+        '200':
+          description: The user already has this file; nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadResult'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/images/limits:
+    get:
+      operationId: getImageLimits
+      tags: [images]
+      summary: The limits for one image
+      description: |
+        The limits the admin set in the settings file (CORE-IMG-4), so that the save popup can name files that are
+        too large before anything is uploaded (CORE-IMG-5). The server checks them again for every upload.
+      responses:
+        '200':
+          description: The limits as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageLimits'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/images/disk-space:
+    get:
+      operationId: getDiskSpace
+      tags: [images]
+      summary: Whether there is room for new images
+      description: |
+        Free disk space of the media files and, when the server can see it, of the database (CORE-IMG-11, 12). The
+        web app asks every minute and warns on every page: `low` is less than 10 GB or 10 % free (whichever is
+        smaller), `full` less than 1 GB, and then uploads are refused with `storage.disk-full`. Only admins get the
+        numbers. Measured on every request.
+      responses:
+        '200':
+          description: The state of the disk with the least room.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiskSpace'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/library/items:
+    get:
+      operationId: listLibrary
+      tags: [library]
+      summary: All images of the user, newest first
+      description: |
+        Every image in the user's library that is not in the trash, whether or not it is in a collection
+        (CORE-LIB-1). Sorted by the date it was saved, newest first, then by `id`. Loaded in parts, see
+        [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      parameters:
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GridImagePage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/library/unsorted/items:
+    get:
+      operationId: listUnsorted
+      tags: [library]
+      summary: Images in no collection, newest first
+      description: |
+        Every image of the user that is in no collection (collections in the trash do not count), CORE-COL-8.
+        Sorted like the library: date saved, newest first, then `id`. Loaded in parts.
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      parameters:
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GridImagePage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/library/counts:
+    get:
+      operationId: countLibrary
+      tags: [library]
+      summary: How many images the library and Unsorted hold
+      description: For the page titles of the library and Unsorted, and the Unsorted entry of the collections list.
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryCounts'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections:
+    get:
+      operationId: listCollections
+      tags: [collections]
+      summary: The user's collections, with their newest images
+      description: |
+        Every collection of the user that is not in the trash (CORE-COL-1), the one with the newest addition first;
+        an empty collection counts by the date it was created. Then by `id`. Unsorted is not in this list (see
+        `countLibrary` and `listUnsorted`). Each entry has its number of images and up to six of its newest
+        images. Loaded in parts. Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      parameters:
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionPage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    post:
+      operationId: createCollection
+      tags: [collections]
+      summary: Create a collection
+      description: |
+        A new, empty collection (CORE-COL-2). The name is required, at most 100 characters, spaces around it are
+        removed; the user cannot have two collections with the same name, ignoring upper and lower case and
+        collections in the trash; "Unsorted" and "Magpie" cannot be used (CORE-COL-3).
+        Error codes: `content.collection-name-invalid` (422: empty or too long),
+        `content.collection-name-reserved` (422), `content.collection-name-taken` (409),
+        `content.collection-description-invalid` (422: longer than 2000 characters).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectionDetails'
+      responses:
+        '201':
+          description: The new collection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collection'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}:
+    get:
+      operationId: getCollection
+      tags: [collections]
+      summary: One collection
+      description: 'For the page of a collection (CORE-COL-4). Error code: `content.collection-not-found` (404).'
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '200':
+          description: The collection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collection'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    put:
+      operationId: updateCollection
+      tags: [collections]
+      summary: Rename a collection or change its description
+      description: |
+        CORE-COL-5. The rules for names apply; changing only upper and lower case is possible. Error codes: those
+        of `createCollection` and `content.collection-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectionDetails'
+      responses:
+        '200':
+          description: The changed collection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collection'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    delete:
+      operationId: trashCollection
+      tags: [collections]
+      summary: Move a collection to the trash
+      description: |
+        CORE-COL-7. The images stay in the library and in their other collections. The collection disappears at
+        once and is removed for good after 30 days. Error code: `content.collection-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '204':
+          description: In the trash.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/restore:
+    post:
+      operationId: restoreCollection
+      tags: [collections]
+      summary: Take a collection out of the trash again
+      description: |
+        "Undo" after moving a collection to the trash (CORE-TRASH-1, CORE-COL-7): it is back with its images. If the
+        user has meanwhile given its name to another collection, it gets the first free number, such as
+        "Autumn palette 2". Error code: `content.collection-not-found` (404: not the user's or not in the trash).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '200':
+          description: The collection as it is now, possibly with a numbered name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collection'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/items:
+    get:
+      operationId: listCollectionItems
+      tags: [collections]
+      summary: Images of a collection, newest addition first
+      description: |
+        CORE-COL-4: sorted by the date the image was added to the collection, newest first, then by `id`. Loaded in
+        parts. Error codes: `content.collection-not-found` (404), `paging.limit-invalid`, `paging.cursor-invalid`
+        (400).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GridImagePage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    post:
+      operationId: addToCollection
+      tags: [collections]
+      summary: Put images into a collection
+      description: |
+        Adds the images to the collection (CORE-LIB-4, CORE-ITEM-4); images already in it stay where they are. It
+        never takes them out of other collections. `addedAt` puts an image back at its old place, for "Undo" after
+        removing it (CORE-COL-6); it cannot be in the future. At most 500 images at once. Error codes:
+        `content.collection-not-found`, `content.item-not-found` (404: an image that is not the user's or is in the
+        trash), `content.too-many-items` (422).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectionAdditions'
+      responses:
+        '204':
+          description: In the collection.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/items/removal:
+    post:
+      operationId: removeFromCollection
+      tags: [collections]
+      summary: Take images out of a collection
+      description: |
+        CORE-COL-6. The images stay in the library and in their other collections; one that is then in no
+        collection appears in Unsorted. Answers when each image had been added, so that "Undo" can put it back
+        with `addToCollection`. Images that are not in the collection are ignored. At most 500 at once.
+        Error codes: `content.collection-not-found` (404), `content.too-many-items` (422).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIds'
+      responses:
+        '200':
+          description: What was taken out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionRemovals'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/{itemId}:
+    get:
+      operationId: getItem
+      tags: [items]
+      summary: One image, for the item view
+      description: |
+        The image with its details and collections (CORE-ITEM-1, 4, 5). With `in`, also the previous and the next
+        image in that grid's order (CORE-ITEM-2): `library`, `unsorted`, or `collection` together with
+        `collectionId`. An image that does not exist, is in the trash or belongs to someone else is answered the
+        same way: `content.item-not-found` (404). `content.collection-not-found` (404) for an unknown
+        `collectionId`.
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+        - name: in
+          in: query
+          required: false
+          description: The grid the user came from; no neighbours when left out.
+          schema:
+            $ref: '#/components/schemas/GridContext'
+        - name: collectionId
+          in: query
+          required: false
+          description: The collection, when `in=collection`.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The image.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemDetail'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/{itemId}/details:
+    put:
+      operationId: updateItemDetails
+      tags: [items]
+      summary: Change the title and the description of an image
+      description: |
+        CORE-ITEM-3. Both are optional: empty or only spaces means none. Title at most 200 characters,
+        description at most 2000; spaces around them are removed. Error codes: `content.item-not-found` (404),
+        `content.title-invalid`, `content.description-invalid` (422).
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemDetailsUpdate'
+      responses:
+        '200':
+          description: The changed image.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemDetail'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/trash:
+    post:
+      operationId: trashItems
+      tags: [items]
+      summary: Move images to the trash
+      description: |
+        CORE-ITEM-7, CORE-LIB-3, 4. The images disappear from the library and all collections at once; they are
+        removed for good after 30 days. Images that are not the user's or are already in the trash are ignored.
+        At most 500 at once. Error code: `content.too-many-items` (422).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIds'
+      responses:
+        '204':
+          description: In the trash.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/restore:
+    post:
+      operationId: restoreItems
+      tags: [items]
+      summary: Take images out of the trash again
+      description: |
+        "Undo" after moving images to the trash (CORE-TRASH-1): they are back in the library and in their collections,
+        exactly where they were. Images that are not the user's or not in the trash are ignored. At most 500 at once.
+        Error code: `content.too-many-items` (422).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIds'
+      responses:
+        '204':
+          description: Back from the trash.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/collection-count:
+    post:
+      operationId: countItemsInCollections
+      tags: [items]
+      summary: How many of these images are in collections
+      description: |
+        For the question before moving selected images to the trash (CORE-LIB-4). Images that are not the user's
+        are not counted. At most 500 at once. Error code: `content.too-many-items` (422).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIds'
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemsInCollections'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/{itemId}/file:
+    get:
+      operationId: getItemFile
+      tags: [items]
+      summary: The stored file
+      description: |
+        The file as it is stored, to show it large (CORE-ITEM-1). Never changes, so the browser may keep it
+        (`Cache-Control: private, max-age=31536000, immutable`). Error code: `content.item-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+      responses:
+        '200':
+          description: The file.
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/{itemId}/preview/{size}:
+    get:
+      operationId: getItemPreview
+      tags: [items]
+      summary: A preview of the image
+      description: |
+        WebP, 400 (`small`) or 1200 (`medium`) pixels wide, never enlarged, turned the right way up, the first
+        frame of an animated image (CORE-IMG-8). `animated`: a moving 400 px preview of an animated GIF or WebP
+        (CORE-IMG-9; 404 for other images). Cached like the file. Error codes: `content.item-not-found`,
+        `content.preview-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+        - name: size
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/PreviewSize'
+      responses:
+        '200':
+          description: The preview.
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/{itemId}/download:
+    get:
+      operationId: downloadItem
+      tags: [items]
+      summary: Download the image
+      description: |
+        CORE-ITEM-6. `original`: the file as it is stored; `jpeg` or `png`: converted (the first frame of an
+        animated image, which is why the web app offers only `original` for those). Sent as an attachment named
+        after the title, else the name it was uploaded with, else the date it was saved. Error code:
+        `content.item-not-found` (404).
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+        - name: format
+          in: query
+          required: false
+          description: '`original` when left out.'
+          schema:
+            $ref: '#/components/schemas/DownloadFormat'
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+components:
+  parameters:
+    CollectionIdPath:
+      name: collectionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ItemIdPath:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ImageLimits:
+      type: object
+      description: The limits for one image (CORE-IMG-4).
+      required: [maxFileSize, maxPixels]
+      properties:
+        maxFileSize:
+          type: integer
+          format: int64
+          description: Bytes, measured before compression.
+        maxPixels:
+          type: integer
+          format: int64
+          description: Pixels of one frame (width × height).
+    DiskSpace:
+      type: object
+      description: Room for new images (CORE-IMG-11, 12).
+      required: [state]
+      properties:
+        state:
+          $ref: '#/components/schemas/DiskState'
+        freeBytes:
+          type: integer
+          format: int64
+          description: Free bytes on the disk with the least room. Admins only.
+        totalBytes:
+          type: integer
+          format: int64
+          description: Size of that disk. Admins only.
+    DiskState:
+      type: string
+      description: '`ok`; `low`: users are warned; `full`: saving is off.'
+      enum: [ok, low, full]
+    SaveMode:
+      type: string
+      description: '`original`: the file exactly as it is; `compressed`: high-quality WebP, at most 2560 px.'
+      enum: [original, compressed]
+    DuplicateHandling:
+      type: string
+      description: '`hold`: answer with the image the user already has; `save`: save it anyway.'
+      enum: [hold, save]
+    ImageFormat:
+      type: string
+      description: Format of the stored file.
+      enum: [jpeg, png, gif, webp, avif]
+    PreviewSize:
+      type: string
+      enum: [small, medium, animated]
+    DownloadFormat:
+      type: string
+      enum: [original, jpeg, png]
+    GridContext:
+      type: string
+      description: The grid an item was opened from.
+      enum: [library, unsorted, collection]
+    ImageUploadResult:
+      type: object
+      description: Exactly one of `item` (saved, 201) and `duplicateOf` (not saved, 200).
+      properties:
+        item:
+          $ref: '#/components/schemas/GridImage'
+        duplicateOf:
+          $ref: '#/components/schemas/DuplicateOf'
+    DuplicateOf:
+      type: object
+      description: The image the user already has with exactly the same file (CORE-IMG-7).
+      required: [itemId, savedAt]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        savedAt:
+          type: string
+          format: date-time
+    GridImagePage:
+      type: object
+      description: A part of a grid of images.
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GridImage'
+        nextCursor:
+          $ref: '../common/paging.yaml#/components/schemas/NextCursor'
+    GridImage:
+      type: object
+      description: |
+        An image in a grid, with everything the grid needs before the preview arrives (CORE-IMG-8). Previews:
+        `/api/v1/items/{id}/preview/small` and `medium`; `animated` when `animated` is true and `animatedPreview`.
+      required: [id, width, height, format, animated, animatedPreview, savedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          nullable: true
+          description: The title, if the user gave one; for the image's text alternative.
+        width:
+          type: integer
+          format: int32
+          description: Width in pixels as the image is shown (a turned camera photo has width and height swapped).
+        height:
+          type: integer
+          format: int32
+          description: Height in pixels as the image is shown.
+        format:
+          $ref: '#/components/schemas/ImageFormat'
+        animated:
+          type: boolean
+          description: 'An animated image (CORE-IMG-9): still in the grid, with a label, moving on hover.'
+        animatedPreview:
+          type: boolean
+          description: There is a moving preview (animated GIF and WebP); other animations move only in the item view.
+        savedAt:
+          type: string
+          format: date-time
+        addedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it was added to the collection, in a collection's grid only.
+    LibraryCounts:
+      type: object
+      required: [images, unsorted]
+      properties:
+        images:
+          type: integer
+          format: int64
+          description: Images in the library, not in the trash.
+        unsorted:
+          type: integer
+          format: int64
+          description: Of those, the images in no collection.
+    CollectionPage:
+      type: object
+      description: A part of the list of collections.
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Collection'
+        nextCursor:
+          $ref: '../common/paging.yaml#/components/schemas/NextCursor'
+    Collection:
+      type: object
+      required: [id, name, imageCount, newestImages, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        imageCount:
+          type: integer
+          format: int64
+          description: Images in the collection, not counting those in the trash.
+        newestImages:
+          type: array
+          description: Up to six of the newest images, newest first, for the covers and entries (CORE-COL-1).
+          items:
+            $ref: '#/components/schemas/GridImage'
+        createdAt:
+          type: string
+          format: date-time
+    CollectionDetails:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 1 to 100 characters after removing spaces around it.
+        description:
+          type: string
+          nullable: true
+          description: Optional, at most 2000 characters; empty means none.
+    CollectionAdditions:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: 1 to 500 images.
+          items:
+            $ref: '#/components/schemas/CollectionAddition'
+    CollectionAddition:
+      type: object
+      required: [itemId]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        addedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Only for "Undo": the time it had been added before (from `removeFromCollection`).'
+    CollectionRemovals:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The images that were in the collection, with the time each had been added.
+          items:
+            $ref: '#/components/schemas/CollectionAddition'
+    ItemIds:
+      type: object
+      required: [itemIds]
+      properties:
+        itemIds:
+          type: array
+          description: 1 to 500 images.
+          items:
+            type: string
+            format: uuid
+    ItemsInCollections:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+          format: int32
+          description: How many of the images are in at least one collection.
+    ItemDetail:
+      type: object
+      description: One image with everything the item view shows (CORE-ITEM-1 to 5).
+      required: [image, size, collections]
+      properties:
+        image:
+          $ref: '#/components/schemas/GridImage'
+        description:
+          type: string
+          nullable: true
+        size:
+          type: integer
+          format: int64
+          description: Size of the stored file in bytes (a compressed image shows the compressed file).
+        fileName:
+          type: string
+          nullable: true
+          description: The name the file was uploaded with.
+        sourceUrl:
+          type: string
+          nullable: true
+          description: The page the image came from, if it was saved from one.
+        collections:
+          type: array
+          description: The user's collections the image is in, by name.
+          items:
+            $ref: '#/components/schemas/CollectionRef'
+        previousId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The image before this one in the grid of `in`; left out at the start or without `in`.
+        nextId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The image after this one in the grid of `in`; left out at the end or without `in`.
+    CollectionRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    ItemDetailsUpdate:
+      type: object
+      description: Both fields are sent every time; empty or null means none.
+      properties:
+        title:
+          type: string
+          nullable: true
+          description: At most 200 characters.
+        description:
+          type: string
+          nullable: true
+          description: At most 2000 characters.

@@ -17,6 +17,16 @@ services:
       MAGNEST_DB_PASSWORD: ${MAGNEST_DB_PASSWORD:-magnest}
       # Reverse proxy addresses (CORE-START-6). Empty: forwarded headers are ignored.
       MAGNEST_TRUSTED_PROXIES: ${MAGNEST_TRUSTED_PROXIES:-}
+      # Image limits (CORE-IMG-4).
+      MAGNEST_IMAGES_MAX_FILE_SIZE: ${MAGNEST_IMAGES_MAX_FILE_SIZE:-35MB}
+      MAGNEST_IMAGES_MAX_PIXELS: ${MAGNEST_IMAGES_MAX_PIXELS:-100000000}
+      # Disk space (CORE-IMG-11, 12): warn below LOW_SPACE or LOW_SPACE_PERCENT free, whichever is smaller; refuse new
+      # images below FULL_SPACE.
+      MAGNEST_STORAGE_LOW_SPACE: ${MAGNEST_STORAGE_LOW_SPACE:-10GB}
+      MAGNEST_STORAGE_LOW_SPACE_PERCENT: ${MAGNEST_STORAGE_LOW_SPACE_PERCENT:-10}
+      MAGNEST_STORAGE_FULL_SPACE: ${MAGNEST_STORAGE_FULL_SPACE:-1GB}
+      # The database's disk, mounted read-only below, so that its free space is watched too (CORE-IMG-11).
+      MAGNEST_STORAGE_DATABASE_DIR: /var/lib/magnest/db-disk
     ports:
       - "${MAGNEST_PORT:-8080}:8080"
     volumes:
@@ -24,6 +34,9 @@ services:
       - magnest-data:/var/lib/magnest/data
       # Media files. Set MAGNEST_MEDIA_DIR to a folder on a large disk; default is a Docker volume.
       - ${MAGNEST_MEDIA_DIR:-magnest-media}:/var/lib/magnest/media
+      # The database's volume, read-only: Magnest only measures its free space and cannot read the files
+      # (they belong to the postgres user).
+      - postgres-data:/var/lib/magnest/db-disk:ro
     networks:
       - frontend
       - backend

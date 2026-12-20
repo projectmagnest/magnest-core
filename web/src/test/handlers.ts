@@ -19,6 +19,16 @@ export const admin: Schemas['SignedInUser'] = {
   secureConnection: false,
 };
 
+/** Setup done, Robin signed in with a second factor: a quiet start for content pages. */
+export const imageLimits: Schemas['ImageLimits'] = { maxFileSize: 35_000_000, maxPixels: 100_000_000 };
+
+export function signedIn() {
+  fakeServer({
+    setup: { ...openHomeSetup, open: false },
+    user: { ...admin, secondFactorEnabled: true, secureConnection: true },
+  });
+}
+
 export const secondFactorOff: Schemas['SecondFactorStatus'] = { enabled: false, recoveryCodesLeft: 0 };
 
 export const secondFactorOn: Schemas['SecondFactorStatus'] = {
@@ -59,6 +69,12 @@ export function fakeServer({
     http.post('*/api/v1/auth/second-factor/setup', () => HttpResponse.json(totpSetup)),
     http.get('*/api/v1/setup', () => HttpResponse.json(setup)),
     http.get('*/api/v1/server/info', () => HttpResponse.json(info)),
+    // An empty library, the start page after signing in.
+    http.get('*/api/v1/library/counts', () => HttpResponse.json({ images: 0, unsorted: 0 })),
+    http.get('*/api/v1/library/items', () => HttpResponse.json({ items: [] })),
+    // The limits for one image, asked by every page of the app shell for the save popup.
+    http.get('*/api/v1/images/limits', () => HttpResponse.json(imageLimits)),
+    http.get('*/api/v1/images/disk-space', () => HttpResponse.json({ state: 'ok' })),
     http.get('*/api/v1/auth/session', () =>
       user ? HttpResponse.json(user) : HttpResponse.json(problem(401, 'request.http-401'), { status: 401 }),
     ),

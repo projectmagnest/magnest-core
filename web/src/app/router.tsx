@@ -1,6 +1,15 @@
 import { createBrowserRouter } from 'react-router';
 import { ProtectAccountPage, SetupGate, SetupPage } from '@/features/first-start';
-import { HomePage } from '@/features/home';
+import { CollectionPage, CollectionsPage, UnsortedPage } from '@/features/collections';
+import { ItemPage } from '@/features/item-view';
+import {
+  COLLECTION_PATH,
+  COLLECTIONS_PATH,
+  ITEM_PATH,
+  LIBRARY_PATH,
+  LibraryPage,
+  UNSORTED_PATH,
+} from '@/features/library';
 import {
   AccountNoticePage,
   CodeSignInPage,
@@ -56,7 +65,11 @@ export const routes = [
           {
             element: <AppShell />,
             children: [
-              { path: '/', element: <HomePage /> },
+              { path: LIBRARY_PATH, element: <LibraryPage /> },
+              { path: COLLECTIONS_PATH, element: <CollectionsPage /> },
+              { path: UNSORTED_PATH, element: <UnsortedPage /> },
+              { path: COLLECTION_PATH, element: <CollectionPage /> },
+              { path: ITEM_PATH, element: <ItemPage /> },
               { path: PROFILE_PATH, element: <ProfilePage /> },
               { path: SECURITY_PATH, element: <SecuritySettingsPage /> },
               { path: TURN_ON_PATH, element: <TurnOnSecondFactorPage /> },

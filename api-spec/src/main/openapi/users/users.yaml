@@ -345,6 +345,29 @@ paths:
                 $ref: '#/components/schemas/Profile'
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/users/me/image-save-mode:
+    put:
+      operationId: changeImageSaveMode
+      tags: [profile]
+      summary: Remember how I save images
+      description: |
+        Any signed-in user. The choice between saving images as they are and compressed, which the save popup
+        starts with next time (CORE-IMG-3). The web app sends it when the user saves with a changed choice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageSaveModeChange'
+      responses:
+        '200':
+          description: The profile as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/users/me/email:
     put:
       operationId: changeEmail
@@ -461,7 +484,7 @@ components:
     Profile:
       type: object
       description: Your own account's details (CORE-USER-11).
-      required: [username, displayName]
+      required: [username, displayName, imageSaveMode]
       properties:
         username:
           type: string
@@ -472,6 +495,8 @@ components:
           type: string
           nullable: true
           description: Left out (or null) when there is none.
+        imageSaveMode:
+          $ref: '../content/content.yaml#/components/schemas/SaveMode'
     ProfileUpdate:
       type: object
       required: [displayName]
@@ -479,6 +504,12 @@ components:
         displayName:
           type: string
           description: 1 to 100 characters, spaces around it are removed.
+    ImageSaveModeChange:
+      type: object
+      required: [imageSaveMode]
+      properties:
+        imageSaveMode:
+          $ref: '../content/content.yaml#/components/schemas/SaveMode'
     EmailChange:
       type: object
       required: [password]
