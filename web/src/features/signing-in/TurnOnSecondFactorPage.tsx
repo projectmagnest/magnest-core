@@ -90,11 +90,27 @@ export function TurnOnSecondFactorPage() {
     : errorCode === 'auth.wrong-code' && !waiting
       ? t('signIn.errors.wrongCode')
       : undefined;
-  const failed = status.isError || setup.isError || (confirm.isError && errorCode !== 'auth.wrong-code' && !waiting);
+  const unreadable = errorCode === 'auth.second-factor-unreadable';
+  const failed =
+    status.isError || setup.isError || (confirm.isError && errorCode !== 'auth.wrong-code' && !unreadable && !waiting);
+
+  function startAgain() {
+    confirm.reset();
+    setCode('');
+    void setup.refetch();
+  }
 
   return (
     <AppPage title={t('turnOn.title')} description={<p>{t('turnOn.description')}</p>}>
       {failed && <Alert tone="danger">{t('security.errors.generic')}</Alert>}
+      {unreadable && (
+        <Alert tone="danger">
+          {t('turnOn.setupUnreadable')}{' '}
+          <Button variant="quiet" size="small" onClick={startAgain}>
+            {t('turnOn.startAgain')}
+          </Button>
+        </Alert>
+      )}
       {waiting && <Alert tone="warning">{t('security.errors.tooMany', { count: secondsLeft })}</Alert>}
       <section className={styles['steps']} aria-label={t('turnOn.title')}>
         <div className={styles['stepHeader']}>

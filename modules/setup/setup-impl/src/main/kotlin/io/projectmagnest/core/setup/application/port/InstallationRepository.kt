@@ -1,6 +1,7 @@
 package io.projectmagnest.core.setup.application.port
 
 import io.projectmagnest.core.setup.domain.Installation
+import io.projectmagnest.core.setup.domain.SecretKeyCheck
 import java.time.Instant
 
 /** Stores the single [Installation] row. */
@@ -17,4 +18,7 @@ interface InstallationRepository {
     fun lockForSetup(): Installation?
 
     fun markSetupCompleted(at: Instant)
+
+    /** Remembers which secret key belongs to this installation (CORE-START-1). */
+    fun saveSecretKeyCheck(check: SecretKeyCheck)
 }

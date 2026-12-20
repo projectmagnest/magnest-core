@@ -48,7 +48,9 @@ paths:
         passwords (CORE-AUTH-2). On success the session cookie is set.
 
         Error codes: `auth.wrong-code` (401), `auth.sign-in-expired` (401: no or an expired password step, start
-        again), `auth.too-many-attempts` (429), `auth.https-required` (403).
+        again), `auth.too-many-attempts` (429), `auth.https-required` (403),
+        `auth.second-factor-unreadable` (500: the server's secret key cannot open the stored app secret; a recovery
+        code still works, and an admin has to act).
       security: []
       requestBody:
         required: true
@@ -129,7 +131,8 @@ paths:
       description: |
         Turns the second factor on if the code from the app is right (CORE-AUTH-4) and returns 10 recovery codes,
         shown only this once (CORE-AUTH-6). Error codes: `auth.wrong-code` (422), `auth.no-second-factor-setup`
-        (409: start first), `auth.second-factor-already-on` (409), `auth.too-many-attempts` (429).
+        (409: start first), `auth.second-factor-already-on` (409), `auth.too-many-attempts` (429),
+        `auth.second-factor-unreadable` (500: the server's secret key cannot open the new secret; start again).
       requestBody:
         required: true
         content:
@@ -153,7 +156,8 @@ paths:
       description: |
         Needs the password and either a current code from the app or a recovery code (CORE-AUTH-4). The recovery
         codes stop working. Error codes: `auth.wrong-password` (422), `auth.wrong-code` (422),
-        `auth.second-factor-off` (409), `auth.too-many-attempts` (429).
+        `auth.second-factor-off` (409), `auth.too-many-attempts` (429),
+        `auth.second-factor-unreadable` (500: with an app code only; a recovery code still works).
       requestBody:
         required: true
         content:

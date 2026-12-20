@@ -39,15 +39,23 @@ class SetupModuleConfiguration {
     @Bean
     fun secretKeyStore(properties: SetupProperties): SecretKeyStore = FileSecretKeyStore(properties.dataDir)
 
-    /** Created (or read) while the server starts; a broken key file stops the start (CORE-START-1). */
+    /**
+     * Created (or read) while the server starts; a broken, missing or foreign key file stops the start (CORE-START-1).
+     * Needs the database: Spring Boot runs the migrations before jOOQ is used.
+     */
     @Bean
-    fun serverSecretKey(store: SecretKeyStore): ServerSecretKey = EnsureSecretKeyUseCase(store).execute()
+    fun serverSecretKey(
+        store: SecretKeyStore,
+        installations: InstallationRepository,
+        properties: SetupProperties,
+    ): ServerSecretKey = EnsureSecretKeyUseCase(store, installations, properties.replaceLostSecretKey).execute()
 
     @Bean
     fun recordFirstStartUseCase(
         repository: InstallationRepository,
         clock: Clock,
-    ) = RecordFirstStartUseCase(repository, clock)
+        serverSecretKey: ServerSecretKey,
+    ) = RecordFirstStartUseCase(repository, clock, serverSecretKey.check())
 
     @Bean
     fun getServerInfoUseCase(

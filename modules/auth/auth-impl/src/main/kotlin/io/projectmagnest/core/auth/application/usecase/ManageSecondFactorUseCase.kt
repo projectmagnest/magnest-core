@@ -67,7 +67,7 @@ open class ManageSecondFactorUseCase(
         var step: Long? = null
         val right =
             attempts.attempt(LoginKey.forSecondFactor(userId), clientAddress) {
-                step = Totp.matchingStep(cipher.decrypt(pending.encryptedSecret), code, now, null)
+                step = Totp.matchingStep(cipher.decryptSecondFactor(userId, pending.encryptedSecret), code, now, null)
                 step != null
             }
         if (!right) throw WrongCodeException()

@@ -10,7 +10,10 @@ import io.kotest.matchers.string.shouldContain
 import io.projectmagnest.core.auth.AuthComponentTest
 import io.projectmagnest.core.auth.AuthTestClient
 import io.projectmagnest.core.auth.AuthTestClient.Companion.appCode
+import io.projectmagnest.core.auth.AuthTestClient.Companion.decodeBase32
 import io.projectmagnest.core.auth.FakeUsersFacade
+import io.projectmagnest.core.auth.adapter.outbound.crypto.AesGcmSecretCipher
+import io.projectmagnest.core.auth.api.ServerKeys
 import io.projectmagnest.core.auth.domain.Totp
 import io.projectmagnest.core.users.api.Role
 import io.projectmagnest.core.users.api.UserId
@@ -164,6 +167,34 @@ class SecondFactorComponentTest(
             jsonPath("$.code") { value("auth.wrong-code") }
         }
         laptop.get("/api/v1/auth/session").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    @Tag("CORE-AUTH-5")
+    fun `an app secret stored under another server key gives a stable error, and a recovery code still signs in`() {
+        // given: the secret was stored while the server had another secret key
+        val (secret, codes) = turnOn()
+        val otherServer =
+            AesGcmSecretCipher(
+                object : ServerKeys {
+                    override fun derive(purpose: String) = ByteArray(32) { 7 }
+                },
+            )
+        dsl.execute("UPDATE auth.second_factor SET secret_encrypted = ?", otherServer.encrypt(decodeBase32(secret)))
+        val phone = AuthTestClient(mockMvc)
+        phone.signIn("robin", "secret")
+
+        // when
+        phone.post("/api/v1/auth/sign-in/second-factor", """{"code":"${appCode(secret)}"}""").andExpect {
+            // then: not a wrong code, and not counted as one
+            status { isInternalServerError() }
+            jsonPath("$.code") { value("auth.second-factor-unreadable") }
+        }
+        dsl.fetchCount(dsl.selectFrom("auth.failed_sign_in")) shouldBe 0
+        phone.post("/api/v1/auth/sign-in/recovery-code", """{"code":"${codes[0]}"}""").andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("signed-in") }
+        }
     }
 
     @Test

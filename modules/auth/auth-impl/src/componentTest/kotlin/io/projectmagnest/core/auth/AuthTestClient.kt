@@ -97,7 +97,8 @@ class AuthTestClient(
             step: Long = Totp.stepAt(Instant.now()),
         ): String = Totp.code(decodeBase32(base32Secret), step)
 
-        private fun decodeBase32(text: String): ByteArray {
+        /** The secret's bytes, as the authenticator app reads them from the Base32 text. */
+        fun decodeBase32(text: String): ByteArray {
             val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
             var buffer = 0
             var bits = 0

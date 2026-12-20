@@ -6,6 +6,7 @@ import io.projectmagnest.core.common.error.ForbiddenException
 import io.projectmagnest.core.common.error.MagnestException
 import io.projectmagnest.core.common.error.NotFoundException
 import io.projectmagnest.core.common.error.RuleViolationException
+import io.projectmagnest.core.common.error.ServerFaultException
 import io.projectmagnest.core.common.error.TooManyAttemptsException
 import io.projectmagnest.core.common.error.UnauthenticatedException
 import org.springframework.http.HttpHeaders
@@ -76,6 +77,7 @@ class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {
             is UnauthenticatedException -> HttpStatus.UNAUTHORIZED
             is ForbiddenException -> HttpStatus.FORBIDDEN
             is TooManyAttemptsException -> HttpStatus.TOO_MANY_REQUESTS
+            is ServerFaultException -> HttpStatus.INTERNAL_SERVER_ERROR
         }
 
     companion object {

@@ -131,4 +131,23 @@ describe('CodeSignInPage', () => {
 
     expect(await screen.findByText('This recovery code is not right, or it was used already.')).toBeInTheDocument();
   });
+
+  it('CORE-AUTH-5: when the server cannot check app codes, it says so and offers a recovery code', async () => {
+    fakeServer({ setup: completed });
+    answerCode('/api/v1/auth/sign-in/second-factor', () =>
+      HttpResponse.json(problem(500, 'auth.second-factor-unreadable'), { status: 500 }),
+    );
+    const { router } = renderApp('/sign-in/second-factor');
+
+    await userEvent.type(await screen.findByLabelText('Code'), '123456');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Codes from your authenticator app cannot be checked on this server at the moment. Sign in with a recovery code, or ask your admin to turn off your second factor.',
+    );
+    expect(screen.queryByText('Signing in did not work. Try again in a moment.')).not.toBeInTheDocument();
+    await userEvent.click(within(alert).getByRole('link', { name: 'Use a recovery code' }));
+
+    expect(router.state.location.pathname).toBe('/sign-in/recovery-code');
+  });
 });

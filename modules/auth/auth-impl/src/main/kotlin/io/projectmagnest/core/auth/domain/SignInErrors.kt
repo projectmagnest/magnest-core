@@ -4,6 +4,7 @@ import io.projectmagnest.core.common.error.ConflictException
 import io.projectmagnest.core.common.error.ForbiddenException
 import io.projectmagnest.core.common.error.NotFoundException
 import io.projectmagnest.core.common.error.RuleViolationException
+import io.projectmagnest.core.common.error.ServerFaultException
 import io.projectmagnest.core.common.error.TooManyAttemptsException
 import io.projectmagnest.core.common.error.UnauthenticatedException
 import java.time.Duration
@@ -45,3 +46,16 @@ class SecondFactorOffException : ConflictException("auth.second-factor-off", "Th
 
 /** No such device of this user (CORE-AUTH-8); other users' devices look the same as missing ones. */
 class DeviceNotFoundException : NotFoundException("auth.device-not-found", "No such device.")
+
+/**
+ * The stored authenticator app secret cannot be decrypted: the server's secret key is not the one it was stored
+ * with, or the value was changed. Not the user's fault, so not counted as a wrong code. Recovery codes still work,
+ * and an admin can turn the second factor off (CORE-USER-8, CORE-AUTH-12).
+ */
+class SecondFactorUnreadableException(
+    cause: Throwable,
+) : ServerFaultException(
+        "auth.second-factor-unreadable",
+        "The authenticator app secret cannot be read with this server's secret key.",
+        cause,
+    )

@@ -11,7 +11,7 @@ import { useSecondsLeft, waitUnit } from '@/shared/lib';
 import styles from './SigningIn.module.css';
 
 /** Errors shown at their place; anything else gets the generic message. */
-const HANDLED = ['auth.wrong-code', 'auth.sign-in-expired', 'auth.too-many-attempts'];
+const HANDLED = ['auth.wrong-code', 'auth.sign-in-expired', 'auth.too-many-attempts', 'auth.second-factor-unreadable'];
 
 /**
  * The step after a right password when the second factor is on: a code from the authenticator app (CORE-AUTH-5) or,
@@ -75,6 +75,14 @@ export function CodeSignInPage({ method }: { method: CodeMethod }) {
           {t('signIn.errors.expired')}{' '}
           <Link to={SIGN_IN_PATH} state={state} className={styles['link']}>
             {t('signIn.secondFactor.backToSignIn')}
+          </Link>
+        </Alert>
+      )}
+      {error === 'auth.second-factor-unreadable' && (
+        <Alert tone="danger">
+          {t('signIn.errors.appCodeUnreadable')}{' '}
+          <Link to={RECOVERY_CODE_PATH} state={state} className={styles['link']}>
+            {t('signIn.secondFactor.useRecoveryCode')}
           </Link>
         </Alert>
       )}

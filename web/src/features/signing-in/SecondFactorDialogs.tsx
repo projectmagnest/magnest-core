@@ -95,9 +95,16 @@ export function TurnOffDialog({ onClose, onDone }: { onClose: () => void; onDone
           }}
         />
         {wait.waiting && <Alert tone="warning">{t('security.errors.tooMany', { count: wait.secondsLeft })}</Alert>}
-        {shown && !['auth.wrong-password', 'auth.wrong-code', 'auth.too-many-attempts'].includes(shown) && (
-          <Alert tone="danger">{t('security.errors.generic')}</Alert>
+        {shown === 'auth.second-factor-unreadable' && (
+          <Alert tone="danger">{t('security.errors.appCodeUnreadable')}</Alert>
         )}
+        {shown &&
+          ![
+            'auth.wrong-password',
+            'auth.wrong-code',
+            'auth.too-many-attempts',
+            'auth.second-factor-unreadable',
+          ].includes(shown) && <Alert tone="danger">{t('security.errors.generic')}</Alert>}
         <div className={styles['dialogActions']}>
           <Button variant="quiet" onClick={onClose}>
             {t('turnOff.cancel')}

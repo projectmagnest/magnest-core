@@ -123,4 +123,27 @@ class SecondFactorIntegrationTest(
         ApiClient(port).post("/api/v1/auth/sign-in", """{"login":"robin","password":"new secret"}""").status shouldBe
             200
     }
+
+    @Test
+    @Tag("CORE-AUTH-5")
+    fun `an app secret the server's secret key cannot open gives a stable error code`() {
+        // given: the second factor is on, then its stored secret no longer fits the server's key
+        val secret = JsonPath.read<String>(laptop.post("/api/v1/auth/second-factor/setup", "").body, "$.secret")
+        laptop.post("/api/v1/auth/second-factor/confirm", """{"code":"${totpCode(secret, 0)}"}""").status shouldBe 200
+        dataSource.connection.use {
+            it.createStatement().execute(
+                "UPDATE auth.second_factor SET secret_encrypted = overlay(secret_encrypted placing '\\x00'::bytea from 20)",
+            )
+        }
+        val phone = ApiClient(port)
+        phone.post("/api/v1/auth/sign-in", SIGN_IN_ROBIN)
+
+        // when
+        val refused = phone.post("/api/v1/auth/sign-in/second-factor", """{"code":"${totpCode(secret, 1)}"}""")
+
+        // then
+        refused.status shouldBe 500
+        refused.body shouldContain "\"code\":\"auth.second-factor-unreadable\""
+        refused.shouldMatchContract("/api/v1/auth/sign-in/second-factor", Request.Method.POST)
+    }
 }

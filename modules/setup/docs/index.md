@@ -24,7 +24,7 @@ reverse-proxy rules. It also answers public questions about the server, such as 
 | --- | --- | --- |
 | Installation type | `domain/InstallationSettings`, `config/SetupModuleConfiguration` | [installation-type.md](installation-type.md) |
 | Installation record | `application/usecase/RecordFirstStartUseCase`, `adapter/inbound/startup/FirstStartRecorder`, `adapter/outbound/persistence/JooqInstallationRepository` | Written once on the first start; later starts keep it (CORE-START-1). |
-| Server secret key | `domain/ServerSecretKey`, `application/usecase/EnsureSecretKeyUseCase`, `adapter/outbound/file/FileSecretKeyStore` | [secret-key.md](secret-key.md) |
+| Server secret key | `domain/ServerSecretKey`, `domain/SecretKeyCheck`, `application/usecase/EnsureSecretKeyUseCase`, `adapter/outbound/file/FileSecretKeyStore`, `config/SecretKeyFailureAnalyzer`; column `setup.installation.secret_key_check` | [secret-key.md](secret-key.md) |
 | Derived keys for auth | `ServerSecretKey.derive`, `adapter/inbound/facade/SecretKeyServerKeys` (`auth-api` `ServerKeys`) | [secret-key.md](secret-key.md#derived-keys) |
 | First admin | `application/usecase/CompleteSetupUseCase`, `CheckSetupAccessUseCase`, `adapter/inbound/rest/SetupController` | [first-admin.md](first-admin.md) |
 | Setup code | `domain/SetupCode`, `platform:common` `throttle/FailedAttempts`, `CheckSetupAccessUseCase`, `adapter/outbound/memory/*` | [setup-code.md](setup-code.md) |
@@ -44,7 +44,7 @@ Postgres schema `setup`. Migrations in `setup-impl/src/main/resources/db/migrati
 
 | Table | Columns | Purpose |
 | --- | --- | --- |
-| `installation` | `singleton` (PK, always true), `id`, `first_started_at`, `setup_completed_at` | Exactly one row describing this installation. `setup_completed_at` set closes setup for good. |
+| `installation` | `singleton` (PK, always true), `id`, `first_started_at`, `setup_completed_at`, `secret_key_check` | Exactly one row describing this installation. `setup_completed_at` set closes setup for good. `secret_key_check` recognises the server secret key ([secret key](secret-key.md#behaviour)). |
 
 ## Endpoints
 

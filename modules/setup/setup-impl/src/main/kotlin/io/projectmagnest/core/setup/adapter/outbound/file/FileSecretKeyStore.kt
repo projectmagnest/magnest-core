@@ -18,6 +18,8 @@ class FileSecretKeyStore(
 ) : SecretKeyStore {
     val file: Path = dataDir.resolve(FILE_NAME)
 
+    override val location: String = file.toAbsolutePath().normalize().toString()
+
     override fun load(): ServerSecretKey? {
         if (!Files.exists(file)) return null
         val text =

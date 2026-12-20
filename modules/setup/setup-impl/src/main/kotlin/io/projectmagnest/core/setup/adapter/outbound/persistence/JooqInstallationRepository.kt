@@ -4,6 +4,7 @@ import io.projectmagnest.core.setup.adapter.outbound.persistence.jooq.tables.rec
 import io.projectmagnest.core.setup.adapter.outbound.persistence.jooq.tables.references.INSTALLATION
 import io.projectmagnest.core.setup.application.port.InstallationRepository
 import io.projectmagnest.core.setup.domain.Installation
+import io.projectmagnest.core.setup.domain.SecretKeyCheck
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
@@ -23,6 +24,7 @@ class JooqInstallationRepository(
             .insertInto(INSTALLATION)
             .set(INSTALLATION.ID, installation.id)
             .set(INSTALLATION.FIRST_STARTED_AT, installation.firstStartedAt.atOffset(ZoneOffset.UTC))
+            .set(INSTALLATION.SECRET_KEY_CHECK, installation.secretKeyCheck?.bytes())
             .onConflictDoNothing()
             .execute()
         return checkNotNull(find()) { "The installation row must exist after saving it" }
@@ -41,10 +43,16 @@ class JooqInstallationRepository(
         dsl.update(INSTALLATION).set(INSTALLATION.SETUP_COMPLETED_AT, at.atOffset(ZoneOffset.UTC)).execute()
     }
 
+    @Transactional
+    override fun saveSecretKeyCheck(check: SecretKeyCheck) {
+        dsl.update(INSTALLATION).set(INSTALLATION.SECRET_KEY_CHECK, check.bytes()).execute()
+    }
+
     private fun InstallationRecord.toDomain() =
         Installation(
             id = id,
             firstStartedAt = firstStartedAt.toInstant(),
             setupCompletedAt = setupCompletedAt?.toInstant(),
+            secretKeyCheck = secretKeyCheck?.let(::SecretKeyCheck),
         )
 }

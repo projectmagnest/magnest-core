@@ -117,6 +117,27 @@ describe('SecuritySettingsPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('CORE-AUTH-4: when the server cannot check app codes, turning off asks for a recovery code', async () => {
+    fakeServer({ setup: completed, user: admin, secondFactor: secondFactorOn });
+    answer('post', '/api/v1/auth/second-factor/turn-off', () =>
+      HttpResponse.json(problem(500, 'auth.second-factor-unreadable'), { status: 500 }),
+    );
+    renderApp('/settings/security');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Password'), 'secret');
+    await userEvent.type(within(dialog).getByLabelText('Code from your authenticator app'), '123 456');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+
+    expect(
+      await within(dialog).findByText(
+        'Codes from your authenticator app cannot be checked on this server at the moment. Use a recovery code instead.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('That did not work. Try again in a moment.')).not.toBeInTheDocument();
+  });
+
   it('CORE-AUTH-9: changes the password with the current one', async () => {
     fakeServer({ setup: completed, user: admin });
     const sent = answer('post', '/api/v1/auth/password', () => new HttpResponse(null, { status: 204 }));

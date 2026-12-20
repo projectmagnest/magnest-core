@@ -9,6 +9,7 @@ import io.projectmagnest.core.auth.domain.NoSecondFactorSetupException
 import io.projectmagnest.core.auth.domain.RecoveryCode
 import io.projectmagnest.core.auth.domain.SecondFactorAlreadyOnException
 import io.projectmagnest.core.auth.domain.SecondFactorOffException
+import io.projectmagnest.core.auth.domain.SecondFactorUnreadableException
 import io.projectmagnest.core.auth.domain.SessionToken
 import io.projectmagnest.core.auth.domain.SignInExpiredException
 import io.projectmagnest.core.auth.domain.TooManySignInAttemptsException
@@ -226,6 +227,41 @@ class SecondFactorUseCasesTest {
         manage.turnOff(turnOff("secret", appCode = appCode()))
 
         manage.status(id).enabled shouldBe false
+    }
+
+    @Test
+    @Tag("CORE-AUTH-5")
+    fun `an unreadable app secret is a server fault, not a wrong code, and recovery codes still work`() {
+        // given: the server's secret key changed after the second factor was turned on
+        val codes = turnOn()
+        cipher.keyLost = true
+        val pending = signIn.execute(signInCommand()) as SignInResult.SecondFactorRequired
+
+        // when
+        val fault =
+            shouldThrow<SecondFactorUnreadableException> { completeSignIn.execute(complete(pending.token, appCode())) }
+
+        // then
+        fault.code shouldBe "auth.second-factor-unreadable"
+        failedSignIns.rows shouldBe emptyMap()
+        completeSignIn
+            .execute(complete(pending.token, codes[0], CompleteSignInCommand.Method.RECOVERY))
+            .user shouldBe robin
+    }
+
+    @Test
+    @Tag("CORE-AUTH-4")
+    fun `confirming a new app secret the server key cannot read is a server fault, and starting again helps`() {
+        // given
+        manage.start(id, "robin")
+        cipher.keyLost = true
+
+        // then
+        shouldThrow<SecondFactorUnreadableException> { manage.confirm(id, appCode(), "10.0.0.1") }
+        failedSignIns.rows shouldBe emptyMap()
+        cipher.keyLost = false
+        manage.start(id, "robin")
+        manage.confirm(id, appCode(), "10.0.0.1").codes shouldHaveSize 10
     }
 
     /** Turns robin's second factor on and returns the recovery codes. */

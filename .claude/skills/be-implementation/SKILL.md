@@ -23,7 +23,9 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
    `./gradlew :modules:<context>:<context>-impl:generateJooq` (Docker must run).
 4. **Domain**: value objects and entities with their rules and invariants, in plain Kotlin. Business errors are
    subclasses of `NotFoundException` / `ConflictException` / `RuleViolationException` / `ForbiddenException` /
-   `TooManyAttemptsException` (429, with `retryAfter`) with a code `<context>.<error>` (`platform/common/docs/index.md`).
+   `TooManyAttemptsException` (429, with `retryAfter`) / `ServerFaultException` (500: the server's own state stops it
+   and an admin must act, e.g. `auth.second-factor-unreadable`; never for programming errors) with a code
+   `<context>.<error>` (`platform/common/docs/index.md`).
 5. **Ports**: interfaces in `application/port` for everything outside (repository, other contexts, clock,
    password hasher, file storage).
 6. **Use case**: `application/usecase/<Verb><Noun>UseCase` with `fun execute(command): Result`. Orchestrates
@@ -123,7 +125,11 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
   other accounts (e.g. "email taken") after it.
 - **Secrets at rest** (TOTP secrets and similar): encrypt with a key from `auth-api` `ServerKeys.derive("<context>.<purpose>")`
   (HKDF from the server's secret key file, provided by setup), never with the key file itself; add the purpose to
-  `modules/setup/docs/secret-key.md`. One-time codes and tokens are stored as hashes instead.
+  `modules/setup/docs/secret-key.md`. One-time codes and tokens are stored as hashes instead. The cipher port throws a
+  domain exception when a value cannot be decrypted (another key, or changed); the use case turns it into a
+  `ServerFaultException` with a code, logs an ERROR with ids only, does not count it as a wrong attempt, and the web
+  app tells the user what still works (auth's `SecondFactorSecrets.decryptSecondFactor`). The server refuses to start
+  with a key file that does not fit the database (setup's key check), so this is rare.
 - **One-time links and tokens** (reset links, later invitations): 32 random bytes, Base64url, only the SHA-256
   stored; use a link with one conditional `UPDATE … WHERE used_at IS NULL … RETURNING`; send tokens in request
   bodies, never in API paths (users' `LinkToken`, `JooqOneTimeLinkRepository`).

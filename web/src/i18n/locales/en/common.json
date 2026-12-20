@@ -85,7 +85,8 @@
       "wrongRecoveryCode": "This recovery code is not right, or it was used already.",
       "expired": "Signing in took too long. Enter your password again.",
       "codeRequired": "Enter the code.",
-      "recoveryCodeRequired": "Enter a recovery code."
+      "recoveryCodeRequired": "Enter a recovery code.",
+      "appCodeUnreadable": "Codes from your authenticator app cannot be checked on this server at the moment. Sign in with a recovery code, or ask your admin to turn off your second factor."
     },
     "secondFactor": {
       "title": "Enter your code",
@@ -170,6 +171,7 @@
       "wrongPassword": "This password is not right.",
       "wrongCode": "This code is not right.",
       "codeRequired": "Enter the code from the app, or a recovery code.",
+      "appCodeUnreadable": "Codes from your authenticator app cannot be checked on this server at the moment. Use a recovery code instead.",
       "tooMany_one": "Too many wrong attempts. Wait {{count}} second, then try again.",
       "tooMany_other": "Too many wrong attempts. Wait {{count}} seconds, then try again.",
       "generic": "That did not work. Try again in a moment."
@@ -190,7 +192,9 @@
     "cancel": "Cancel",
     "onlyAfterCode": "The second factor starts working only after a correct code.",
     "alreadyOn": "Your second factor is on already.",
-    "backToSecurity": "Back to security"
+    "backToSecurity": "Back to security",
+    "setupUnreadable": "This setup cannot be finished. Start again with a new code.",
+    "startAgain": "Start again"
   },
   "recoveryCodes": {
     "title": "Recovery codes",

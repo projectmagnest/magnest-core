@@ -71,3 +71,14 @@ open class TooManyAttemptsException(
     message: String,
     val retryAfter: Duration,
 ) : MagnestException(code, message)
+
+/**
+ * The request is fine, but the server cannot answer it because of its own state, e.g. a stored value that the
+ * server's secret key no longer opens. An admin has to act; the code tells the client what the user can still do.
+ * HTTP 500. Not for programming errors: those stay unhandled exceptions.
+ */
+open class ServerFaultException(
+    code: String,
+    message: String,
+    cause: Throwable? = null,
+) : MagnestException(code, message, cause)

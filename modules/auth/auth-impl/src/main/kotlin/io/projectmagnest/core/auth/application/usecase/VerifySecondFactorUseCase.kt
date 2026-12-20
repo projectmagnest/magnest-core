@@ -25,7 +25,12 @@ class VerifySecondFactorUseCase(
         val secondFactor = secondFactors.lock(userId)?.takeIf { it.enabled }
         val step =
             secondFactor?.let {
-                Totp.matchingStep(cipher.decrypt(it.encryptedSecret), typed, clock.instant(), it.lastUsedStep)
+                Totp.matchingStep(
+                    cipher.decryptSecondFactor(userId, it.encryptedSecret),
+                    typed,
+                    clock.instant(),
+                    it.lastUsedStep,
+                )
             }
         if (secondFactor != null && step != null) secondFactors.save(secondFactor.copy(lastUsedStep = step))
         return step != null

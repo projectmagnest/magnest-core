@@ -45,5 +45,8 @@ bin/
 .DS_Store
 /.claude/local-no-commit/
 
+### Files of the local server (app/docs/running-locally.md) ###
+/app/.local/
+
 ### Local settings for docker compose ###
 docker/.env

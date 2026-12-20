@@ -50,7 +50,7 @@ high as Magnest's limit, for example:
 
 | Volume | Mounted at | Content |
 | --- | --- | --- |
-| `magnest-data` | `/var/lib/magnest/data` | Server secret key and small files (system backup). |
+| `magnest-data` | `/var/lib/magnest/data` | Server secret key and small files (system backup). Keep it with `postgres-data`: without its key the server does not start ([secret key](../../modules/setup/docs/secret-key.md#behaviour)). |
 | `magnest-media` or `MAGNEST_MEDIA_DIR` | `/var/lib/magnest/media` | Media files (media backup). Point it at a large disk. |
 | `postgres-data` | `/var/lib/postgresql` | Database. |
 

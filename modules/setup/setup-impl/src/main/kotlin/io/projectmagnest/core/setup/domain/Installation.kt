@@ -8,11 +8,14 @@ import java.util.UUID
  *
  * @property setupCompletedAt when the first admin was created. From then on the setup page is closed for good
  *   (CORE-START-5).
+ * @property secretKeyCheck recognises the server's secret key (CORE-START-1); `null` only for installations recorded
+ *   before it existed, until their next start.
  */
 data class Installation(
     val id: UUID,
     val firstStartedAt: Instant,
     val setupCompletedAt: Instant? = null,
+    val secretKeyCheck: SecretKeyCheck? = null,
 ) {
     val isSetupOpen: Boolean get() = setupCompletedAt == null
 }

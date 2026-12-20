@@ -56,16 +56,18 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 }
 
 val devCompose = listOf(dockerExecutable(), "compose", "-f", "docker/compose.dev.yaml")
-val localDir = layout.buildDirectory.dir("local")
+// Outside build/: `clean` must not remove the secret key and media files while the database keeps their rows.
+val localDir = layout.projectDirectory.dir(".local")
+val oldLocalDir = layout.buildDirectory.dir("local") // used before; removed by localReset too
 
 val localReset =
     tasks.register<Exec>("localReset") {
         group = "local"
-        description = "Removes the local database and app/build/local: the next run is a first start."
+        description = "Removes the local database and app/.local: the next run is a first start."
         workingDir = rootDir
         commandLine(devCompose + listOf("down", "-v"))
-        val dir = localDir.get().asFile
-        doLast { dir.deleteRecursively() }
+        val dirs = listOf(localDir.asFile, oldLocalDir.get().asFile)
+        doLast { dirs.forEach { it.deleteRecursively() } }
     }
 
 tasks.register<Exec>("localDbUp") {
@@ -89,7 +91,7 @@ tasks.register<Exec>("localTlsCertificate") {
     group = "local"
     description = "Creates a self-signed certificate for https://localhost:8443 (profile local-https)."
     mustRunAfter(localReset)
-    val keystore = localDir.get().file("tls/localhost.p12").asFile
+    val keystore = localDir.file("tls/localhost.p12").asFile
     outputs.file(keystore)
     onlyIf { !keystore.exists() }
     doFirst { keystore.parentFile.mkdirs() }

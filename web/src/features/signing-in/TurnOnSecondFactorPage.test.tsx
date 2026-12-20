@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { admin, fakeServer, openHomeSetup, problem, secondFactorOn } from '@/test/handlers';
 import { renderApp } from '@/test/render';
 import { server } from '@/test/server';
@@ -79,5 +79,43 @@ describe('TurnOnSecondFactorPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
 
     expect(router.state.location.pathname).toBe('/settings/security');
+  });
+
+  it('CORE-AUTH-4: when the server cannot read the new secret, it offers to start again with a new one', async () => {
+    // given
+    fakeServer({ setup: completed, user: admin });
+    let setups = 0;
+    server.use(
+      http.post('*/api/v1/auth/second-factor/setup', () => {
+        setups += 1;
+        return HttpResponse.json({
+          secret: 'JBSWY3DPEHPK3PXP',
+          otpauthUri: 'otpauth://totp/Magnest:robin?secret=JBSWY3DPEHPK3PXP',
+        });
+      }),
+      http.post('*/api/v1/auth/second-factor/confirm', () =>
+        HttpResponse.json(problem(500, 'auth.second-factor-unreadable'), { status: 500 }),
+      ),
+    );
+    renderApp('/settings/security/second-factor');
+
+    // when
+    await screen.findByText('JBSW Y3DP EHPK 3PXP');
+    await userEvent.type(screen.getByLabelText('Code'), '123456');
+    await userEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+
+    // then
+    expect(await screen.findByText(/This setup cannot be finished/)).toBeInTheDocument();
+    expect(screen.queryByText('That did not work. Try again in a moment.')).not.toBeInTheDocument();
+
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Start again' }));
+
+    // then
+    await vi.waitFor(() => {
+      expect(setups).toBe(2);
+    });
+    expect(screen.queryByText(/This setup cannot be finished/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Code')).toHaveValue('');
   });
 });

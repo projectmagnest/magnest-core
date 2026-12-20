@@ -4,6 +4,7 @@ import io.kotest.matchers.shouldBe
 import io.projectmagnest.core.common.error.BadRequestException
 import io.projectmagnest.core.common.error.ConflictException
 import io.projectmagnest.core.common.error.NotFoundException
+import io.projectmagnest.core.common.error.ServerFaultException
 import io.projectmagnest.core.common.error.TooManyAttemptsException
 import io.projectmagnest.core.common.error.UnauthenticatedException
 import org.junit.jupiter.api.Test
@@ -40,6 +41,14 @@ class ProblemDetailsAdviceTest {
 
         response.statusCode.value() shouldBe 401
         response.body!!.properties?.get("code") shouldBe "auth.wrong-login"
+    }
+
+    @Test
+    fun `maps a server fault to 500 with its code`() {
+        val response = advice.handle(ServerFaultException("auth.second-factor-unreadable", "Cannot read"))
+
+        response.statusCode.value() shouldBe 500
+        response.body!!.properties?.get("code") shouldBe "auth.second-factor-unreadable"
     }
 
     @Test

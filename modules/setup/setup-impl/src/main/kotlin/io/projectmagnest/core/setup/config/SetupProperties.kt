@@ -9,9 +9,13 @@ import java.nio.file.Path
  * @property installationType `home` or `public`; required (MAGNEST_INSTALLATION_TYPE).
  * @property dataDir folder for the server's own small files, such as the secret key (MAGNEST_DATA_DIR). Part of
  *   the system backup. In Docker the `magnest-data` volume.
+ * @property replaceLostSecretKey (MAGNEST_REPLACE_LOST_SECRET_KEY) only for a secret key that is lost for good: lets
+ *   the server start with a new key (or the one in the data folder) although the database belongs to another one.
+ *   Values encrypted with the old key stay unreadable. Remove it after that start.
  */
 @ConfigurationProperties(prefix = "magnest")
 data class SetupProperties(
     val installationType: String? = null,
     val dataDir: Path = Path.of("/var/lib/magnest/data"),
+    val replaceLostSecretKey: Boolean = false,
 )

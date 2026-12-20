@@ -2,6 +2,7 @@ package io.projectmagnest.core.setup.application.usecase
 
 import io.kotest.matchers.shouldBe
 import io.projectmagnest.core.setup.domain.Installation
+import io.projectmagnest.core.setup.domain.ServerSecretKey
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -15,14 +16,15 @@ class RecordFirstStartUseCaseTest {
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
     private val repository = InMemoryInstallationRepository()
     private val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
+    private val check = ServerSecretKey.generate().check()
 
     @Test
-    fun `records the installation on the first start`() {
+    fun `records the installation on the first start, with the check of its secret key`() {
         // when
-        val installation = RecordFirstStartUseCase(repository, clock) { id }.execute()
+        val installation = RecordFirstStartUseCase(repository, clock, check) { id }.execute()
 
         // then
-        installation shouldBe Installation(id, now)
+        installation shouldBe Installation(id, now, secretKeyCheck = check)
         repository.find() shouldBe installation
     }
 
@@ -33,7 +35,7 @@ class RecordFirstStartUseCaseTest {
         repository.saveIfAbsent(first)
 
         // when
-        val installation = RecordFirstStartUseCase(repository, clock) { UUID.randomUUID() }.execute()
+        val installation = RecordFirstStartUseCase(repository, clock, check) { UUID.randomUUID() }.execute()
 
         // then
         installation shouldBe first

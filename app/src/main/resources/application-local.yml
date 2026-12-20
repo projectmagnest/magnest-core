@@ -1,12 +1,13 @@
 # Profile "local": a server started from the IDE or with ./gradlew :app:bootRun for testing on this machine.
-# Database from docker/compose.dev.yaml (./gradlew :app:localDbUp). Files under app/build/local (removed by
-# ./gradlew :app:localReset). See app/docs/running-locally.md. Never use this profile on a real server.
+# Database from docker/compose.dev.yaml (./gradlew :app:localDbUp). Files under app/.local (git-ignored, removed only
+# by ./gradlew :app:localReset): not under build/, so that ./gradlew clean keeps the secret key and the media files
+# that belong to the database. See app/docs/running-locally.md. Never use this profile on a real server.
 spring:
   datasource:
     url: ${MAGNEST_DB_URL:jdbc:postgresql://localhost:5433/magnest}
 
 magnest:
   installation-type: ${MAGNEST_INSTALLATION_TYPE:home}
-  data-dir: ${MAGNEST_DATA_DIR:build/local/data}
+  data-dir: ${MAGNEST_DATA_DIR:.local/data}
   storage:
-    media-dir: ${MAGNEST_STORAGE_MEDIA_DIR:build/local/media}
+    media-dir: ${MAGNEST_STORAGE_MEDIA_DIR:.local/media}

@@ -45,4 +45,15 @@ class ServerSecretKeyTest {
         key.derive("totp-secret") shouldNotBe key.bytes()
         key.derive("totp-secret") shouldNotBe ServerSecretKey.generate().derive("totp-secret")
     }
+
+    @Test
+    fun `the check recognises the same key, differs for another, and is neither the key nor a key in use`() {
+        val key = ServerSecretKey.generate()
+
+        key.check() shouldBe ServerSecretKey.decode(key.encoded()).check()
+        key.check() shouldNotBe ServerSecretKey.generate().check()
+        key.check().bytes() shouldNotBe key.bytes()
+        key.check().bytes() shouldNotBe key.derive("auth.totp-secret")
+        key.check().toString() shouldNotContain "="
+    }
 }

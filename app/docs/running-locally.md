@@ -29,8 +29,8 @@ configurations, so "Debug" works for the server as well.
 | Part | Detail |
 | --- | --- |
 | Database | `docker/compose.dev.yaml`, project `magnest-dev`: `postgres:18-alpine` on `127.0.0.1:5433` (only this machine; 5433 to avoid a local PostgreSQL), user, password and database `magnest`, volume for the data. |
-| Profile `local` | `app/src/main/resources/application-local.yml`: database on 5433, installation type `home`, data folder `app/build/local/data` (secret key), media folder `app/build/local/media`. Every value can still be overridden with the usual environment variables. |
-| Profile `local-https` | `application-local-https.yml`, used together with `local`: installation type `public`, port 8443, TLS from `app/build/local/tls/localhost.p12`. |
+| Profile `local` | `app/src/main/resources/application-local.yml`: database on 5433, installation type `home`, data folder `app/.local/data` (secret key), media folder `app/.local/media`. Every value can still be overridden with the usual environment variables. |
+| Profile `local-https` | `application-local-https.yml`, used together with `local`: installation type `public`, port 8443, TLS from `app/.local/tls/localhost.p12`. |
 | Certificate | `:app:localTlsCertificate` creates a self-signed certificate for `localhost` and `127.0.0.1` with `keytool` (valid 10 years; only if missing). Browsers warn once; accept it for localhost. |
 | Profiles for `bootRun` | `-Pmagnest.profiles=...` sets `spring.profiles.active`. |
 
@@ -45,11 +45,19 @@ configurations, so "Debug" works for the server as well.
 3. **Public over plain HTTP**: run the home configuration with the environment variable
    `MAGNEST_INSTALLATION_TYPE=public`. http://localhost:8080 then shows "Open this server over HTTPS" and the
    setup endpoint answers 403 (CORE-START-6). (http://localhost:8443 itself only speaks TLS and answers 400.)
-4. Run **Magnest local reset** to start over: it removes the database volume and `app/build/local` (secret key,
+4. Run **Magnest local reset** to start over: it removes the database volume and `app/.local` (secret key,
    media, certificate).
 
 The installation type is a setting, not stored in the database, so one local database can be started as home or
 public; setup stays closed once an admin exists.
+
+## Why `app/.local` and not `app/build`
+
+The database lives in a Docker volume, which `./gradlew clean` does not touch. The secret key and the media files
+belong to that database, so they live in `app/.local` (git-ignored), which only **Magnest local reset** removes.
+Under `build/` a `clean` (the final gate runs one) used to remove the key and the media files while the database kept
+users, second factor secrets and item rows: the key was then created again, and signing in with an authenticator code
+failed. Old `app/build/local` folders are removed by local reset too.
 
 ## Troubleshooting
 
@@ -61,6 +69,7 @@ public; setup stays closed once an admin exists.
 | Port 8080 or 5433 already in use | Stop the other process, or set `SERVER_PORT` / `MAGNEST_DEV_DB_PORT` + `MAGNEST_DB_URL`. |
 | The browser warns about the certificate on 8443 | Expected for the self-signed certificate; accept it for localhost. |
 | Setup page does not appear any more | Setup is done for this database. Run **Magnest local reset** to start over. |
+| The server does not start: "The secret key file … is missing" or "… does not belong to installation …" | The database (Docker volume) and `app/.local/data/secret.key` no longer belong together, e.g. after deleting `app/.local` by hand. Run **Magnest local reset** to start over (see [secret key](../../modules/setup/docs/secret-key.md#behaviour)). |
 
 ## Ports
 

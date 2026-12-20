@@ -15,6 +15,6 @@ spring:
       jks:
         magnest-local:
           keystore:
-            location: file:build/local/tls/localhost.p12
+            location: file:.local/tls/localhost.p12
             password: magnest-local
             type: PKCS12

@@ -29,8 +29,24 @@ the ciphertext). Its key is derived from the server's secret key file (CORE-STAR
 `auth.totp-secret`, through `auth-api` `ServerKeys`, which setup provides (`SecretKeyServerKeys`, HKDF-SHA256 in
 `ServerSecretKey.derive`; see [setup's secret key](../../../modules/setup/docs/secret-key.md)). It lives in `auth-api` and not in
 `setup-api` for the same reason as [`HttpsRequirement`](signing-in.md#why-httpsrequirement-lives-in-auth-api). A copy
-of the database without the key file does not reveal the secrets; losing the key file means every second factor
-has to be added again.
+of the database without the key file does not reveal the secrets. The server refuses to start with a missing key
+file or one from another server ([setup's secret key](../../../modules/setup/docs/secret-key.md#behaviour)), so in
+practice the secrets stay readable.
+
+### When a secret cannot be read
+
+If a stored secret still does not fit the current key (an admin told the server to [replace a lost
+key](../../../modules/setup/docs/secret-key.md#a-key-lost-for-good), or the value was changed in the database),
+`AesGcmSecretCipher.decrypt` throws `domain/UnreadableSecretException` (GCM's tag check fails). The use cases turn it
+into `500 auth.second-factor-unreadable` (`SecondFactorUnreadableException`, a `ServerFaultException`) through
+`application/usecase/SecondFactorSecrets.decryptSecondFactor`, which also logs an ERROR with the user id for the admin.
+It is not the user's fault, so it is **not** counted as a wrong code. Where it can happen:
+
+| Request | What the user can do (web app text) |
+| --- | --- |
+| Sign in with an app code | Sign in with a recovery code (hashed, not encrypted: still works), or ask the admin to turn the second factor off (CORE-USER-8; an admin uses the server command, CORE-AUTH-12). Then add it again. |
+| Turn off with an app code | Use a recovery code instead. |
+| Confirm a new secret | Start again: a new secret is encrypted with the current key. |
 
 ## Turning it on
 
@@ -38,6 +54,7 @@ has to be added again.
    nothing yet; starting again replaces it. `409 auth.second-factor-already-on` if it is on.
 2. `POST /api/v1/auth/second-factor/confirm {code}`: a right code sets `enabled_at` (CORE-AUTH-4) and creates 10
    recovery codes, returned this once. Wrong: `422 auth.wrong-code`, counted (`second-factor:<id>`).
+   `500 auth.second-factor-unreadable` if the new secret cannot be read ([below](#when-a-secret-cannot-be-read)).
 
 Both answers carry `Cache-Control: no-store`.
 
@@ -56,7 +73,7 @@ spaces) is stored in `auth.recovery_code`; using one is a single conditional `UP
 
 `POST /api/v1/auth/second-factor/turn-off {password, code | recoveryCode}` (CORE-AUTH-4): the password, then a
 current code from the app or a recovery code. Both rows go away; the recovery codes stop working. Errors
-`422 auth.wrong-password`, `422 auth.wrong-code`, `409 auth.second-factor-off`.
+`422 auth.wrong-password`, `422 auth.wrong-code`, `409 auth.second-factor-off`, `500 auth.second-factor-unreadable` (app code only).
 
 ## Signing in with a code
 
@@ -65,8 +82,9 @@ current code from the app or a recovery code. Both rows go away; the recovery co
    `SameSite=Strict`, `Path=/api/v1/auth/sign-in`, `Max-Age=300`. It is not a session; nothing else accepts it.
 2. `POST /api/v1/auth/sign-in/second-factor {code}` or `…/recovery-code {code}` (public, CSRF token): the cookie
    names the account. A right code deletes the step, starts the web session and clears the cookie. Errors:
-   `401 auth.wrong-code`, `401 auth.sign-in-expired` (no or an old password step: start again), `429`, and
-   `403 auth.https-required` on a public server over HTTP.
+   `401 auth.wrong-code`, `401 auth.sign-in-expired` (no or an old password step: start again), `429`,
+   `403 auth.https-required` on a public server over HTTP, and `500 auth.second-factor-unreadable` for an app code
+   the server cannot check ([above](#when-a-secret-cannot-be-read)).
 
 Changing the password removes the user's open code steps; the daily clean-up removes expired ones.
 

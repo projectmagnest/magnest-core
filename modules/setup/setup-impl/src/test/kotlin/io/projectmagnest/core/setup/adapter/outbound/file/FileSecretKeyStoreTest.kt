@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.projectmagnest.core.setup.application.usecase.EnsureSecretKeyUseCase
+import io.projectmagnest.core.setup.application.usecase.InMemoryInstallationRepository
 import io.projectmagnest.core.setup.domain.InvalidSecretKeyException
 import io.projectmagnest.core.setup.domain.ServerSecretKey
 import org.junit.jupiter.api.Tag
@@ -22,8 +23,8 @@ class FileSecretKeyStoreTest {
     @Test
     fun `the first start creates the key, later starts keep it`() {
         // when
-        val first = EnsureSecretKeyUseCase(FileSecretKeyStore(dataDir)).execute()
-        val second = EnsureSecretKeyUseCase(FileSecretKeyStore(dataDir)).execute()
+        val first = EnsureSecretKeyUseCase(FileSecretKeyStore(dataDir), InMemoryInstallationRepository()).execute()
+        val second = EnsureSecretKeyUseCase(FileSecretKeyStore(dataDir), InMemoryInstallationRepository()).execute()
 
         // then
         second shouldBe first
@@ -35,14 +36,14 @@ class FileSecretKeyStoreTest {
         val store = FileSecretKeyStore(dataDir.resolve("nested/data"))
 
         store.load().shouldBeNull()
-        EnsureSecretKeyUseCase(store).execute()
+        EnsureSecretKeyUseCase(store, InMemoryInstallationRepository()).execute()
         Files.exists(dataDir.resolve("nested/data/secret.key")) shouldBe true
     }
 
     @Test
     fun `only the server's user may read the key`() {
         val store = FileSecretKeyStore(dataDir)
-        EnsureSecretKeyUseCase(store).execute()
+        EnsureSecretKeyUseCase(store, InMemoryInstallationRepository()).execute()
 
         Files.getPosixFilePermissions(store.file) shouldContainExactlyInAnyOrder
             setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
@@ -51,17 +52,24 @@ class FileSecretKeyStoreTest {
     @Test
     fun `never overwrites an existing key`() {
         val store = FileSecretKeyStore(dataDir)
-        val existing = EnsureSecretKeyUseCase(store).execute()
+        val existing = EnsureSecretKeyUseCase(store, InMemoryInstallationRepository()).execute()
 
         store.create(ServerSecretKey.generate()) shouldBe existing
         store.load() shouldBe existing
     }
 
     @Test
+    fun `names the key file by its absolute path in messages`() {
+        FileSecretKeyStore(dataDir.resolve("a/../data")).location shouldBe dataDir.resolve("data/secret.key").toString()
+    }
+
+    @Test
     fun `a damaged key file stops the start instead of being replaced`() {
         Files.writeString(dataDir.resolve("secret.key"), "damaged")
 
-        shouldThrow<InvalidSecretKeyException> { EnsureSecretKeyUseCase(FileSecretKeyStore(dataDir)).execute() }
+        shouldThrow<InvalidSecretKeyException> {
+            EnsureSecretKeyUseCase(FileSecretKeyStore(dataDir), InMemoryInstallationRepository()).execute()
+        }
         Files.readString(dataDir.resolve("secret.key")) shouldBe "damaged"
     }
 }

@@ -11,6 +11,7 @@ import io.projectmagnest.core.auth.domain.LoginKey
 import io.projectmagnest.core.auth.domain.PendingSignIn
 import io.projectmagnest.core.auth.domain.SecondFactor
 import io.projectmagnest.core.auth.domain.TokenHash
+import io.projectmagnest.core.auth.domain.UnreadableSecretException
 import io.projectmagnest.core.auth.domain.WebSession
 import io.projectmagnest.core.common.throttle.FailedAttempts
 import io.projectmagnest.core.users.api.UserSummary
@@ -183,11 +184,19 @@ class InMemoryPendingSignInRepository : PendingSignInRepository {
     }
 }
 
-/** Reverses the bytes: enough to prove that the stored form is not the secret and that decrypting is used. */
+/**
+ * Reverses the bytes: enough to prove that the stored form is not the secret and that decrypting is used. With
+ * [keyLost], decrypting fails as it does after the server's secret key changed.
+ */
 class ReversingCipher : SecretCipher {
+    var keyLost = false
+
     override fun encrypt(plain: ByteArray): ByteArray = plain.reversedArray()
 
-    override fun decrypt(encrypted: ByteArray): ByteArray = encrypted.reversedArray()
+    override fun decrypt(encrypted: ByteArray): ByteArray {
+        if (keyLost) throw UnreadableSecretException("Stored with another key")
+        return encrypted.reversedArray()
+    }
 }
 
 /** Accounts by lower-case login (username and email both map to the account), with their password. */

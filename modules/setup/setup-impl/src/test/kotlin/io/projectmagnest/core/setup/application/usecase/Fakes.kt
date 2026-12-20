@@ -2,8 +2,11 @@ package io.projectmagnest.core.setup.application.usecase
 
 import io.projectmagnest.core.common.throttle.FailedAttempts
 import io.projectmagnest.core.setup.application.port.InstallationRepository
+import io.projectmagnest.core.setup.application.port.SecretKeyStore
 import io.projectmagnest.core.setup.application.port.SetupAttemptStore
 import io.projectmagnest.core.setup.domain.Installation
+import io.projectmagnest.core.setup.domain.SecretKeyCheck
+import io.projectmagnest.core.setup.domain.ServerSecretKey
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -24,6 +27,21 @@ class InMemoryInstallationRepository(
     override fun markSetupCompleted(at: Instant) {
         stored = stored?.copy(setupCompletedAt = at)
     }
+
+    override fun saveSecretKeyCheck(check: SecretKeyCheck) {
+        stored = stored?.copy(secretKeyCheck = check)
+    }
+}
+
+/** The key file in memory; `null` means no file. */
+class InMemorySecretKeyStore(
+    var key: ServerSecretKey? = null,
+) : SecretKeyStore {
+    override val location = "/data/secret.key"
+
+    override fun load(): ServerSecretKey? = key
+
+    override fun create(key: ServerSecretKey): ServerSecretKey = this.key ?: key.also { this.key = it }
 }
 
 class InMemoryAttemptStore : SetupAttemptStore {
