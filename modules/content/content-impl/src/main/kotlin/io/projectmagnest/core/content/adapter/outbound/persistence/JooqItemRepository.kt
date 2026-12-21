@@ -1,5 +1,6 @@
 package io.projectmagnest.core.content.adapter.outbound.persistence
 
+import io.projectmagnest.core.content.adapter.outbound.persistence.JooqUploadRequestRepository.Companion.completeUpload
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION_ITEM
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.IMAGE_ITEM
@@ -44,6 +45,7 @@ class JooqItemRepository(
         if (collectionFound) {
             insert(image)
             collectionId?.let { addTo(it, image) }
+            dsl.completeUpload(image)
         }
         return collectionFound
     }
@@ -56,6 +58,7 @@ class JooqItemRepository(
             .set(ITEM.OWNER_ID, image.owner)
             .set(ITEM.MEDIA_TYPE, "image")
             .set(ITEM.FILE_NAME, image.fileName)
+            .set(ITEM.SOURCE_URL, image.sourceUrl)
             .set(ITEM.CREATED_AT, savedAt)
             .set(ITEM.UPDATED_AT, savedAt)
             .execute()
@@ -70,6 +73,7 @@ class JooqItemRepository(
             .set(IMAGE_ITEM.SIZE, file.size)
             .set(IMAGE_ITEM.ANIMATED, file.animated)
             .set(IMAGE_ITEM.ANIMATED_PREVIEW, file.animatedPreview)
+            .set(IMAGE_ITEM.SCREENSHOT, image.screenshot)
             .execute()
     }
 

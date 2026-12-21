@@ -1,3 +1,4 @@
 org.springframework.boot.diagnostics.FailureAnalyzer=\
 io.projectmagnest.core.setup.config.InvalidInstallationTypeFailureAnalyzer,\
-io.projectmagnest.core.setup.config.SecretKeyFailureAnalyzer
+io.projectmagnest.core.setup.config.SecretKeyFailureAnalyzer,\
+io.projectmagnest.core.setup.config.ServerIdentityFailureAnalyzer

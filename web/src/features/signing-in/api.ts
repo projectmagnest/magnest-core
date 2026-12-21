@@ -207,3 +207,29 @@ export function useMarkNoticesSeen() {
     },
   });
 }
+
+/**
+ * Which app asks to connect, and for what (CORE-AUTH-7): checked by the server before the connect page shows
+ * anything. `null` while there is no request to check. Never retried: a refused request stays refused.
+ */
+export function useConnectRequest(request: Schemas['ConnectRequest'] | null) {
+  return useQuery({
+    queryKey: ['auth', 'connect-request', request],
+    enabled: request !== null,
+    retry: false,
+    queryFn: async () => {
+      if (request === null) throw new Error('No connect request');
+      return unwrap(await api.POST('/api/v1/auth/connect/check', { body: request }));
+    },
+  });
+}
+
+/** The signed-in user confirms; answers the address to send the browser to, with the one-time code. */
+export function useApproveConnection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Schemas['ConnectRequest']) =>
+      unwrap(await api.POST('/api/v1/auth/connect', { body: request })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: devicesQueryKey }),
+  });
+}

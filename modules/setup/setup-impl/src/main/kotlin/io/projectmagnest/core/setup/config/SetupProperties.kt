@@ -12,10 +12,14 @@ import java.nio.file.Path
  * @property replaceLostSecretKey (MAGNEST_REPLACE_LOST_SECRET_KEY) only for a secret key that is lost for good: lets
  *   the server start with a new key (or the one in the data folder) although the database belongs to another one.
  *   Values encrypted with the old key stay unreadable. Remove it after that start.
+ * @property replaceLostIdentity (MAGNEST_REPLACE_LOST_IDENTITY) only for an identity key that is lost for good: lets
+ *   the server start with a new identity (or the one in the data folder). Every app and extension is signed out and
+ *   has to be connected again (EXT-CONN-4). Remove it after that start.
  */
 @ConfigurationProperties(prefix = "magnest")
 data class SetupProperties(
     val installationType: String? = null,
     val dataDir: Path = Path.of("/var/lib/magnest/data"),
     val replaceLostSecretKey: Boolean = false,
+    val replaceLostIdentity: Boolean = false,
 )

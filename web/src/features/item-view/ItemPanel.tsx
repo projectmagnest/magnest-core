@@ -12,7 +12,7 @@ import {
 } from '@/features/library';
 import { ApiError } from '@/shared/api';
 import { useFormatBytes, useFormatShortDate } from '@/shared/lib';
-import { Button, CloseIcon } from '@/shared/ui';
+import { Button, CloseIcon, Tag } from '@/shared/ui';
 import styles from './ItemView.module.css';
 
 const TITLE_MAX = 200;
@@ -100,7 +100,15 @@ export function ItemPanel({ item, onOverlay, onTrashed, onUndone }: ItemPanelPro
           <Fact label={t('itemView.size')}>
             {t('itemView.sizeValue', { width: image.width, height: image.height })}
           </Fact>
-          <Fact label={t('itemView.format')}>{t(`formats.${image.format}`)}</Fact>
+          <Fact label={t('itemView.format')}>
+            {t(`formats.${image.format}`)}
+            {item.screenshot && (
+              <>
+                {', '}
+                <Tag tone="warning">{t('itemView.screenshot')}</Tag>
+              </>
+            )}
+          </Fact>
           <Fact label={t('itemView.fileSize')}>{formatBytes(item.size)}</Fact>
           <Fact label={t('itemView.savedAt')}>{formatDate(image.savedAt)}</Fact>
           {item.sourceUrl && (

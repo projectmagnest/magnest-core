@@ -37,10 +37,16 @@ class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {
         val status = statusOf(exception)
         val problem = ProblemDetail.forStatusAndDetail(status, exception.message ?: "").completed(exception.code)
         val response = ResponseEntity.status(status)
-        if (exception is TooManyAttemptsException) {
+        val retryAfter =
+            when (exception) {
+                is TooManyAttemptsException -> exception.retryAfter
+                is ConflictException -> exception.retryAfter
+                else -> null
+            }
+        if (retryAfter != null) {
             // Rounded up, so a client that waits exactly this long is never too early.
             val seconds =
-                exception.retryAfter
+                retryAfter
                     .plusNanos(NANOS_BELOW_ONE_SECOND)
                     .toSeconds()
                     .coerceAtLeast(1)

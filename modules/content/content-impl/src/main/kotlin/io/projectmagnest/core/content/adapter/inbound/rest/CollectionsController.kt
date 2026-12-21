@@ -3,6 +3,7 @@ package io.projectmagnest.core.content.adapter.inbound.rest
 import io.projectmagnest.core.common.paging.PageRequest
 import io.projectmagnest.core.content.application.usecase.CollectionCommand
 import io.projectmagnest.core.content.application.usecase.CollectionsUseCase
+import io.projectmagnest.core.content.application.usecase.ListCollectionNamesUseCase
 import io.projectmagnest.core.content.domain.CollectionEntry
 import io.projectmagnest.core.openapi.content.api.CollectionsApi
 import io.projectmagnest.core.openapi.content.model.CollectionAddition
@@ -17,11 +18,13 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 import io.projectmagnest.core.openapi.content.model.Collection as ApiCollection
+import io.projectmagnest.core.openapi.content.model.CollectionName as ApiCollectionName
 
 /** The signed-in user's collections (CORE-COL-1 to 7) and what is in them. */
 @RestController
 class CollectionsController(
     private val collections: CollectionsUseCase,
+    private val collectionNames: ListCollectionNamesUseCase,
 ) : CollectionsApi {
     override fun listCollections(
         limit: Int?,
@@ -30,6 +33,9 @@ class CollectionsController(
         val page = collections.list(currentOwner(), PageRequest.of(limit, after))
         return ResponseEntity.ok(CollectionPage(items = page.items.map { it.toApi() }, nextCursor = page.next?.value))
     }
+
+    override fun listCollectionNames(): ResponseEntity<List<ApiCollectionName>> =
+        ResponseEntity.ok(collectionNames.execute(currentOwner()).map { ApiCollectionName(it.id, it.name) })
 
     override fun createCollection(collectionDetails: CollectionDetails): ResponseEntity<ApiCollection> =
         ResponseEntity

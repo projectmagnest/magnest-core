@@ -44,6 +44,8 @@ at `../magnest-docs`). The mockups are the visual target; match them.
 
 ## Rules
 
+- Addresses that apps and the browser extension open (`/`, `/items/{id}`, `/settings/devices`, `/connect`, listed
+  under "Stable addresses" in `web/docs/structure.md`) never change without a redirect from the old one.
 - Admin pages: route inside `RequireAdmin` (`@/features/user-management`; a Member gets "not found") under
   `/admin/...`, link them in the Admin group of `AppShell` (admins only), `AppPage wide` with `actions` for the main
   button. The server refuses Members anyway; the UI only hides what they cannot use.

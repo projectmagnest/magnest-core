@@ -10,14 +10,15 @@ Stories: [CORE-AUTH-8](https://github.com/projectmagnest/magnest-prd/blob/main/f
 
 ## Devices
 
-`ManageDevicesUseCase`, `DevicesController`. A device is a signed-in browser (a row of `auth.web_session`); apps and
-extensions join with access tokens (CORE-AUTH-7).
+`ManageDevicesUseCase`, `DevicesController`. A device is a signed-in browser (a row of `auth.web_session`, `kind`
+`browser`) or a connected app or browser extension (a row of `auth.access_token`, `kind` `extension` or `app`, with
+its `appName`, e.g. "Magnest for Chrome"; see [app tokens](app-tokens.md)).
 
 | Endpoint | |
 | --- | --- |
 | `GET /api/v1/auth/devices` | This browser first (`current`), then by last use. `browserName` and `osName` come from the User-Agent (`domain/BrowserName`: Chrome, Edge, Firefox, Safari, Opera, Samsung Internet on Windows, macOS, Linux, Android, iOS, iPadOS, ChromeOS; anything else is left out and the web app says "Unknown browser"). No location. |
-| `DELETE /api/v1/auth/devices/{id}` | Deletes that session: its next request is signed out. Another user's id answers `404 auth.device-not-found`, like a missing one. |
-| `POST /api/v1/auth/devices/sign-out-others` | Deletes every other session of the user. |
+| `DELETE /api/v1/auth/devices/{id}` | Deletes that session or token: its next request is signed out (`401 auth.token-invalid` for an app). Another user's id answers `404 auth.device-not-found`, like a missing one. |
+| `POST /api/v1/auth/devices/sign-out-others` | Deletes every other session and every app token of the user. |
 
 ## Changing the password
 
@@ -27,8 +28,8 @@ extensions join with access tokens (CORE-AUTH-7).
    like wrong sign-ins of the account and answer `422 auth.wrong-password`.
 2. The users context stores the new one (`UsersFacade.changePassword`, `SetPasswordUseCase`): any password that is
    not empty (`users.password-invalid` otherwise), no other rules.
-3. In the same transaction every other session of the user and their open code steps are deleted (CORE-AUTH-9). This
-   browser stays signed in.
+3. In the same transaction every other session of the user, their open code steps and every app token are deleted
+   (CORE-AUTH-9). This browser stays signed in.
 
 ## Setting a new password with a reset link
 
@@ -38,7 +39,7 @@ users context: [reset links](../../../modules/users/docs/reset-links.md).
 | Endpoint | |
 | --- | --- |
 | `POST /api/v1/auth/password-reset/check {token}` | Public. `{username, secondFactorEnabled}` for the page, `Cache-Control: no-store`; `404 users.link-invalid`. |
-| `POST /api/v1/auth/password-reset {token, newPassword}` | Public. 204. In one transaction: the users context uses the link up, stores the password and adds the `password-reset` notice; auth deletes every session of the user (also this browser's, if it was the user's) and their open code steps, and forgets the count of wrong passwords for the account from every address, so a locked-out admin can sign in at once. The second factor stays on (CORE-AUTH-10). |
+| `POST /api/v1/auth/password-reset {token, newPassword}` | Public. 204. In one transaction: the users context uses the link up, stores the password and adds the `password-reset` notice; auth deletes every session of the user (also this browser's, if it was the user's), their open code steps and every app token, and forgets the count of wrong passwords for the account from every address, so a locked-out admin can sign in at once. The second factor stays on (CORE-AUTH-10). |
 
 Both need the CSRF token like every state-changing request; the 256-bit token is the proof, so they are not slowed
 down. A public server takes them only over HTTPS (`403 auth.https-required`). The token goes in the body, never in an
@@ -62,7 +63,8 @@ in. Wrong tokens are not counted: a token has 256 random bits.
 
 `auth-api` `SecondFactorFacade.turnOffForUser(id)` (`TurnOffSecondFactorForUserUseCase`, adapter
 `adapter/inbound/facade/SecondFactorFacadeAdapter`): deletes the secret and the recovery codes without password or
-code, and adds the `second-factor-off` notice if it was on. Used by the [admin command](../../../app/docs/admin-command.md)
+code, adds the `second-factor-off` notice if it was on, and signs the user out of every browser, app and extension
+(someone else changed how the account is protected, so every way in starts over). Used by the [admin command](../../../app/docs/admin-command.md)
 (CORE-AUTH-12), and by admins in Admin › Users through `AccountAccess` (CORE-USER-8).
 
 ## Notices

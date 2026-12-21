@@ -4,6 +4,7 @@ import io.projectmagnest.core.common.error.BadRequestException
 import io.projectmagnest.core.common.error.ConflictException
 import io.projectmagnest.core.common.error.NotFoundException
 import io.projectmagnest.core.common.error.RuleViolationException
+import java.time.Duration
 
 /** The item does not exist, is in the trash or belongs to someone else: all answered alike (CORE-ITEM-1). */
 class ItemNotFoundException : NotFoundException("content.item-not-found", "The item was not found.")
@@ -45,3 +46,20 @@ class TooManyItemsException :
 /** The uploaded file's name is longer than 255 characters. */
 class FileNameInvalidException :
     BadRequestException("content.file-name-invalid", "A file name has at most 255 characters.")
+
+/** The page address sent with an image is not an absolute `http` or `https` address of at most 2048 characters. */
+class SourceUrlInvalidException :
+    BadRequestException("content.source-url-invalid", "The page address must be an http or https address.")
+
+/** The `Idempotency-Key` header is not a UUID. */
+class IdempotencyKeyInvalidException :
+    BadRequestException("content.idempotency-key-invalid", "The Idempotency-Key must be a UUID.")
+
+/** Another request with the same `Idempotency-Key` is still saving its image; ask again after [retryAfter]. */
+class UploadInProgressException(
+    retryAfter: Duration,
+) : ConflictException(
+        "content.upload-in-progress",
+        "This image is still being saved by another request.",
+        retryAfter,
+    )

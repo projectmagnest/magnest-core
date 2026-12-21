@@ -32,30 +32,13 @@ class FileSecretKeyStore(
     }
 
     override fun create(key: ServerSecretKey): ServerSecretKey {
-        try {
-            Files.createDirectories(file.parent)
-            val temporary = Files.createTempFile(file.parent, ".secret", ".tmp")
+        val written =
             try {
-                restrictToOwner(temporary)
-                Files.writeString(temporary, key.encoded())
-                // Without REPLACE_EXISTING (and without ATOMIC_MOVE, which may replace on POSIX), the move fails
-                // instead of overwriting a key that appeared in the meantime.
-                Files.move(temporary, file)
-            } finally {
-                Files.deleteIfExists(temporary)
+                OwnerOnlyFile.createNew(file, key.encoded())
+            } catch (e: IOException) {
+                throw InvalidSecretKeyException("The secret key file $file cannot be written.", e)
             }
-        } catch (e: FileAlreadyExistsException) {
-            return checkNotNull(load()) { "The secret key file $file disappeared: ${e.message}" }
-        } catch (e: IOException) {
-            throw InvalidSecretKeyException("The secret key file $file cannot be written.", e)
-        }
-        return key
-    }
-
-    private fun restrictToOwner(path: Path) {
-        if (path.fileSystem.supportedFileAttributeViews().contains("posix")) {
-            Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------"))
-        }
+        return if (written) key else checkNotNull(load()) { "The secret key file $file disappeared" }
     }
 
     companion object {

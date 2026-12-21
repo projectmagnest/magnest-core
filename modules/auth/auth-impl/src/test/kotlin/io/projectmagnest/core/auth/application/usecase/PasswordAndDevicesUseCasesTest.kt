@@ -25,9 +25,10 @@ class PasswordAndDevicesUseCasesTest {
     private val pendingSignIns = InMemoryPendingSignInRepository()
     private val passwords = FakePasswordChecker()
     private val attempts = CountFailedAttemptsUseCase(InMemoryFailedSignInStore(), clock)
-    private val changePassword =
-        ChangePasswordUseCase(ConfirmPasswordUseCase(passwords, attempts), passwords, sessions, pendingSignIns)
-    private val devices = ManageDevicesUseCase(sessions)
+    private val tokens = InMemoryAccessTokenRepository()
+    private val signOut = signOutEverywhere(sessions, pendingSignIns, tokens)
+    private val changePassword = ChangePasswordUseCase(ConfirmPasswordUseCase(passwords, attempts), passwords, signOut)
+    private val devices = ManageDevicesUseCase(sessions, tokens, signOut)
     private val robin = UserSummary(UserId(UUID.randomUUID()), "robin", "Robin", setOf(Role.MEMBER))
     private val id = robin.id.value
     private val kimId = UUID.randomUUID()

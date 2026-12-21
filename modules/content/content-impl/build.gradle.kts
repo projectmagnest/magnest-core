@@ -7,6 +7,8 @@ dependencies {
     implementation(project(":modules:storage:storage-api"))
     // Owners are users: the signed-in account (AccountPrincipal), UserPurged, StorageUsage.
     implementation(project(":modules:users:users-api"))
+    // Which endpoints app tokens may call (AppTokenEndpoint, CORE-AUTH-7).
+    implementation(project(":modules:auth:auth-api"))
 }
 
 // Component tests fake storage (FakeStorage) and sign users in with their AccountPrincipal.

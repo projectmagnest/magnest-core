@@ -25,6 +25,7 @@ class JooqInstallationRepository(
             .set(INSTALLATION.ID, installation.id)
             .set(INSTALLATION.FIRST_STARTED_AT, installation.firstStartedAt.atOffset(ZoneOffset.UTC))
             .set(INSTALLATION.SECRET_KEY_CHECK, installation.secretKeyCheck?.bytes())
+            .set(INSTALLATION.IDENTITY_PUBLIC_KEY, installation.identityPublicKey)
             .onConflictDoNothing()
             .execute()
         return checkNotNull(find()) { "The installation row must exist after saving it" }
@@ -48,11 +49,17 @@ class JooqInstallationRepository(
         dsl.update(INSTALLATION).set(INSTALLATION.SECRET_KEY_CHECK, check.bytes()).execute()
     }
 
+    @Transactional
+    override fun saveIdentityPublicKey(publicKey: ByteArray) {
+        dsl.update(INSTALLATION).set(INSTALLATION.IDENTITY_PUBLIC_KEY, publicKey).execute()
+    }
+
     private fun InstallationRecord.toDomain() =
         Installation(
             id = id,
             firstStartedAt = firstStartedAt.toInstant(),
             setupCompletedAt = setupCompletedAt?.toInstant(),
             secretKeyCheck = secretKeyCheck?.let(::SecretKeyCheck),
+            identityPublicKey = identityPublicKey,
         )
 }

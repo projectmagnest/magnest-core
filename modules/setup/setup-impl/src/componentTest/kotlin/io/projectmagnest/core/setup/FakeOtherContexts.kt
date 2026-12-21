@@ -1,5 +1,6 @@
 package io.projectmagnest.core.setup
 
+import io.projectmagnest.core.auth.api.AccessFacade
 import io.projectmagnest.core.auth.api.SessionCookie
 import io.projectmagnest.core.auth.api.WebSessionFacade
 import io.projectmagnest.core.users.api.NewAccount
@@ -64,4 +65,12 @@ class FakeWebSessionFacade : WebSessionFacade {
         browser: String?,
         secure: Boolean,
     ): SessionCookie = SessionCookie("magnest_session", "fake-$userId", Duration.ofDays(30), secure)
+}
+
+/** The auth context is not on the classpath of setup's component tests. */
+@Component
+class FakeAccessFacade : AccessFacade {
+    override fun signOutEverywhere(userId: UserId) = Unit
+
+    override fun revokeAllAppTokens(): Int = 0
 }

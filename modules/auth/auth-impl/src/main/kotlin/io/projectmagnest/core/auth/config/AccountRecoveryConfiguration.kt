@@ -11,6 +11,7 @@ import io.projectmagnest.core.auth.application.usecase.JoinUseCase
 import io.projectmagnest.core.auth.application.usecase.ListSecondFactorsUseCase
 import io.projectmagnest.core.auth.application.usecase.ResetPasswordWithLinkUseCase
 import io.projectmagnest.core.auth.application.usecase.SeeAccountNoticesUseCase
+import io.projectmagnest.core.auth.application.usecase.SignOutEverywhereUseCase
 import io.projectmagnest.core.auth.application.usecase.StartWebSessionUseCase
 import io.projectmagnest.core.auth.application.usecase.TurnOffSecondFactorForUserUseCase
 import io.projectmagnest.core.users.api.AccountRecoveryFacade
@@ -28,18 +29,18 @@ class AccountRecoveryConfiguration {
     fun resetPasswordWithLinkUseCase(
         recovery: AccountRecoveryFacade,
         httpsRequirement: HttpsRequirement,
-        sessions: WebSessionRepository,
-        pendingSignIns: PendingSignInRepository,
+        signOut: SignOutEverywhereUseCase,
         failedSignIns: FailedSignInStore,
         secondFactors: SecondFactorRepository,
-    ) = ResetPasswordWithLinkUseCase(recovery, httpsRequirement, sessions, pendingSignIns, failedSignIns, secondFactors)
+    ) = ResetPasswordWithLinkUseCase(recovery, httpsRequirement, signOut, failedSignIns, secondFactors)
 
     @Bean
     fun turnOffSecondFactorForUserUseCase(
         secondFactors: SecondFactorRepository,
         recoveryCodes: RecoveryCodeRepository,
         recovery: AccountRecoveryFacade,
-    ) = TurnOffSecondFactorForUserUseCase(secondFactors, recoveryCodes, recovery)
+        signOut: SignOutEverywhereUseCase,
+    ) = TurnOffSecondFactorForUserUseCase(secondFactors, recoveryCodes, recovery, signOut)
 
     /** Since when second factors work, for admins (users-api `AccountAccess`, CORE-USER-8). */
     @Bean
@@ -48,12 +49,11 @@ class AccountRecoveryConfiguration {
     /** Removes what auth keeps for an account that is removed for good (CORE-USER-10). */
     @Bean
     fun forgetAccountUseCase(
-        sessions: WebSessionRepository,
-        pendingSignIns: PendingSignInRepository,
+        signOut: SignOutEverywhereUseCase,
         secondFactors: SecondFactorRepository,
         recoveryCodes: RecoveryCodeRepository,
         failedSignIns: FailedSignInStore,
-    ) = ForgetAccountUseCase(sessions, pendingSignIns, secondFactors, recoveryCodes, failedSignIns)
+    ) = ForgetAccountUseCase(signOut, secondFactors, recoveryCodes, failedSignIns)
 
     @Bean
     fun seeAccountNoticesUseCase(recovery: AccountRecoveryFacade) = SeeAccountNoticesUseCase(recovery)

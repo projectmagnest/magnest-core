@@ -21,4 +21,7 @@ interface InstallationRepository {
 
     /** Remembers which secret key belongs to this installation (CORE-START-1). */
     fun saveSecretKeyCheck(check: SecretKeyCheck)
+
+    /** Remembers which identity belongs to this installation (EXT-CONN-4). */
+    fun saveIdentityPublicKey(publicKey: ByteArray)
 }

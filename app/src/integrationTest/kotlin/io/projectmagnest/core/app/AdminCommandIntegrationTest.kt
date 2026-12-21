@@ -102,7 +102,15 @@ class AdminCommandIntegrationTest(
 
         exitCode shouldBe 0
         output shouldContain "/reset-password/"
-        laptop.get("/api/v1/auth/second-factor").body shouldContain "\"enabled\":true"
+        output shouldContain "Every browser, app and extension of robin is signed out."
+        // The admin is signed out everywhere (the reset is for someone who lost access); the second factor stays.
+        laptop.get("/api/v1/auth/second-factor").status shouldBe 401
+        dataSource.connection.use { connection ->
+            connection.createStatement().executeQuery("SELECT count(*) FROM auth.second_factor").use {
+                it.next()
+                it.getInt(1) shouldBe 1
+            }
+        }
     }
 
     @Test

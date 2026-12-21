@@ -43,6 +43,10 @@ the happy path across contexts.
   repository in the cached context, so never use it in a module that also tests the CSRF cookie (auth). In auth,
   `AuthTestClient` (componentTest root) is such a browser: it keeps cookies, does the CSRF flow and has `appCode()`
   for TOTP codes.
+- App tokens: `ComponentTestSecurityConfiguration` (other modules) does not check them; test what a token may call
+  in auth's `AppTokenComponentTest` (test endpoints in `AppTokenTestEndpoints`: one per scope, one undeclared, one
+  under `/api/v1/admin`) and the whole journey in `:app` `BrowserExtensionIntegrationTest` (an extension-like
+  `RestClient`: no cookies, `Authorization: Bearer`, `Origin: chrome-extension://…`, asserts no `Set-Cookie`).
 - Several `Set-Cookie` headers: `header { string(...) }` checks only the first; read
   `response.getHeaders("Set-Cookie")` and assert with kotest.
 - A module whose own security chain is under test (auth) uses its own annotation without the component-test

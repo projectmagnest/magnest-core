@@ -61,8 +61,13 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
      (setup's `checkInstallationType`); never rely on the order in which beans are created, and never use `@Lazy`
      to keep an order.
 8. **Wiring**: `config/<Context>ModuleConfiguration`: `@Bean` per use case; `PublicEndpoint` beans for public
-   endpoints (everything else needs sign-in; state-changing calls also need the CSRF header, public or not); `@ConfigurationProperties` for settings (add them to
-   `app/docs/configuration.md` and, for admins, `docker/.env.example`).
+   endpoints (everything else needs sign-in; state-changing calls also need the CSRF header, public or not;
+   `PublicEndpoint(cookieless = true)` for a public endpoint apps call without cookies: no CSRF token, no cookies
+   set, like the token exchange); an `AppTokenEndpoint(path, method, scope)` bean (`auth-api`) for each endpoint
+   apps and browser extensions may call with their token: tokens are refused everywhere else (`403
+   auth.scope-missing`), admin paths never open to them ([app tokens](../../../modules/auth/docs/app-tokens.md));
+   `@ConfigurationProperties` for settings (add them to `app/docs/configuration.md` and, for admins,
+   `docker/.env.example`).
 9. **Events**: define the event in your `-api`, publish through a use case port implemented with
    `ApplicationEventPublisher` in `adapter/outbound/event` (example: users' `UserEventPublisher` →
    `SpringUserEventPublisher`, events `UserDisabled`/`UserEnabled`); consume in `adapter/inbound/event`. Use
@@ -113,6 +118,10 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
   database (row locks, unique constraints, `INSERT ... ON CONFLICT`), not with in-memory locks. Example: setup's
   `lockForSetup()` (`SELECT ... FOR UPDATE`, `Propagation.MANDATORY`) in `CompleteSetupUseCase`. Facades of other
   contexts join the caller's transaction, so one use case can write to several schemas atomically.
+- **Repeated requests from apps** (a connection broke after the server acted): an `Idempotency-Key` header claimed
+  per owner in its own short transaction, completed in the transaction of the result, given up on errors; a repeat
+  answers the first result again (content's `UploadRequestRepository`, [uploads](../../../modules/content/docs/uploads.md#repeated-requests)).
+  A `ConflictException` with `retryAfter` answers 409 with `Retry-After` while the twin is still running.
 - **Throttling** (wrong codes, password guessing): the rule is `platform:common` `FailedAttempts`; count per network
   address with `NetworkAddress.attemptKey()` (IPv6 per /64) and answer with a `TooManyAttemptsException` subclass.
   Check the wait **before** the secret. Counts that must survive a restart go to the database with a row lock

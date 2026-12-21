@@ -14,6 +14,8 @@ import {
 import {
   AccountNoticePage,
   CodeSignInPage,
+  CONNECT_PATH,
+  ConnectAppPage,
   DEVICES_PATH,
   DevicesPage,
   NOTICE_PATH,
@@ -63,6 +65,7 @@ export const routes = [
         children: [
           // Before the app shell: shown once after signing in when the account was changed (CORE-AUTH-10).
           { path: NOTICE_PATH, element: <AccountNoticePage /> },
+          { path: CONNECT_PATH, element: <ConnectAppPage /> },
           {
             element: <AppShell />,
             children: [

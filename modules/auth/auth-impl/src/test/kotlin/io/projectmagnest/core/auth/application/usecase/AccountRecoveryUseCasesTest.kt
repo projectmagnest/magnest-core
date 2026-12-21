@@ -27,17 +27,18 @@ class AccountRecoveryUseCasesTest {
     private val secondFactors = InMemorySecondFactorRepository()
     private val recoveryCodes = InMemoryRecoveryCodeRepository()
     private val recovery = FakeAccountRecoveryFacade()
+    private val tokens = InMemoryAccessTokenRepository()
+    private val signOut = signOutEverywhere(sessions, pendingSignIns, tokens)
     private var httpsRequired = false
     private val reset =
         ResetPasswordWithLinkUseCase(
             recovery,
             { httpsRequired },
-            sessions,
-            pendingSignIns,
+            signOut,
             failedSignIns,
             secondFactors,
         )
-    private val turnOff = TurnOffSecondFactorForUserUseCase(secondFactors, recoveryCodes, recovery)
+    private val turnOff = TurnOffSecondFactorForUserUseCase(secondFactors, recoveryCodes, recovery, signOut)
     private val robin = UserSummary(UserId(UUID.randomUUID()), "robin", "Robin", setOf(Role.ADMIN, Role.MEMBER))
     private val id = robin.id.value
 

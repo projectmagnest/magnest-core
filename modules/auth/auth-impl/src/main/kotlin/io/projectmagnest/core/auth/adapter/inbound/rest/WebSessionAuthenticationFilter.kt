@@ -26,7 +26,8 @@ class WebSessionAuthenticationFilter(
         response: HttpServletResponse,
         filterChain: FilterChain,
     ) {
-        val cookie = SessionCookies.read(request)
+        // A request with an Authorization header is an app's; its cookie is never read (AppTokenAuthenticationFilter).
+        val cookie = if (BearerToken.isPresent(request)) null else SessionCookies.read(request)
         if (cookie != null) {
             when (val result = authenticate.execute(cookie)) {
                 is AuthenticateWebSessionResult.SignedIn -> {

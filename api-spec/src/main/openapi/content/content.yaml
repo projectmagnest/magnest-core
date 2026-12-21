@@ -27,7 +27,15 @@ paths:
         Error codes: `storage.image-unsupported`, `storage.image-heic` (save it as JPEG first),
         `storage.image-too-large`, `storage.image-too-many-pixels`, `storage.image-unreadable` (422),
         `storage.disk-full` (409, CORE-IMG-12), `content.collection-not-found` (404), `content.file-name-invalid`
-        (400: longer than 255 characters).
+        (400: longer than 255 characters), `content.source-url-invalid` (400), `content.idempotency-key-invalid`
+        (400), `content.upload-in-progress` (409, with `Retry-After`: the same `Idempotency-Key` is still being
+        saved by another request).
+
+        Apps and extensions (token permission `images:write`) send an `Idempotency-Key` with every image. For 90
+        days, a request with a key that already saved an image saves nothing and gets the first answer again (201,
+        header `Idempotent-Replayed: true`), also when the item has been moved to the trash or deleted since
+        (EXT-QUEUE-3). A `duplicateOf` answer and errors are not kept under the key, so "Save anyway" sends the same
+        key again with `duplicates=save`.
       parameters:
         - name: mode
           in: query
@@ -54,6 +62,30 @@ paths:
           description: |
             The name of the file on the user's device, kept as a detail (CORE-IMG-10) and used for downloads
             without a title. At most 255 characters; folders and control characters are removed.
+          schema:
+            type: string
+        - name: sourceUrl
+          in: query
+          required: false
+          description: |
+            The address of the page the image was saved from, shown in its details (EXT-IMG-1). Only `http` and
+            `https`, at most 2048 characters; stored as sent and never opened by the server. Since API 1.1.0.
+          schema:
+            type: string
+        - name: screenshot
+          in: query
+          required: false
+          description: |
+            True for a screenshot taken by the extension; its details say "Screenshot" (CORE-ITEM-5, EXT-IMG-5).
+            It changes nothing about how the image is saved. Since API 1.1.0.
+          schema:
+            type: boolean
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: |
+            A UUID the client chose for this image; repeats with the same key never save it twice (see above).
+            Since API 1.1.0.
           schema:
             type: string
       requestBody:
@@ -170,6 +202,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LibraryCounts'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collection-names:
+    get:
+      operationId: listCollectionNames
+      tags: [collections]
+      summary: The names of all the user's collections
+      description: |
+        Every collection of the user that is not in the trash, with only its name, in one answer: for the save
+        popup of the browser extension, which searches it itself (EXT-IMG-2). Same order as `listCollections`: the
+        newest addition first, an empty collection by the date it was created, then by `id`. Unsorted is not in
+        it. Since API 1.1.0.
+      responses:
+        '200':
+          description: The names.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CollectionName'
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/collections:
@@ -963,10 +1016,13 @@ components:
     ItemDetail:
       type: object
       description: One image with everything the item view shows (CORE-ITEM-1 to 5).
-      required: [image, size, collections]
+      required: [image, size, collections, screenshot]
       properties:
         image:
           $ref: '#/components/schemas/GridImage'
+        screenshot:
+          type: boolean
+          description: True when the image was saved as a screenshot by the extension (CORE-ITEM-5). Since API 1.1.0.
         description:
           type: string
           nullable: true
@@ -1000,6 +1056,16 @@ components:
     CollectionRef:
       type: object
       required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CollectionName:
+      type: object
+      required: [id, name]
+      description: A collection with only its name, for the extension's save popup.
       properties:
         id:
           type: string

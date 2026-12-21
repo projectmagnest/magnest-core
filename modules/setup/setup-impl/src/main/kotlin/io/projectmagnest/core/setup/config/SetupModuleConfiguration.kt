@@ -16,6 +16,7 @@ import io.projectmagnest.core.setup.application.usecase.GetServerInfoUseCase
 import io.projectmagnest.core.setup.application.usecase.GetSetupStatusUseCase
 import io.projectmagnest.core.setup.application.usecase.RecordFirstStartUseCase
 import io.projectmagnest.core.setup.domain.InstallationSettings
+import io.projectmagnest.core.setup.domain.ServerIdentityKeyPair
 import io.projectmagnest.core.setup.domain.ServerSecretKey
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -26,7 +27,7 @@ import java.time.Clock
 
 /**
  * Wires the setup context. Domain and application classes are plain Kotlin and created here. Public endpoints are in
- * [SetupPublicEndpoints].
+ * [SetupPublicEndpoints], the server's identity in [ServerIdentityConfiguration].
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(SetupProperties::class)
@@ -55,13 +56,16 @@ class SetupModuleConfiguration {
         repository: InstallationRepository,
         clock: Clock,
         serverSecretKey: ServerSecretKey,
-    ) = RecordFirstStartUseCase(repository, clock, serverSecretKey.check())
+        identity: ServerIdentityKeyPair,
+    ) = RecordFirstStartUseCase(repository, clock, serverSecretKey.check(), identity.publicKey())
 
     @Bean
     fun getServerInfoUseCase(
         settings: InstallationSettings,
         versionProvider: ServerVersionProvider,
-    ) = GetServerInfoUseCase(settings, versionProvider)
+        repository: InstallationRepository,
+        identity: ServerIdentityKeyPair,
+    ) = GetServerInfoUseCase(settings, versionProvider, repository, identity)
 
     @Bean
     fun getSetupStatusUseCase(

@@ -12,14 +12,14 @@ import org.springframework.transaction.annotation.Transactional
 
 /**
  * Setting a new password with a reset link (CORE-AUTH-10). The users context checks and uses up the link and stores
- * the password; here the user is signed out everywhere in the same transaction, and the count of wrong passwords for
- * the account is forgotten, so a locked-out admin (CORE-AUTH-12) can sign in at once. The second factor stays on.
+ * the password; here the user is signed out of every browser, app and extension in the same transaction, and the
+ * count of wrong passwords for the account is forgotten, so a locked-out admin (CORE-AUTH-12) can sign in at once.
+ * The second factor stays on.
  */
 open class ResetPasswordWithLinkUseCase(
     private val recovery: AccountRecoveryFacade,
     private val httpsRequirement: HttpsRequirement,
-    private val sessions: WebSessionRepository,
-    private val pendingSignIns: PendingSignInRepository,
+    private val signOut: SignOutEverywhereUseCase,
     private val failedSignIns: FailedSignInStore,
     private val secondFactors: SecondFactorRepository,
 ) {
@@ -38,8 +38,7 @@ open class ResetPasswordWithLinkUseCase(
     open fun execute(command: ResetPasswordWithLinkCommand) {
         requireHttps(command.secureConnection)
         val userId = recovery.resetPassword(command.token, command.newPassword)
-        sessions.deleteByUserExcept(userId.value, keep = null)
-        pendingSignIns.deleteByUser(userId.value)
+        signOut.execute(userId)
         failedSignIns.clearAll(LoginKey.forAccount(userId.value))
     }
 

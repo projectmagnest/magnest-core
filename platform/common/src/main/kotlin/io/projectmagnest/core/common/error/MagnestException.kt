@@ -35,10 +35,15 @@ open class NotFoundException(
     message: String,
 ) : MagnestException(code, message)
 
-/** The request conflicts with the current state, e.g. a taken username. HTTP 409. */
+/**
+ * The request conflicts with the current state, e.g. a taken username. HTTP 409. With [retryAfter] the conflict ends
+ * by itself (another request is still working on the same thing): the answer then has a `Retry-After` header and the
+ * `retryAfterSeconds` property, like [TooManyAttemptsException].
+ */
 open class ConflictException(
     code: String,
     message: String,
+    val retryAfter: Duration? = null,
 ) : MagnestException(code, message)
 
 /** The request is well-formed but breaks a business rule. HTTP 422. */

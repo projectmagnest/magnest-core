@@ -3,9 +3,11 @@ package io.projectmagnest.core.setup.application.usecase
 import io.projectmagnest.core.common.throttle.FailedAttempts
 import io.projectmagnest.core.setup.application.port.InstallationRepository
 import io.projectmagnest.core.setup.application.port.SecretKeyStore
+import io.projectmagnest.core.setup.application.port.ServerIdentityStore
 import io.projectmagnest.core.setup.application.port.SetupAttemptStore
 import io.projectmagnest.core.setup.domain.Installation
 import io.projectmagnest.core.setup.domain.SecretKeyCheck
+import io.projectmagnest.core.setup.domain.ServerIdentityKeyPair
 import io.projectmagnest.core.setup.domain.ServerSecretKey
 import java.time.Clock
 import java.time.Instant
@@ -31,6 +33,22 @@ class InMemoryInstallationRepository(
     override fun saveSecretKeyCheck(check: SecretKeyCheck) {
         stored = stored?.copy(secretKeyCheck = check)
     }
+
+    override fun saveIdentityPublicKey(publicKey: ByteArray) {
+        stored = stored?.copy(identityPublicKey = publicKey)
+    }
+}
+
+/** The identity key file in memory; `null` means no file. */
+class InMemoryServerIdentityStore(
+    var identity: ServerIdentityKeyPair? = null,
+) : ServerIdentityStore {
+    override val location = "/data/identity.key"
+
+    override fun load(): ServerIdentityKeyPair? = identity
+
+    override fun create(identity: ServerIdentityKeyPair): ServerIdentityKeyPair =
+        this.identity ?: identity.also { this.identity = it }
 }
 
 /** The key file in memory; `null` means no file. */

@@ -132,6 +132,7 @@ class ItemsController(
             description = image.description,
             fileName = image.fileName,
             sourceUrl = image.sourceUrl,
+            screenshot = image.screenshot,
             previousId = neighbours.previous,
             nextId = neighbours.next,
         )

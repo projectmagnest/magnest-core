@@ -21,6 +21,7 @@ const devices: Schemas['Device'][] = [
   },
   { id: 'b', kind: 'browser', browserName: 'Firefox', osName: 'Windows', lastUsedAt: weeksAgo(3), current: false },
   { id: 'c', kind: 'browser', lastUsedAt: weeksAgo(1), current: false },
+  { id: 'd', kind: 'extension', appName: 'Magnest for Chrome', lastUsedAt: weeksAgo(2), current: false },
 ];
 
 function deviceServer() {
@@ -49,14 +50,14 @@ describe('DevicesPage', () => {
     renderApp('/settings/devices');
 
     const items = within(await screen.findByRole('list')).getAllByRole('listitem');
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(4);
     expect(items[0]).toHaveTextContent('Safari on macOS');
     expect(items[0]).toHaveTextContent('Active now');
     expect(items[0]).toHaveTextContent('This browser');
     expect(items[1]).toHaveTextContent('Firefox on Windows');
     expect(items[1]).toHaveTextContent('3 weeks ago');
     expect(items[2]).toHaveTextContent('Unknown browser');
-    expect(screen.getAllByRole('button', { name: /^Sign out: / })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Sign out: / })).toHaveLength(3);
   });
 
   it('CORE-AUTH-8: signs out one device', async () => {
@@ -69,7 +70,7 @@ describe('DevicesPage', () => {
     await waitFor(() => {
       expect(screen.queryByText('Firefox on Windows')).not.toBeInTheDocument();
     });
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(calls).toEqual(['delete b']);
   });
 
@@ -83,5 +84,20 @@ describe('DevicesPage', () => {
     expect(await screen.findByText('You are signed in only here.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign out all others' })).not.toBeInTheDocument();
     expect(calls).toEqual(['others']);
+  });
+
+  it('CORE-AUTH-7, CORE-AUTH-8: a connected extension is listed by its name and can be signed out', async () => {
+    fakeServer({ setup: completed, user: admin });
+    const calls = deviceServer();
+    renderApp('/settings/devices');
+
+    const row = (await screen.findByText('Magnest for Chrome')).closest('li');
+    expect(row).toHaveTextContent('Extension · 2 weeks ago');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out: Magnest for Chrome' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Magnest for Chrome')).not.toBeInTheDocument();
+    });
+    expect(calls).toEqual(['delete d']);
   });
 });

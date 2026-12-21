@@ -23,6 +23,34 @@ paths:
                 $ref: '#/components/schemas/ServerInfo'
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/server/identity-proof:
+    post:
+      operationId: proveServerIdentity
+      tags: [server]
+      summary: The server proves that it holds its identity key
+      description: |
+        Public and without CSRF token, also over plain HTTP: an app asks it before it sends its token or an image
+        to an address, and checks the signature with the identity key it pinned when it connected (EXT-CONN-4).
+        Nothing is stored. Slowed down per network address. Since API 1.1.0.
+
+        Error codes: `setup.nonce-invalid` (400: not base64url, or not 16 to 64 bytes), `setup.too-many-requests`
+        (429).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityProofRequest'
+      responses:
+        '200':
+          description: 'The signature. `Cache-Control: no-store`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityProof'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/setup:
     get:
       operationId: getSetupStatus
@@ -89,6 +117,37 @@ components:
           example: 0.1.0
         installationType:
           $ref: '#/components/schemas/InstallationType'
+        setupOpen:
+          type: boolean
+          description: |
+            True while the first admin has not been created. Apps say "Finish setting up your server first" instead
+            of opening the sign-in page (CORE-AUTH-7). Since API 1.1.0.
+        httpsRequired:
+          type: boolean
+          description: |
+            True when this is a public server and this request came over plain HTTP: signing in and connecting
+            apps would be refused, so apps suggest the `https://` address at once (CORE-AUTH-7). Since API 1.1.0.
+        identity:
+          $ref: '../auth/auth.yaml#/components/schemas/ServerIdentityKey'
+    IdentityProofRequest:
+      type: object
+      required: [nonce]
+      properties:
+        nonce:
+          type: string
+          description: A fresh random value from the app, 16 to 64 bytes, base64url without padding.
+    IdentityProof:
+      type: object
+      required: [publicKey, signature]
+      properties:
+        publicKey:
+          type: string
+          description: The server's identity key, as in server info (base64url, 32 bytes).
+        signature:
+          type: string
+          description: |
+            Ed25519 signature, base64url without padding, of the UTF-8 bytes of `magnest-identity-v1` followed by a
+            line feed and the nonce exactly as sent. The key signs nothing else.
     InstallationType:
       type: string
       description: How the server is installed. `public` servers can be reached from the internet.

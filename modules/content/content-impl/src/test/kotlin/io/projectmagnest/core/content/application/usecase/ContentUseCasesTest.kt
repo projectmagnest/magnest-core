@@ -69,7 +69,7 @@ class ContentUseCasesTest {
     private fun upload(
         saveDuplicates: Boolean = false,
         collectionId: UUID? = null,
-    ) = UploadImageUseCase(uploads, files, items, collections, clock).execute(
+    ) = UploadImageUseCase(uploads, files, items, collections, InMemoryUploadRequests(), clock).execute(
         UploadImageCommand(owner, "x".byteInputStream(), SaveMode.ORIGINAL, collectionId, saveDuplicates, " a.png "),
     )
 
@@ -249,7 +249,7 @@ class ContentUseCasesTest {
         every { cleanup.deleteItemsDue(now, 500) } returnsMany
             listOf(DeletedImages(500, setOf(f1)), DeletedImages(500, emptySet()), DeletedImages(3, setOf(f2)))
         every { cleanup.deleteCollectionsDue(now, 500) } returns 2
-        val useCase = PurgeContentUseCase(cleanup, release, clock)
+        val useCase = PurgeContentUseCase(cleanup, release, InMemoryUploadRequests(), clock)
 
         useCase.purgeTrash() shouldBe PurgeContentResult(1003, 2)
         verify(exactly = 1) { release.releaseIfUnused(listOf(StoredFileId(f1))) }

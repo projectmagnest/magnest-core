@@ -5,7 +5,7 @@ openapi: 3.0.3
 info:
   title: Magnest API
   description: HTTP API of a Magnest server, used by the web app, the browser extension and the mobile apps.
-  version: 1.0.0
+  version: 1.1.0
 servers:
   - url: /
 tags:
@@ -21,6 +21,10 @@ tags:
     description: Changing the signed-in user's password, and setting a new one with a reset link. Owned by the auth context.
   - name: devices
     description: Browsers, apps and extensions the user is signed in on. Owned by the auth context.
+  - name: connect
+    description: The page where the user confirms that an app or extension may connect. Owned by the auth context.
+  - name: app-token
+    description: Access tokens of apps and browser extensions. Owned by the auth context.
   - name: join
     description: Creating an account with an invitation link. Owned by the auth context.
   - name: invitations
@@ -42,6 +46,8 @@ tags:
 paths:
   /api/v1/server/info:
     $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1info'
+  /api/v1/server/identity-proof:
+    $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1identity-proof'
   /api/v1/setup:
     $ref: './setup/setup.yaml#/paths/~1api~1v1~1setup'
   /api/v1/auth/sign-in:
@@ -80,6 +86,12 @@ paths:
     $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1session'
   /api/v1/auth/session/notices/{noticeId}/seen:
     $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1session~1notices~1{noticeId}~1seen'
+  /api/v1/auth/connect/check:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1connect~1check'
+  /api/v1/auth/connect:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1connect'
+  /api/v1/auth/token:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1token'
   /api/v1/admin/invitations:
     $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1invitations'
   /api/v1/admin/invitations/{invitationId}:
@@ -122,6 +134,8 @@ paths:
     $ref: './content/content.yaml#/paths/~1api~1v1~1library~1unsorted~1items'
   /api/v1/library/counts:
     $ref: './content/content.yaml#/paths/~1api~1v1~1library~1counts'
+  /api/v1/collection-names:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collection-names'
   /api/v1/collections:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections'
   /api/v1/collections/{collectionId}:

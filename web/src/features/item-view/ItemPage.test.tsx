@@ -37,6 +37,24 @@ describe('ItemPage', () => {
     );
   });
 
+  it('CORE-ITEM-5, EXT-IMG-5: an image the extension saved as a screenshot is marked "Screenshot"', async () => {
+    signedIn();
+    fakeContent({ images, details: { [second ?? '']: { screenshot: true } } });
+    renderApp(item(second));
+
+    expect(await screen.findByText('Screenshot')).toBeInTheDocument();
+    expect(screen.getByText(/JPEG/)).toBeInTheDocument();
+  });
+
+  it('CORE-ITEM-5: other images are not marked', async () => {
+    signedIn();
+    fakeContent({ images });
+    renderApp(item(second));
+
+    await screen.findByText('800 × 600 px');
+    expect(screen.queryByText('Screenshot')).not.toBeInTheDocument();
+  });
+
   it('CORE-ITEM-1: a click shows the full size; Escape returns', async () => {
     signedIn();
     fakeContent({ images });

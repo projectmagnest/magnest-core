@@ -48,8 +48,10 @@ from the web app. Spring Security's SPA setup (`csrf.spa()`):
    `magnest_session` cookie (signing in, joining, the first admin), so a token planted in the browser before signing
    in is worthless after it. Renewing the same session cookie keeps the token.
 
-Apps and extensions will use access tokens in the `Authorization` header instead of cookies; CSRF does not apply
-to them.
+Apps and extensions use access tokens in the `Authorization` header instead of cookies ([app tokens](app-tokens.md));
+CSRF does not apply to them, and they get no `XSRF-TOKEN` cookie (`CookielessCsrfTokenRepository`, `CsrfCookieFilter`).
+The same holds for public endpoints declared `PublicEndpoint(cookieless = true)`: the code exchange and the server's
+identity proof.
 
 Testing: do not use spring-security-test's `csrf()` helper in component tests; it replaces the token repository
 in the cached Spring context. Do a GET, read `XSRF-TOKEN` and send it back as cookie and header (see

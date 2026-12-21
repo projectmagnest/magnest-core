@@ -3,25 +3,33 @@ import { type Schemas } from '@/shared/api';
 import { Alert, AppPage, Button, Card, Tag } from '@/shared/ui';
 import { useDevices, useSignOutDevice, useSignOutOtherDevices } from './api';
 import { useFormatLastUse } from '@/shared/lib';
-import { ComputerIcon, PhoneIcon } from './icons';
+import { ComputerIcon, PhoneIcon, PlugIcon } from './icons';
 import styles from './SecuritySettings.module.css';
 
 export const DEVICES_PATH = '/settings/devices';
 
 const PHONE_SYSTEMS = new Set(['Android', 'iOS', 'iPadOS']);
 
-/** "Firefox on Windows", from the names the server read from the User-Agent. */
+/** "Magnest for Chrome" for an app, "Firefox on Windows" (from the User-Agent) for a browser. */
 function useDeviceName() {
   const { t } = useTranslation();
-  return (device: Schemas['Device']) =>
-    device.browserName
+  return (device: Schemas['Device']) => {
+    if (device.kind !== 'browser') return device.appName ?? t(`devices.${device.kind}`);
+    return device.browserName
       ? t('devices.browserOn', { browser: device.browserName, os: device.osName ?? t('devices.unknownSystem') })
       : t('devices.unknownBrowser');
+  };
+}
+
+function DeviceIcon({ device }: { device: Schemas['Device'] }) {
+  if (device.kind !== 'browser') return <PlugIcon />;
+  return PHONE_SYSTEMS.has(device.osName ?? '') ? <PhoneIcon size={20} /> : <ComputerIcon />;
 }
 
 /**
  * Settings › Devices (CORE-AUTH-8): every browser signed in to the account, this one first and marked, with its last
- * use. Signing one out, or all others, ends their access at once. Apps and extensions join with CORE-AUTH-7.
+ * use, and every connected app and browser extension (CORE-AUTH-7). Signing one out, or all others, ends their access at
+ * once.
  */
 export function DevicesPage() {
   const { t } = useTranslation();
@@ -57,15 +65,19 @@ export function DevicesPage() {
         >
           <ul className={styles['devices']}>
             {list.map((device) => {
-              const used = device.current ? null : lastUse(device.lastUsedAt);
+              const used = (device.current ? null : lastUse(device.lastUsedAt)) ?? t('devices.activeNow');
+              const detail =
+                device.kind === 'browser'
+                  ? used
+                  : t('devices.kindAndUse', { kind: t(`devices.${device.kind}`), use: used });
               return (
                 <li key={device.id} className={styles['device']}>
                   <span className={styles['deviceIcon']}>
-                    {PHONE_SYSTEMS.has(device.osName ?? '') ? <PhoneIcon size={20} /> : <ComputerIcon />}
+                    <DeviceIcon device={device} />
                   </span>
                   <span className={styles['deviceText']}>
                     <span className={styles['deviceName']}>{name(device)}</span>
-                    <span className={styles['muted']}>{used ?? t('devices.activeNow')}</span>
+                    <span className={styles['muted']}>{detail}</span>
                   </span>
                   {device.current ? (
                     <Tag>{t('devices.thisBrowser')}</Tag>

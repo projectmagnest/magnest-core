@@ -17,6 +17,17 @@ home servers, apps and extensions are updated at different times, so different v
   apps ("Please update your server"). Queued saves are never lost.
 - Clients must ignore unknown properties and unknown enum values.
 
+## What each version added
+
+Clients decide by `apiVersion` which features they can offer (compare as semantic versions).
+
+| Version | Added |
+| --- | --- |
+| 1.0.0 | First published API. |
+| 1.1.0 | Apps and browser extensions: connecting with a code and PKCE, app tokens (`/api/v1/auth/connect/check`, `/connect`, `/token`), `Device.kind` and `appName`; server info `setupOpen`, `httpsRequired`, `identity`, and `POST /api/v1/server/identity-proof`; uploads with `sourceUrl`, `screenshot` and `Idempotency-Key`; `ItemDetail.screenshot`; `GET /api/v1/collection-names`. |
+
+Add a row whenever `info.version` changes.
+
 ## Release steps
 
 1. Raise `info.version` if the API changed.

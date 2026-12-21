@@ -2,15 +2,18 @@ package io.projectmagnest.core.content.config
 
 import io.projectmagnest.core.content.adapter.inbound.facade.ContentFileUsage
 import io.projectmagnest.core.content.adapter.inbound.facade.ContentStorageUsage
+import io.projectmagnest.core.content.application.port.CollectionNameList
 import io.projectmagnest.core.content.application.port.CollectionRepository
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.application.port.ItemRepository
 import io.projectmagnest.core.content.application.port.StorageUsageReader
+import io.projectmagnest.core.content.application.port.UploadRequestRepository
 import io.projectmagnest.core.content.application.usecase.CollectionsUseCase
 import io.projectmagnest.core.content.application.usecase.FileUsageUseCase
 import io.projectmagnest.core.content.application.usecase.ItemFilesUseCase
 import io.projectmagnest.core.content.application.usecase.ItemsUseCase
 import io.projectmagnest.core.content.application.usecase.LibraryUseCase
+import io.projectmagnest.core.content.application.usecase.ListCollectionNamesUseCase
 import io.projectmagnest.core.content.application.usecase.RoomForImagesUseCase
 import io.projectmagnest.core.content.application.usecase.UploadImageUseCase
 import io.projectmagnest.core.content.domain.TrashPeriod
@@ -32,8 +35,12 @@ class ContentModuleConfiguration {
         files: StoredFiles,
         items: ItemRepository,
         collections: CollectionRepository,
+        requests: UploadRequestRepository,
         clock: Clock,
-    ) = UploadImageUseCase(uploads, files, items, collections, clock)
+    ) = UploadImageUseCase(uploads, files, items, collections, requests, clock)
+
+    @Bean
+    fun listCollectionNamesUseCase(names: CollectionNameList) = ListCollectionNamesUseCase(names)
 
     @Bean
     fun roomForImagesUseCase(disk: DiskSpace) = RoomForImagesUseCase(disk)

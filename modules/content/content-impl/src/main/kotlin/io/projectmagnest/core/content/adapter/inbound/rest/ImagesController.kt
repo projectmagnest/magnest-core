@@ -39,6 +39,9 @@ class ImagesController(
         collectionId: UUID?,
         duplicates: DuplicateHandling?,
         fileName: String?,
+        sourceUrl: String?,
+        screenshot: Boolean?,
+        idempotencyKey: String?,
     ): ResponseEntity<ImageUploadResult> {
         val result =
             body.inputStream.use { input ->
@@ -50,12 +53,18 @@ class ImagesController(
                         collectionId = collectionId,
                         saveDuplicates = duplicates == DuplicateHandling.SAVE,
                         fileName = fileName,
+                        sourceUrl = sourceUrl,
+                        screenshot = screenshot == true,
+                        idempotencyKey = idempotencyKey,
                     ),
                 )
             }
         return when (result) {
             is UploadImageResult.Saved -> {
-                ResponseEntity.status(HttpStatus.CREATED).body(ImageUploadResult(item = result.image.toGridImage()))
+                ResponseEntity
+                    .status(HttpStatus.CREATED)
+                    .apply { if (result.replayed) header(REPLAYED_HEADER, "true") }
+                    .body(ImageUploadResult(item = result.image.toGridImage()))
             }
 
             is UploadImageResult.HeldBack -> {
@@ -66,5 +75,10 @@ class ImagesController(
                 )
             }
         }
+    }
+
+    private companion object {
+        /** Says that the answer is the one a request with the same `Idempotency-Key` got before. */
+        const val REPLAYED_HEADER = "Idempotent-Replayed"
     }
 }

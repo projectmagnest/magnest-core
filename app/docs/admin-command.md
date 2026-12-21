@@ -14,7 +14,9 @@ It prints the path of a [reset link](../../modules/users/docs/reset-links.md), f
 `/reset-password/25gYBBqz…`, and when it expires (24 hours). The admin opens it at the address they use for Magnest:
 the server may not know the address it is reached at (reverse proxy, VPN), so it prints only the path. With
 `--turn-off-second-factor` the admin's second factor and recovery codes are deleted first; after signing in, the admin
-sees a notice and is offered to add it again.
+sees a notice and is offered to add it again. Before the link is made, the admin is signed out of every browser, app
+and extension (`auth-api` `AccessFacade.signOutEverywhere`): whoever got into the account must not stay in it, and the
+command prints "Every browser, app and extension of <username> is signed out."
 
 | Exit code | Meaning |
 | --- | --- |
@@ -36,7 +38,7 @@ in the web app's locale files.
 - `AdminCommandRunner` (an `ApplicationRunner`, only with `magnest.command`) runs the command and returns its exit
   code. Spring settings among the arguments (`--spring.x=…`, names with a dot) are not passed on to the command.
 - `ResetAdminCommand` uses only `-api` facades: `UsersFacade` (find the admin), `AuthApi`'s `SecondFactorFacade`
-  (turn off, adds the notice) and `AccountRecoveryFacade` (create the link).
+  (turn off, adds the notice), `AccessFacade` (sign out everywhere) and `AccountRecoveryFacade` (create the link).
 - The process needs the database and a second JVM (25 % of the container's memory) for a few seconds; the running
   server is not touched.
 

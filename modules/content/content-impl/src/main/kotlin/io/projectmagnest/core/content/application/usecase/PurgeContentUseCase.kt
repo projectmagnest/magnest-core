@@ -1,6 +1,7 @@
 package io.projectmagnest.core.content.application.usecase
 
 import io.projectmagnest.core.content.application.port.ContentCleanupRepository
+import io.projectmagnest.core.content.application.port.UploadRequestRepository
 import io.projectmagnest.core.storage.api.FileRelease
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -21,6 +22,7 @@ data class PurgeContentResult(
 open class PurgeContentUseCase(
     private val cleanup: ContentCleanupRepository,
     private val release: FileRelease,
+    private val uploadRequests: UploadRequestRepository,
     private val clock: Clock,
 ) {
     /** In batches, each its own transaction, so that a large trash never holds long locks. */
@@ -39,6 +41,10 @@ open class PurgeContentUseCase(
         } while (removed == BATCH)
         return PurgeContentResult(items, collections)
     }
+
+    /** Forgets `Idempotency-Key`s of uploads older than 90 days; answers how many (EXT-QUEUE-3). */
+    open fun forgetOldUploadKeys(): Int =
+        uploadRequests.deleteCreatedBefore(clock.instant().minus(UploadImageUseCase.KEY_RETENTION))
 
     /** In the transaction of the account's removal: if this fails, the account stays. */
     @Transactional

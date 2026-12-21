@@ -1,6 +1,7 @@
 package io.projectmagnest.core.auth.adapter.inbound.rest
 
 import io.projectmagnest.core.auth.application.usecase.ManageDevicesUseCase
+import io.projectmagnest.core.auth.domain.DeviceKind
 import io.projectmagnest.core.openapi.auth.api.DevicesApi
 import io.projectmagnest.core.openapi.auth.model.Device
 import org.springframework.http.ResponseEntity
@@ -19,11 +20,17 @@ class DevicesController(
             devices.list(principal.user.id.value, principal.sessionId).map {
                 Device(
                     id = it.id,
-                    kind = Device.Kind.BROWSER,
+                    kind =
+                        when (it.kind) {
+                            DeviceKind.BROWSER -> Device.Kind.BROWSER
+                            DeviceKind.EXTENSION -> Device.Kind.EXTENSION
+                            DeviceKind.APP -> Device.Kind.APP
+                        },
                     lastUsedAt = it.lastUsedAt.atOffset(ZoneOffset.UTC),
                     current = it.current,
                     browserName = it.name.browser,
                     osName = it.name.os,
+                    appName = it.appName,
                 )
             },
         )

@@ -43,21 +43,27 @@ class SecretKeyIntegrationTest(
     lateinit var otherDataDir: Path
 
     private lateinit var storedCheck: ByteArray
+    private lateinit var storedIdentity: ByteArray
 
     @BeforeEach
     fun adminExists() {
         dataSource.resetToFreshInstallation()
         ApiClient(port).post("/api/v1/setup", ADMIN_FORM).status shouldBe 201
         storedCheck = dataSource.query("SELECT secret_key_check FROM setup.installation") { it.getBytes(1) }
+        storedIdentity = dataSource.query("SELECT identity_public_key FROM setup.installation") { it.getBytes(1) }
     }
 
     @AfterEach
-    fun keepTheRunningServersKey() {
+    fun keepTheRunningServersKeys() {
         dataSource.connection.use { connection ->
-            connection.prepareStatement("UPDATE setup.installation SET secret_key_check = ?").use {
-                it.setBytes(1, storedCheck)
-                it.executeUpdate()
-            }
+            connection
+                .prepareStatement(
+                    "UPDATE setup.installation SET secret_key_check = ?, identity_public_key = ?",
+                ).use {
+                    it.setBytes(1, storedCheck)
+                    it.setBytes(2, storedIdentity)
+                    it.executeUpdate()
+                }
         }
     }
 
@@ -89,8 +95,9 @@ class SecretKeyIntegrationTest(
         val confirmed = laptop.post("/api/v1/auth/second-factor/confirm", """{"code":"${totpCode(secret, 0)}"}""")
         val recoveryCode = JsonPath.read<List<String>>(confirmed.body, "$.codes").first()
 
-        // when
-        startSecondServer("--magnest.replace-lost-secret-key=true").use { restarted ->
+        // when: the whole data folder is lost, so the identity key is replaced too
+        val replaceBoth = arrayOf("--magnest.replace-lost-secret-key=true", "--magnest.replace-lost-identity=true")
+        startSecondServer(*replaceBoth).use { restarted ->
             val restartedPort = (restarted as WebServerApplicationContext).webServer!!.port
 
             // then: a new key, app codes cannot be checked, recovery codes work

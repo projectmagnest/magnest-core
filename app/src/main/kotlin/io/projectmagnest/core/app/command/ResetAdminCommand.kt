@@ -1,5 +1,6 @@
 package io.projectmagnest.core.app.command
 
+import io.projectmagnest.core.auth.api.AccessFacade
 import io.projectmagnest.core.auth.api.SecondFactorFacade
 import io.projectmagnest.core.users.api.AccountRecoveryFacade
 import io.projectmagnest.core.users.api.Role
@@ -13,13 +14,15 @@ import java.time.format.DateTimeFormatter
 /**
  * `magnest-admin reset-admin <username> [--turn-off-second-factor]` (CORE-AUTH-12): a reset link for an admin who
  * can no longer sign in, made on the server itself and never over the network. Prints only the path of the link,
- * because the server may not know the address it is reached at.
+ * because the server may not know the address it is reached at. Signs the admin out of every browser, app and
+ * extension at once.
  */
 @Component
 class ResetAdminCommand(
     private val users: UsersFacade,
     private val recovery: AccountRecoveryFacade,
     private val secondFactors: SecondFactorFacade,
+    private val access: AccessFacade,
 ) {
     /** Returns the exit code: 0 done, 1 no such admin, 2 wrong usage. */
     fun run(
@@ -66,6 +69,9 @@ class ResetAdminCommand(
                 if (wasOn) "The second factor of ${admin.username} is now off." else "The second factor was off.",
             )
         }
+        // Whoever may have the admin's access is locked out at once, apps and extensions included (CORE-AUTH-12).
+        access.signOutEverywhere(admin.id)
+        out.println("Every browser, app and extension of ${admin.username} is signed out.")
         val link = recovery.createResetLink(admin.id, createdBy = null)
         out.println("Reset link for ${admin.username}, valid until ${EXPIRY_FORMAT.format(link.expiresAt)} UTC:")
         out.println()

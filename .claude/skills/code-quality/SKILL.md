@@ -49,7 +49,8 @@ Go through the changed files with this list. Each finding names the file and lin
   the last sort key, no nullable key, a matching index in the migration, every `WHERE` value in `filters`, shared
   `PageLimit`/`PageAfter` parameters, `<Thing>Page { items, nextCursor }`, `usePagedQuery` + `LoadMore` in the web.
 - API changes were made in `api-spec/src/main/openapi` first, follow `api-spec/docs/api-conventions.md`, and only add.
-- New endpoints that need no sign-in are declared as `PublicEndpoint`; nothing else is opened.
+- New endpoints that need no sign-in are declared as `PublicEndpoint`; nothing else is opened. Endpoints apps and
+  extensions need are declared as `AppTokenEndpoint` with the narrowest scope; never under `/api/v1/admin`.
 - No existing migration file was edited; new migrations are in the context's folder and schema, named
   `V<yyyyMMddHHmm>__<context>_<what>.sql`, without cross-schema foreign keys.
 

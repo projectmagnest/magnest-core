@@ -62,6 +62,17 @@ class ProblemDetailsAdviceTest {
     }
 
     @Test
+    fun `a conflict that ends by itself tells when to ask again, other conflicts do not`() {
+        val busy = advice.handle(ConflictException("content.upload-in-progress", "Busy", Duration.ofSeconds(5)))
+        val taken = advice.handle(ConflictException("users.username-taken", "Taken"))
+
+        busy.statusCode.value() shouldBe 409
+        busy.headers.getFirst("Retry-After") shouldBe "5"
+        busy.body!!.properties?.get("retryAfterSeconds") shouldBe 5L
+        taken.headers.getFirst("Retry-After") shouldBe null
+    }
+
+    @Test
     fun `rounds the wait up to whole seconds`() {
         val response =
             advice.handle(TooManyAttemptsException("setup.too-many-attempts", "Wait", Duration.ofMillis(29_001)))

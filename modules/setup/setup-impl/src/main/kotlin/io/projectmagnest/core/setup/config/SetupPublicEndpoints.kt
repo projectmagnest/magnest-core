@@ -13,6 +13,10 @@ class SetupPublicEndpoints {
     @Bean
     fun serverInfoPublicEndpoint() = PublicEndpoint(ServerApi.PATH_GET_SERVER_INFO, "GET")
 
+    /** Apps check the server's identity before they send their token (EXT-CONN-4); without cookies, any connection. */
+    @Bean
+    fun identityProofPublicEndpoint() = PublicEndpoint(ServerApi.PATH_PROVE_SERVER_IDENTITY, "POST", cookieless = true)
+
     /** The web app asks before anyone can sign in: is setup open, is a code needed, is HTTPS needed? */
     @Bean
     fun setupStatusPublicEndpoint() = PublicEndpoint(SetupApi.PATH_GET_SETUP_STATUS, "GET")

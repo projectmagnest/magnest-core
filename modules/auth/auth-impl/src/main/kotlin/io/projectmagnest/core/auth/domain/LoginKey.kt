@@ -21,6 +21,12 @@ value class LoginKey private constructor(
         /** Wrong second factor and recovery codes have their own count (CORE-AUTH-2). */
         fun forSecondFactor(userId: UUID): LoginKey = LoginKey("second-factor:$userId")
 
+        /**
+         * Wrong codes in the app connect flow (CORE-AUTH-7), counted per network address only: the code is 256 random
+         * bits, so this only stops someone hammering the endpoint.
+         */
+        fun forAppCode(): LoginKey = LoginKey("app-code")
+
         /** Typed logins are not stored as they are; only their hash, ignoring case and surrounding spaces. */
         fun forUnknownLogin(login: String): LoginKey {
             val digest =

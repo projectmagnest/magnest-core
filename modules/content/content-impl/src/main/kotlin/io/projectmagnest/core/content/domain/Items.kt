@@ -32,13 +32,20 @@ data class ImageFile(
     val animatedPreview: Boolean,
 )
 
-/** A new image item, about to be recorded. */
+/**
+ * A new image item, about to be recorded.
+ *
+ * @property idempotencyKey the request's `Idempotency-Key`: recorded with the item, in the same transaction
+ */
 data class NewImage(
     val id: UUID,
     val owner: UUID,
     val file: ImageFile,
     val fileName: String?,
     val savedAt: Instant,
+    val sourceUrl: String? = null,
+    val screenshot: Boolean = false,
+    val idempotencyKey: UUID? = null,
 )
 
 /**
@@ -56,6 +63,7 @@ data class ImageItem(
     val file: ImageFile,
     val savedAt: Instant,
     val addedAt: Instant? = null,
+    val screenshot: Boolean = false,
 )
 
 /** The image a user already has with exactly the same file (CORE-IMG-7). */

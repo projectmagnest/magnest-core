@@ -238,7 +238,10 @@
     "unknownSystem": "an unknown system",
     "onlyThis": "You are signed in only here.",
     "loadFailed": "The devices could not be loaded. Reload the page to try again.",
-    "signOutFailed": "Signing out did not work. Try again."
+    "signOutFailed": "Signing out did not work. Try again.",
+    "extension": "Extension",
+    "app": "App",
+    "kindAndUse": "{{kind}} · {{use}}"
   },
   "dateLocale": "en-GB",
   "resetPassword": {
@@ -592,6 +595,7 @@
     "size": "Size",
     "sizeValue": "{{width}} × {{height}} px",
     "format": "Format",
+    "screenshot": "Screenshot",
     "fileSize": "File size",
     "savedAt": "Saved",
     "source": "Source",
@@ -751,5 +755,25 @@
     "wasInNone": "No collection",
     "imageNotFound": "Image not found",
     "imageNotFoundText": "It is not in your trash any more."
+  },
+  "connect": {
+    "title": "Connect {{app}}?",
+    "descriptionExtension": "The {{browser}} extension on this computer is asking to use your account. It never sees your password.",
+    "descriptionApp": "{{app}} is asking to use your account. It never sees your password.",
+    "signedInAs": "Signed in as <strong>{{name}}</strong> ({{username}})",
+    "scopes": {
+      "collections-read": "See your collections",
+      "images-write": "Save images to your library and create collections"
+    },
+    "noAdmin": "It cannot use admin features.",
+    "connect": "Connect",
+    "cancel": "Cancel",
+    "disconnectLater": "You can disconnect it any time in Settings › Devices.",
+    "checking": "Checking the request…",
+    "failedTitle": "This connection cannot be made",
+    "failedText": "Start connecting again from the app or extension.",
+    "httpsTitle": "This server needs a secure connection",
+    "httpsText": "Open Magnest with an https address, then connect again from the app or extension.",
+    "approveFailed": "Connecting did not work. Try again."
   }
 }

@@ -95,3 +95,22 @@ export function ClockIcon() {
     </svg>
   );
 }
+
+/** A plug: apps and browser extensions connected to the account. */
+export function PlugIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5" />
+    </svg>
+  );
+}

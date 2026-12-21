@@ -149,6 +149,9 @@ class AccountRecoveryComponentTest(
         turnOnSecondFactor()
         secondFactors.turnOffForUser(robin.id) shouldBe true
         recovery.addNotice(robin.id, AccountNoticeKind.PASSWORD_RESET)
+        // Turning the second factor off for someone signs them out everywhere (CORE-USER-8).
+        laptop.get("/api/v1/auth/session").andExpect { status { isUnauthorized() } }
+        laptop.signIn("robin", "secret").andExpect { status { isOk() } }
 
         // when
         val body =

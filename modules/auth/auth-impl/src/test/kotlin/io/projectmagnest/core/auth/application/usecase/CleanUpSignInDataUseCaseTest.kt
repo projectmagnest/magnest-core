@@ -16,7 +16,10 @@ class CleanUpSignInDataUseCaseTest {
     private val sessions = InMemoryWebSessionRepository()
     private val failedSignIns = InMemoryFailedSignInStore()
     private val pendingSignIns = InMemoryPendingSignInRepository()
-    private val useCase = CleanUpSignInDataUseCase(sessions, failedSignIns, pendingSignIns, MutableClock(now))
+    private val tokens = InMemoryAccessTokenRepository()
+    private val codes = InMemoryAuthorizationCodeRepository()
+    private val useCase =
+        CleanUpSignInDataUseCase(sessions, failedSignIns, pendingSignIns, tokens, codes, MutableClock(now))
 
     @Test
     fun `removes sessions unused for 30 days, counts idle for a day and expired password steps`() {

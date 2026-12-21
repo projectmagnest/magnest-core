@@ -36,7 +36,8 @@ An admin who can no longer sign in (forgotten password, lost phone) gets a reset
 
 ## Reverse proxy upload limit
 
-Images are uploaded one file per request, up to `MAGNEST_IMAGES_MAX_FILE_SIZE` (35 MB by default). A reverse proxy
+Images are uploaded one file per request, up to `MAGNEST_IMAGES_MAX_FILE_SIZE` (35 MB by default), from the web app
+and from the browser extension alike. A reverse proxy
 often has a lower limit of its own and then refuses larger images before Magnest sees them. Set it at least as
 high as Magnest's limit, for example:
 

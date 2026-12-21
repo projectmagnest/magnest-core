@@ -16,7 +16,8 @@ class CsrfCookieFilter : OncePerRequestFilter() {
         response: HttpServletResponse,
         filterChain: FilterChain,
     ) {
-        (request.getAttribute(CsrfToken::class.java.name) as? CsrfToken)?.token
+        // Apps and extensions get no cookies (CORE-AUTH-7).
+        if (!BearerToken.isPresent(request)) (request.getAttribute(CsrfToken::class.java.name) as? CsrfToken)?.token
         filterChain.doFilter(request, response)
     }
 }

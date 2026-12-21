@@ -12,10 +12,17 @@ import java.util.UUID
  */
 data class MagnestPrincipal(
     val user: UserSummary,
-    /** The browser session of this request; `null` for requests signed in another way (app tokens, later). */
+    /** The browser session of this request; `null` for requests with an app token. */
     val sessionId: UUID? = null,
+    /** The app token of this request (CORE-AUTH-7); `null` for a browser. */
+    val appTokenId: UUID? = null,
+    /** What the app token may do; empty for a browser, which may do everything its user may. */
+    val scopes: Set<AppScope> = emptySet(),
 ) : AccountPrincipal {
     override val userId: UserId get() = user.id
 
-    override val isAdmin: Boolean get() = Role.ADMIN in user.roles
+    /** Admin features are never available to apps and extensions, also when an admin connected them. */
+    override val isAdmin: Boolean get() = appTokenId == null && Role.ADMIN in user.roles
+
+    val isAppToken: Boolean get() = appTokenId != null
 }

@@ -1,5 +1,8 @@
 package io.projectmagnest.core.content.domain
 
+import java.net.URI
+import java.util.UUID
+
 /**
  * Text a user types, with spaces around it removed; empty means none. [ofOptional] refuses text longer than
  * [maxLength] characters (counted as Unicode code points, like PostgreSQL's `char_length`).
@@ -96,4 +99,33 @@ object ItemSelection {
         if (distinct.isEmpty() || distinct.size > MAX_ITEMS) throw TooManyItemsException()
         return distinct
     }
+}
+
+/** The address of the page an image was saved from (EXT-IMG-1): stored as sent, never opened by the server. */
+object SourceUrl {
+    const val MAX_LENGTH = 2048
+
+    fun ofOptional(value: String?): String? {
+        if (value.isNullOrEmpty()) return null
+        val uri = value.takeIf { it.length <= MAX_LENGTH }?.let { runCatching { URI(it) }.getOrNull() }
+        val scheme = uri?.scheme?.lowercase()
+        if ((scheme != "http" && scheme != "https") || uri.host.isNullOrEmpty()) throw SourceUrlInvalidException()
+        return value
+    }
+}
+
+/** The client's key for one upload (`Idempotency-Key`), a UUID: repeats with it never save the image twice. */
+object IdempotencyKey {
+    fun ofOptional(value: String?): UUID? {
+        if (value == null) return null
+        val trimmed = value.trim()
+        if (trimmed.length != UUID_LENGTH) throw IdempotencyKeyInvalidException()
+        return try {
+            UUID.fromString(trimmed)
+        } catch (_: IllegalArgumentException) {
+            throw IdempotencyKeyInvalidException()
+        }
+    }
+
+    private const val UUID_LENGTH = 36
 }

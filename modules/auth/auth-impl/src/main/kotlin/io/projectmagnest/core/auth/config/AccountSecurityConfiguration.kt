@@ -1,5 +1,6 @@
 package io.projectmagnest.core.auth.config
 
+import io.projectmagnest.core.auth.application.port.AccessTokenRepository
 import io.projectmagnest.core.auth.application.port.PasswordChecker
 import io.projectmagnest.core.auth.application.port.PendingSignInRepository
 import io.projectmagnest.core.auth.application.port.RecoveryCodeRepository
@@ -11,6 +12,7 @@ import io.projectmagnest.core.auth.application.usecase.ConfirmPasswordUseCase
 import io.projectmagnest.core.auth.application.usecase.CountFailedAttemptsUseCase
 import io.projectmagnest.core.auth.application.usecase.ManageDevicesUseCase
 import io.projectmagnest.core.auth.application.usecase.ManageSecondFactorUseCase
+import io.projectmagnest.core.auth.application.usecase.SignOutEverywhereUseCase
 import io.projectmagnest.core.auth.application.usecase.VerifySecondFactorUseCase
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -34,10 +36,13 @@ class AccountSecurityConfiguration {
     fun changePasswordUseCase(
         confirmPassword: ConfirmPasswordUseCase,
         passwords: PasswordChecker,
-        sessions: WebSessionRepository,
-        pendingSignIns: PendingSignInRepository,
-    ) = ChangePasswordUseCase(confirmPassword, passwords, sessions, pendingSignIns)
+        signOut: SignOutEverywhereUseCase,
+    ) = ChangePasswordUseCase(confirmPassword, passwords, signOut)
 
     @Bean
-    fun manageDevicesUseCase(sessions: WebSessionRepository) = ManageDevicesUseCase(sessions)
+    fun manageDevicesUseCase(
+        sessions: WebSessionRepository,
+        tokens: AccessTokenRepository,
+        signOut: SignOutEverywhereUseCase,
+    ) = ManageDevicesUseCase(sessions, tokens, signOut)
 }

@@ -27,6 +27,9 @@ class ContentClient(
         collectionId: UUID? = null,
         duplicates: String? = null,
         fileName: String? = null,
+        sourceUrl: String? = null,
+        screenshot: Boolean? = null,
+        idempotencyKey: String? = null,
     ): ResultActionsDsl =
         mockMvc.post("/api/v1/images") {
             with(signedInAs(user))
@@ -35,6 +38,9 @@ class ContentClient(
             collectionId?.let { param("collectionId", it.toString()) }
             duplicates?.let { param("duplicates", it) }
             fileName?.let { param("fileName", it) }
+            sourceUrl?.let { param("sourceUrl", it) }
+            screenshot?.let { param("screenshot", it.toString()) }
+            idempotencyKey?.let { header("Idempotency-Key", it) }
             contentType = MediaType.APPLICATION_OCTET_STREAM
             content = bytes.toByteArray()
         }

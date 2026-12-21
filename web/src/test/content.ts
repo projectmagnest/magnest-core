@@ -281,6 +281,7 @@ export function fakeContent({
       return HttpResponse.json({
         image: found,
         size: 3_200_000,
+        screenshot: false,
         collections: inCollection(found.id).map((one) => ({ id: one.id, name: one.name })),
         previousId: index > 0 ? (grid[index - 1]?.id ?? null) : null,
         nextId: index >= 0 ? (grid[index + 1]?.id ?? null) : null,

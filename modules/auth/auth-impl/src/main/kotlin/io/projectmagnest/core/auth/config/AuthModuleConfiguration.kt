@@ -1,6 +1,8 @@
 package io.projectmagnest.core.auth.config
 
 import io.projectmagnest.core.auth.api.HttpsRequirement
+import io.projectmagnest.core.auth.application.port.AccessTokenRepository
+import io.projectmagnest.core.auth.application.port.AuthorizationCodeRepository
 import io.projectmagnest.core.auth.application.port.FailedSignInStore
 import io.projectmagnest.core.auth.application.port.PasswordChecker
 import io.projectmagnest.core.auth.application.port.PendingSignInRepository
@@ -49,7 +51,9 @@ class AuthModuleConfiguration {
     fun signOutEverywhereUseCase(
         sessions: WebSessionRepository,
         pendingSignIns: PendingSignInRepository,
-    ) = SignOutEverywhereUseCase(sessions, pendingSignIns)
+        tokens: AccessTokenRepository,
+        codes: AuthorizationCodeRepository,
+    ) = SignOutEverywhereUseCase(sessions, pendingSignIns, tokens, codes)
 
     @Bean
     fun endWebSessionUseCase(repository: WebSessionRepository) = EndWebSessionUseCase(repository)
@@ -101,6 +105,8 @@ class AuthModuleConfiguration {
         sessions: WebSessionRepository,
         failedSignIns: FailedSignInStore,
         pendingSignIns: PendingSignInRepository,
+        tokens: AccessTokenRepository,
+        codes: AuthorizationCodeRepository,
         clock: Clock,
-    ) = CleanUpSignInDataUseCase(sessions, failedSignIns, pendingSignIns, clock)
+    ) = CleanUpSignInDataUseCase(sessions, failedSignIns, pendingSignIns, tokens, codes, clock)
 }

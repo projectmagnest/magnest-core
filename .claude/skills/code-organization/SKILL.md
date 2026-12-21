@@ -43,7 +43,8 @@ adapter/inbound/startup/   ApplicationRunner
 adapter/inbound/schedule/  @Scheduled jobs (scheduling is switched on in :app), which only call a use case
 adapter/outbound/persistence/  Jooq<Thing>Repository : port (A5); generated classes in .jooq
 adapter/outbound/<name>/   other outbound adapters: other contexts' facades, build info, files, clock...
-config/                    @Configuration: @Bean for every use case, @ConfigurationProperties, PublicEndpoint beans
+config/                    @Configuration: @Bean for every use case, @ConfigurationProperties, PublicEndpoint and
+                           AppTokenEndpoint beans
 ```
 
 Dependencies point inwards: config → adapter → application → domain (A1). Use cases are plain classes created

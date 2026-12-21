@@ -316,7 +316,7 @@ paths:
       tags: [devices]
       summary: Where the signed-in user is signed in
       description: |
-        Every signed-in browser (later also apps and extensions), most recently used first, the current one marked.
+        Every signed-in browser and every connected app or extension, the current browser first, then by last use.
         No location (CORE-AUTH-8).
       responses:
         '200':
@@ -405,6 +405,123 @@ paths:
       responses:
         '204':
           description: Marked as seen.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/connect/check:
+    post:
+      operationId: checkConnectRequest
+      tags: [connect]
+      summary: Check the request of an app or extension that wants to connect
+      description: |
+        Public: the web app's connect page (`/connect?...`) calls it with the parameters the app put into the
+        address, before anyone may be signed in, to show which app asks and for what (CORE-AUTH-7). Nothing is
+        stored. The page never redirects to a redirect URI this call refused.
+
+        Error codes (400): `auth.client-unknown`, `auth.redirect-uri-invalid` (not allowed for this client),
+        `auth.pkce-required` (no code challenge, or a method other than `S256`), `auth.scope-invalid` (empty or
+        unknown scope), `auth.platform-unknown`, `auth.connect-request-invalid` (a parameter is missing or too long).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectRequest'
+      responses:
+        '200':
+          description: The request is valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectRequestInfo'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/connect:
+    post:
+      operationId: approveConnectRequest
+      tags: [connect]
+      summary: The signed-in user confirms the connection
+      description: |
+        Needs a signed-in browser (web session and CSRF token); app tokens cannot call it. Checks the request again
+        and creates a one-time code for the app, valid for 60 seconds. The web app then opens `redirectUrl`, which
+        carries `code` and the app's `state` unchanged (CORE-AUTH-7). Nothing is granted without this call.
+
+        Error codes: those of `checkConnectRequest` (400), `auth.https-required` (403, public server over plain HTTP).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectRequest'
+      responses:
+        '200':
+          description: The code is created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectApproval'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/auth/token:
+    post:
+      operationId: createAppToken
+      tags: [app-token]
+      summary: Exchange the one-time code for the app's access token
+      description: |
+        Public and without CSRF token: the app calls it itself, without cookies, with the code from the redirect and
+        the PKCE code verifier (RFC 7636, S256). The code works once and for 60 seconds. The answer carries the token
+        (shown only this once; send it as `Authorization: Bearer <token>`), the user, and the server's identity
+        key, which the app pins (EXT-CONN-4). Each success creates one device in Settings › Devices. The token
+        stops working when it is signed out, or after 90 days without use (CORE-AUTH-7).
+
+        Error codes: `auth.code-invalid` (400: unknown, used, expired, or another client, redirect URI or verifier;
+        a code used a second time also ends the token it gave the first time), `auth.too-many-attempts` (429),
+        `auth.https-required` (403, public server over plain HTTP).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppTokenRequest'
+      responses:
+        '201':
+          description: 'The token. `Cache-Control: no-store`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppTokenGrant'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    get:
+      operationId: getCurrentAppToken
+      tags: [app-token]
+      summary: Who the app's token belongs to
+      description: |
+        Only with an app token (`Authorization: Bearer`). The app shows "Connected as …" with it (CORE-AUTH-7).
+        Every request with a token answers `401 auth.token-invalid` when the token no longer works (signed out,
+        unused for 90 days, or the account was disabled or deleted, without saying which), `403 auth.scope-missing`
+        when the endpoint is not open to app tokens or needs a permission the token does not have, and
+        `403 auth.https-required` on a public server over plain HTTP.
+      responses:
+        '200':
+          description: The token's user and device.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppTokenInfo'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    delete:
+      operationId: revokeCurrentAppToken
+      tags: [app-token]
+      summary: The app signs itself out
+      description: |
+        Only with an app token. Ends the token of this request at once; it disappears from Settings › Devices
+        (EXT-CONN-5).
+      responses:
+        '204':
+          description: Signed out.
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
 components:
@@ -560,8 +677,14 @@ components:
           description: Id for signing this device out.
         kind:
           type: string
-          description: '`browser` for now; apps and extensions come later.'
-          enum: [browser]
+          description: |
+            `browser`: a signed-in browser (web session). `extension` and `app`: a connected browser extension or app
+            (access token, CORE-AUTH-7).
+          enum: [browser, extension, app]
+        appName:
+          type: string
+          description: For `extension` and `app`, the app's name, e.g. `Magnest for Chrome`.
+          example: Magnest for Chrome
         browserName:
           type: string
           description: Browser as read from its User-Agent, e.g. `Firefox`. Missing when unknown.
@@ -652,3 +775,164 @@ components:
       type: string
       description: A server role.
       enum: [admin, member]
+    ConnectRequest:
+      type: object
+      required: [clientId, redirectUri, codeChallenge, codeChallengeMethod, scope, state, platform]
+      description: The parameters an app puts into the address of the connect page, unchanged.
+      properties:
+        clientId:
+          type: string
+          description: The app, e.g. `magnest-browser-extension`.
+          example: magnest-browser-extension
+        redirectUri:
+          type: string
+          description: Where the browser goes back to with the code, e.g. `https://<extension-id>.chromiumapp.org/`.
+        codeChallenge:
+          type: string
+          description: Base64url SHA-256 of the app's code verifier (PKCE).
+        codeChallengeMethod:
+          type: string
+          description: Must be `S256`.
+          example: S256
+        scope:
+          type: string
+          description: Permissions, separated by spaces. `collections:read` and `images:write`.
+          example: collections:read images:write
+        state:
+          type: string
+          description: The app's own value, passed back unchanged. At most 512 characters.
+        platform:
+          type: string
+          description: Where the app runs, e.g. `chrome` or `edge`. Names the app on the page and in Devices.
+          example: chrome
+    ConnectRequestInfo:
+      type: object
+      required: [appName, appKind, platform, scopes, redirectUri, state]
+      properties:
+        appName:
+          type: string
+          description: The app's name, e.g. `Magnest for Chrome`.
+          example: Magnest for Chrome
+        appKind:
+          $ref: '#/components/schemas/AppKind'
+        platform:
+          type: string
+          description: The platform as sent, lower case.
+          example: chrome
+        scopes:
+          type: array
+          description: The permissions asked for, in a fixed order.
+          items:
+            $ref: '#/components/schemas/AppScope'
+        redirectUri:
+          type: string
+          description: The checked redirect URI. "Cancel" sends the browser there with `error=access_denied` and `state`.
+        state:
+          type: string
+          description: The app's state, unchanged.
+    ConnectApproval:
+      type: object
+      required: [redirectUrl]
+      properties:
+        redirectUrl:
+          type: string
+          description: The redirect URI with `code` and `state` added. The web app opens it.
+    AppKind:
+      type: string
+      description: '`extension`: a browser extension. `app`: a mobile or desktop app.'
+      enum: [extension, app]
+    AppScope:
+      type: string
+      description: |
+        `collections:read`: see the user's collections. `images:write`: save images to the library, including
+        creating a collection from the save popup.
+      enum: ['collections:read', 'images:write']
+    AppTokenRequest:
+      type: object
+      required: [grantType, code, redirectUri, clientId, codeVerifier]
+      properties:
+        grantType:
+          type: string
+          description: Must be `authorization_code`.
+          example: authorization_code
+        code:
+          type: string
+          description: The code from the redirect.
+        redirectUri:
+          type: string
+          description: The same redirect URI as in the connect request.
+        clientId:
+          type: string
+          description: The same client as in the connect request.
+        codeVerifier:
+          type: string
+          description: The PKCE code verifier, 43 to 128 characters (RFC 7636).
+    AppTokenGrant:
+      type: object
+      required: [accessToken, tokenType, scopes, deviceId, user, serverIdentity, apiVersion]
+      properties:
+        accessToken:
+          type: string
+          description: 'The token, shown only this once. Send it as `Authorization: Bearer <token>`.'
+        tokenType:
+          type: string
+          description: Always `Bearer`.
+          example: Bearer
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppScope'
+        deviceId:
+          type: string
+          format: uuid
+          description: Id of this connection in Settings › Devices.
+        user:
+          $ref: '#/components/schemas/AppTokenUser'
+        serverIdentity:
+          $ref: '#/components/schemas/ServerIdentityKey'
+        apiVersion:
+          type: string
+          description: Version of this API description, as in server info.
+          example: 1.1.0
+    AppTokenInfo:
+      type: object
+      required: [deviceId, appName, scopes, user]
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+          description: Id of this connection in Settings › Devices.
+        appName:
+          type: string
+          description: The app's name, e.g. `Magnest for Chrome`.
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppScope'
+        user:
+          $ref: '#/components/schemas/AppTokenUser'
+    AppTokenUser:
+      type: object
+      required: [userId, username, displayName]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+    ServerIdentityKey:
+      type: object
+      required: [algorithm, publicKey]
+      description: |
+        The server's identity (EXT-CONN-4). Apps pin it when they connect and, before they use an address, ask
+        `POST /api/v1/server/identity-proof` with a fresh random value and check the signature with this key.
+      properties:
+        algorithm:
+          type: string
+          description: Always `ed25519`.
+          enum: [ed25519]
+        publicKey:
+          type: string
+          description: The raw 32-byte public key, base64url without padding.

@@ -32,9 +32,10 @@ Postgres schema `content`, migrations `V202612210300__content_create_items_and_c
 | Table | Purpose |
 | --- | --- |
 | `item` | The root entity: owner, media type (`image`), title (≤ 200), description (≤ 2000), source URL, uploaded file name (≤ 255), `created_at` (= saved), `updated_at`, `deleted_at` and `purge_at` ([trash](trash.md)). |
-| `image_item` | The item's stored file (`file_id`, storage's id) described as stored: format, width and height as shown, size, animated, whether an animated preview exists. |
+| `image_item` | The item's stored file (`file_id`, storage's id) described as stored: format, width and height as shown, size, animated, whether an animated preview exists, and whether the extension saved it as a screenshot. |
 | `collection` | Flat collections: owner, name (≤ 100, unique per owner ignoring case outside the trash), description, `created_at`, `sort_at`, `deleted_at`, `purge_at`. |
 | `collection_item` | An item in a collection since `added_at`. Kept while either is in the trash, so both come back complete. |
+| `upload_request` | `Idempotency-Key`s of uploads per owner, pending or with the answer they gave, for 90 days ([repeated requests](uploads.md#repeated-requests)). |
 
 `owner_id` and `file_id` refer to other contexts by id only, without foreign keys. Deviations from the PRD data
 model, on purpose: the image facts are columns of `image_item` instead of a JSONB `metadata` on `item` (fixed,
@@ -61,11 +62,13 @@ collections list can be paged with an index.
 
 All in `api-spec/src/main/openapi/content/content.yaml`, tags `images`, `library`, `collections`, `items`, `trash`. Every one
 needs sign-in and works on the caller's own content only; someone else's item or collection is answered exactly
-like one that does not exist (404).
+like one that does not exist (404). Apps and extensions with a token may call only the endpoints content declares in
+`config/ContentAppTokenEndpoints` ([auth: app tokens](../../../modules/auth/docs/app-tokens.md#what-a-token-may-call)).
 
 | Endpoint | Story |
 | --- | --- |
-| `POST /api/v1/images?mode=&collectionId=&duplicates=&fileName=` (raw body) | CORE-IMG-1 to 7, 10 |
+| `POST /api/v1/images?mode=&collectionId=&duplicates=&fileName=&sourceUrl=&screenshot=` (raw body, header `Idempotency-Key`) | CORE-IMG-1 to 7, 10, EXT-IMG-1, 5, EXT-QUEUE-3 |
+| `GET /api/v1/collection-names` (ids and names of every collection outside the trash, in the collections list's order, not paged) | EXT-IMG-2 |
 | `GET /api/v1/images/limits` (largest file, most pixels) | CORE-IMG-4, 5 |
 | `GET /api/v1/images/disk-space` (`ok`/`low`/`full`; free and total bytes for admins) | CORE-IMG-11, 12 |
 | `GET /api/v1/library/items`, `/library/unsorted/items`, `/library/counts` | CORE-LIB-1, CORE-COL-8 |
@@ -92,13 +95,18 @@ like one that does not exist (404).
 | `content.title-invalid`, `content.description-invalid` | 422 | Item title over 200, description over 2000 characters. |
 | `content.too-many-items` | 422 | 0 or more than 500 items in one request. |
 | `content.file-name-invalid` | 400 | Upload file name longer than 255 characters. |
+| `content.source-url-invalid` | 400 | `sourceUrl` not an absolute `http`/`https` address, or over 2048 characters. |
+| `content.idempotency-key-invalid` | 400 | `Idempotency-Key` is not a UUID. |
+| `content.upload-in-progress` | 409 | Another request with the same key is still saving; `Retry-After` says when to ask again. |
 | `storage.image-*`, `storage.disk-full` | 422, 409 | From storage, see [image processing](../../../modules/storage/docs/image-processing.md). |
 
 ## Built so far
 
 | Topic | Where |
 | --- | --- |
-| Upload | `UploadImageUseCase`, `adapter/inbound/rest/ImagesController`, `domain/Texts.kt` (`UploadFileName`) |
+| Upload | `UploadImageUseCase`, `adapter/inbound/rest/ImagesController`, `domain/Texts.kt` (`UploadFileName`, `SourceUrl`, `IdempotencyKey`), `JooqUploadRequestRepository` ([uploads](uploads.md)) |
+| Collection names for the extension | `ListCollectionNamesUseCase`, `JooqCollectionNameList`, `CollectionsController.listCollectionNames` |
+| Endpoints for app tokens | `config/ContentAppTokenEndpoints` |
 | Grids | `LibraryUseCase`, `CollectionsUseCase.items`, `adapter/outbound/persistence/JooqItemListings` |
 | Collections | `CollectionsUseCase`, `JooqCollectionRepository` (+ `CollectionDetailsReader`), `CollectionsController`, `domain/Texts.kt` (`CollectionName`) |
 | Item view, files | `ItemsUseCase`, `ItemFilesUseCase`, `ItemsController`, `domain/DownloadName` |
@@ -112,13 +120,14 @@ like one that does not exist (404).
 
 ## Tests
 
-- Unit: `domain/ContentRulesTest`, `application/usecase/ContentUseCasesTest` (MockK), `config/TrashPropertiesTest`,
+- Unit: `domain/ContentRulesTest`, `application/usecase/ContentUseCasesTest` (MockK), `UploadImageUseCaseTest`
+  (`InMemoryUploadRequests`), `config/TrashPropertiesTest`,
   `ArchitectureTest`.
 - Component (`@ComponentTest`, fake storage `FakeStorage`, movable `TestClock`, `ContentClient`):
   `ImageUploadComponentTest`, `LibraryComponentTest`, `CollectionsComponentTest`, `ItemViewComponentTest`,
   `ContentCleanupComponentTest`, `DiskSpaceComponentTest` (`FakeStorage.disk`), `ContentStorageUsageComponentTest`,
-  `TrashComponentTest`. `FakeStorage` also implements `FileRelease` (asks content's `FileUsage`, records
+  `TrashComponentTest`, `ExtensionUploadComponentTest`. `FakeStorage` also implements `FileRelease` (asks content's `FileUsage`, records
   `releaseRequests`).
   `signedInAs(user, admin = true)` for what only admins see.
 - Integration (`:app`, real storage and libvips, contract checked): `SavingImagesIntegrationTest`,
-  `TrashIntegrationTest`.
+  `TrashIntegrationTest`, `BrowserExtensionIntegrationTest`.

@@ -81,6 +81,19 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
       dependencies: ['first-start'],
     },
+    // Connecting the browser extension; every test signs in a new member of its own.
+    {
+      name: 'connect-desktop',
+      testMatch: /connect\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['first-start'],
+    },
+    {
+      name: 'connect-phone',
+      testMatch: /connect\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+      dependencies: ['first-start'],
+    },
     // Changes the admin's own account (second factor, password), so it runs alone, after everything that signs in.
     {
       name: 'account',
@@ -94,6 +107,8 @@ export default defineConfig({
         'library-phone',
         'saving-desktop',
         'saving-phone',
+        'connect-desktop',
+        'connect-phone',
       ],
     },
     // Restarts the server with other disk settings (CORE-IMG-11, 12), so it runs last, alone.

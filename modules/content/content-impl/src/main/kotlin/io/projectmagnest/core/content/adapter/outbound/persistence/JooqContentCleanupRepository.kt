@@ -2,6 +2,7 @@ package io.projectmagnest.core.content.adapter.outbound.persistence
 
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.ITEM
+import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.UPLOAD_REQUEST
 import io.projectmagnest.core.content.application.port.ContentCleanupRepository
 import io.projectmagnest.core.content.domain.DeletedImages
 import org.jooq.DSLContext
@@ -33,5 +34,6 @@ class JooqContentCleanupRepository(
     override fun deleteEverythingOf(owner: UUID) {
         dsl.deleteFrom(COLLECTION).where(COLLECTION.OWNER_ID.eq(owner)).execute()
         dsl.deleteFrom(ITEM).where(ITEM.OWNER_ID.eq(owner)).execute()
+        dsl.deleteFrom(UPLOAD_REQUEST).where(UPLOAD_REQUEST.OWNER_ID.eq(owner)).execute()
     }
 }

@@ -39,8 +39,9 @@ Unsorted is not a row: the web app shows it first, with the counts.
 
 ## Item view
 
-- `GET /api/v1/items/{id}` (CORE-ITEM-1, 5): the image, description, file size, uploaded file name, source URL and
-  the collections outside the trash that hold it, by name.
+- `GET /api/v1/items/{id}` (CORE-ITEM-1, 5): the image, description, file size, uploaded file name, source URL,
+  whether the browser extension saved it as a screenshot (`screenshot`; the web app shows a "Screenshot" tag next to
+  the format) and the collections outside the trash that hold it, by name.
 - Neighbours (CORE-ITEM-2): with `in=library|unsorted|collection` (+ `collectionId`), `previousId` (the next newer
   one) and `nextId` (the next older one) in exactly the grid's order, by a row comparison on the same keys. An item
   that is not in that grid has none.

@@ -9,20 +9,18 @@ import java.util.UUID
 
 /**
  * Changes the signed-in user's password (CORE-AUTH-9): the current one is required, the new one only must not be
- * empty. Every other browser (later also apps and extensions) is signed out in the same transaction; this one stays.
+ * empty. Every other browser, app and extension is signed out in the same transaction; this one stays.
  */
 open class ChangePasswordUseCase(
     private val confirmPassword: ConfirmPasswordUseCase,
     private val passwords: PasswordChecker,
-    private val sessions: WebSessionRepository,
-    private val pendingSignIns: PendingSignInRepository,
+    private val signOut: SignOutEverywhereUseCase,
 ) {
     @Transactional(noRollbackFor = [WrongPasswordException::class])
     open fun execute(command: ChangePasswordCommand) {
         confirmPassword.execute(command.userId, command.currentPassword, command.clientAddress)
         passwords.changePassword(command.userId, command.newPassword)
-        sessions.deleteByUserExcept(command.userId, keep = command.currentSessionId)
-        pendingSignIns.deleteByUser(command.userId)
+        signOut.signOutOthers(command.userId, keepSessionId = command.currentSessionId)
     }
 }
 

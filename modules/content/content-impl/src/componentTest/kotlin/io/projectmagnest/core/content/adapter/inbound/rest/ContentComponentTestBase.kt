@@ -25,6 +25,7 @@ abstract class ContentComponentTestBase {
     fun cleanUp() {
         dsl.execute("DELETE FROM content.collection")
         dsl.execute("DELETE FROM content.item")
+        dsl.execute("DELETE FROM content.upload_request")
         storage.clear()
         clock.reset()
     }

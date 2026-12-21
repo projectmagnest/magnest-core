@@ -52,7 +52,9 @@ in the data folder), stores its check and logs a WARN. Values encrypted with the
 are only authenticator app secrets, and auth answers them with `auth.second-factor-unreadable` (see
 [second factor](../../../modules/auth/docs/second-factor.md#when-a-secret-cannot-be-read)): those users sign in with a
 recovery code, or an admin turns off their second factor (CORE-USER-8; for an admin, the server command CORE-AUTH-12).
-While the setting is on and the key fits, it does nothing but log a WARN to remove it.
+While the setting is on and the key fits, it does nothing but log a WARN to remove it. The
+[server identity](server-identity.md) lives in the same data folder and has its own setting,
+`MAGNEST_REPLACE_LOST_IDENTITY`: when the whole folder is lost, the first start needs both.
 
 Code: `domain/ServerSecretKey`, `domain/SecretKeyCheck`, `application/usecase/EnsureSecretKeyUseCase`,
 `application/port/SecretKeyStore`, `adapter/outbound/file/FileSecretKeyStore`, `config/SecretKeyFailureAnalyzer`.
