@@ -81,6 +81,14 @@ and focus (right-aligned; left-aligned on phones).
 Still to build as features need them. Build each to match the PRD mockup of the screen
 that needs it, add it to this table and export it from `src/shared/ui/index.ts`.
 
+## Fitting media into a frame
+
+An image shown whole in a frame of fixed height (item view) is bounded with `max-width`/`max-height`. A percentage
+works only when the image's parent has a definite height; when the image sits in a wrapper of auto height (the item
+view's full-size button), `max-height: 100%` is ignored and tall images are cropped. Then make the frame a size
+container (`container-type: size`) and bound the image with `max-width: 100cqw; max-height: 100cqh`. Turn it off
+(`container-type: normal`) where the frame's height follows its content (phone layout), or the frame collapses.
+
 ## Forms
 
 - Check required fields in the browser and name each missing one at its field; send nothing then.

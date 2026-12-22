@@ -45,8 +45,13 @@
   align-items: start;
 }
 
-/* The whole image is visible, whatever its shape. */
+/*
+ * The whole image is visible, whatever its shape. The image sits in the full-size button, whose height is not
+ * definite, so `max-height: 100%` on the image would be ignored and tall images cropped: the frame is a size
+ * container and the image is bounded by its content box (`cqw`, `cqh`).
+ */
 .frame {
+  container-type: size;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -75,8 +80,8 @@
 
 .frame img {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  max-width: 100cqw;
+  max-height: 100cqh;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -335,7 +340,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Here the frame's height follows the image, so it cannot be a size container. */
   .frame {
+    container-type: normal;
     height: auto;
     max-height: 70vh;
     padding: 0;
@@ -344,6 +351,7 @@
   }
 
   .frame img {
+    max-width: 100%;
     max-height: 70vh;
     border-radius: var(--radius-lg);
   }

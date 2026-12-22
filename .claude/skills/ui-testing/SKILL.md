@@ -73,6 +73,9 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 - Several requests at the same time failing with 403 points at the CSRF token changing between them (see auth's
   [web session](../../../modules/auth/docs/web-session.md#csrf)); log the answers with `page.on('response')`
   rather than guessing.
+- Layout bugs (an image cropped instead of fitted, lost proportions) only show in E2E: jsdom does no layout. Save
+  images larger than the screen (`upload(page, png(600, 2400, colour), 'mode=original')`) and assert
+  `boundingBox()`es (inside the frame, same aspect ratio), on desktop and phone (CORE-ITEM-1 in `library.spec.ts`).
 - Failure artefacts: `web/test-results/` (trace, screenshot); `pnpm exec playwright show-trace <trace.zip>`.
 
 ## Verifying a UI change yourself (before saying "done")

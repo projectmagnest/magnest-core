@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createCollection, newMember, put, saveImages } from './content';
+import { createCollection, newMember, png, put, saveImages, upload } from './content';
 
 // Library, collections and the item view (CORE-LIB-*, CORE-COL-*, CORE-ITEM-*). Each test signs in a new member, so
 // the libraries never mix, and desktop and phone run side by side.
@@ -223,4 +223,34 @@ test('CORE-LIB-3, CORE-ITEM-4, CORE-ITEM-5, CORE-ITEM-6: an image is put into co
   const converted = page.waitForEvent('download');
   await choices.getByRole('link', { name: 'Convert to JPEG' }).click();
   expect((await converted).suggestedFilename()).toBe('Blue hour.jpg');
+});
+
+test('CORE-ITEM-1: tall and wide images larger than the screen are shown whole, not cropped', async ({
+  page,
+  baseURL,
+}, info) => {
+  await newMember(page, baseURL ?? '', info.project.name);
+  for (const [width, height, colour] of [
+    [600, 2400, RED],
+    [2400, 600, BLUE],
+  ] as const) {
+    const saved = await upload(page, png(width, height, colour), 'mode=original');
+    expect(saved.status()).toBe(201);
+    const { item } = (await saved.json()) as { item: { id: string } };
+    await page.goto(`/items/${item.id}?in=library`);
+
+    const show = page.getByRole('button', { name: 'Show in full size' });
+    const image = show.getByRole('img');
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(width);
+    const frame = await show.locator('..').boundingBox();
+    const box = await image.boundingBox();
+    if (!frame || !box) throw new Error('The image or its frame is not on the page');
+    // Inside the frame on every side, and in the image's own proportions.
+    expect(box.x).toBeGreaterThanOrEqual(frame.x - 1);
+    expect(box.y).toBeGreaterThanOrEqual(frame.y - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height + 1);
+    expect(box.width / box.height).toBeCloseTo(width / height, 1);
+  }
 });

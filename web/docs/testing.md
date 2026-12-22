@@ -45,6 +45,9 @@ The overall strategy is in [test levels](../../platform/testing/docs/test-levels
   (e.g. after `./gradlew :app:localReset`, see [running locally](../../app/docs/running-locally.md)). The test
   that recreates the container is skipped then (it needs `MAGNEST_E2E_COMPOSE`, set by Gradle).
 - Every page must work on small screens, so tests run as Desktop Chrome and Pixel 7.
+- Layout (fitting, cropping, proportions) can only be tested here: jsdom does no layout. Use images larger than the
+  screen (`png(600, 2400, ...)`, saved with `upload`) and compare `boundingBox()`es, as the CORE-ITEM-1 test of the
+  item view does; the small images of `saveImages` never overflow anything.
 - A server can be set up only once, so the Playwright projects run in stages (`dependencies` in
   `playwright.config.ts`):
 
