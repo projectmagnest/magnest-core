@@ -66,6 +66,9 @@ interface UsersFacade {
         id: UserId,
         at: Instant,
     )
+
+    /** How the active user [id] saves images (CORE-IMG-3, 14, 16); `null` if there is no such active user. */
+    fun imageSaveSettings(id: UserId): ImageSaveSettings?
 }
 
 /** Input for a new account, as typed by the person. The users context validates it. */

@@ -5,6 +5,7 @@ import { useFormatShortDate } from '@/shared/lib';
 import { Alert, Button, Checkbox, LoadMore, Menu, MoreIcon, SelectionBar, type MenuItem } from '@/shared/ui';
 import { previewUrl, useGrid, type GridImage, type GridSource } from './api';
 import { AddManyDialog, ItemCollectionsDialog } from './CollectionChooser';
+import { CompressDialog } from './CompressDialog';
 import { DownloadDialog } from './DownloadChoices';
 import { itemPath } from './paths';
 import { useGridSelection } from './useGridSelection';
@@ -24,11 +25,15 @@ interface ImageGridProps {
   empty: ReactNode;
 }
 
-type Open = { kind: 'collections'; itemId: string } | { kind: 'download'; itemId: string } | { kind: 'addMany' };
+type Open =
+  | { kind: 'collections'; itemId: string }
+  | { kind: 'download'; itemId: string }
+  | { kind: 'addMany' }
+  | { kind: 'compress' };
 
 /**
  * A grid of images in columns of equal width, newest first, loading more while scrolling (CORE-LIB-1). Each image has
- * a checkbox and a "…" menu (CORE-LIB-3); selected images get a bar with actions (CORE-LIB-4). The same in the
+ * a checkbox and a "…" menu (CORE-LIB-3); selected images get a bar with actions (CORE-LIB-4, CORE-COMP-4). The same in the
  * library, a collection and Unsorted.
  */
 export function ImageGrid({ source, collection, empty }: ImageGridProps) {
@@ -128,6 +133,16 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
           >
             {t('grid.addToCollection')}
           </Button>
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={busy}
+            onClick={() => {
+              setOpen({ kind: 'compress' });
+            }}
+          >
+            {t('grid.compress')}
+          </Button>
           {collection && (
             <Button
               variant="secondary"
@@ -166,6 +181,18 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
           itemId={open.itemId}
           onClose={() => {
             setOpen(undefined);
+          }}
+        />
+      )}
+      {open?.kind === 'compress' && (
+        <CompressDialog
+          itemIds={chosen}
+          onClose={() => {
+            setOpen(undefined);
+          }}
+          onDone={() => {
+            setOpen(undefined);
+            clear();
           }}
         />
       )}

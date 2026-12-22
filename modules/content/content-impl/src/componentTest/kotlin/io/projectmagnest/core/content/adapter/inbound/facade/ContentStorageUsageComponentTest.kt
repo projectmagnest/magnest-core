@@ -41,7 +41,7 @@ class ContentStorageUsageComponentTest : ContentComponentTestBase() {
         api.upload(mark, "nine-byte", mode = "compressed")
         api.post(mark, "/api/v1/items/trash", ids(trashed))
 
-        // The fake stores a compressed file as "webp:" + bytes: 14 bytes.
-        usage.bytesByUser(listOf(UserId(mark))) shouldBe mapOf(UserId(mark) to 21L)
+        // The fake stores a compressed file as "webp:1024:95:" + 10 bytes: 23 bytes.
+        usage.bytesByUser(listOf(UserId(mark))) shouldBe mapOf(UserId(mark) to 30L)
     }
 }

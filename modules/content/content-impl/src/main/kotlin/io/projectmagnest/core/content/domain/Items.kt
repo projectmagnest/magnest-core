@@ -21,7 +21,11 @@ enum class ImageKind(
     }
 }
 
-/** The stored file of an image item, described as it is stored (CORE-ITEM-5). */
+/**
+ * The stored file of an image item, described as it is stored (CORE-ITEM-5).
+ *
+ * @property compression how it was compressed; `null` for the original (CORE-COMP-1)
+ */
 data class ImageFile(
     val fileId: UUID,
     val format: ImageKind,
@@ -30,6 +34,7 @@ data class ImageFile(
     val size: Long,
     val animated: Boolean,
     val animatedPreview: Boolean,
+    val compression: CompressionInfo? = null,
 )
 
 /**
@@ -64,6 +69,7 @@ data class ImageItem(
     val savedAt: Instant,
     val addedAt: Instant? = null,
     val screenshot: Boolean = false,
+    val keepOriginal: Boolean = false,
 )
 
 /** The image a user already has with exactly the same file (CORE-IMG-7). */

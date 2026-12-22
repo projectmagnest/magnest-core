@@ -79,7 +79,7 @@ export function useCollection(collectionId: string, { enabled = true }: { enable
   });
 }
 
-function useContentMutation<A, R>(mutationFn: (args: A) => Promise<R>) {
+export function useContentMutation<A, R>(mutationFn: (args: A) => Promise<R>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,

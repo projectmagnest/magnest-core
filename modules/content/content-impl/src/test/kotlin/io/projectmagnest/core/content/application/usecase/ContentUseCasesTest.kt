@@ -31,6 +31,7 @@ import io.projectmagnest.core.content.domain.LibraryCounts
 import io.projectmagnest.core.content.domain.Neighbours
 import io.projectmagnest.core.content.domain.NewImage
 import io.projectmagnest.core.content.domain.PreviewNotFoundException
+import io.projectmagnest.core.content.domain.SaveSettings
 import io.projectmagnest.core.content.domain.TrashDates
 import io.projectmagnest.core.content.domain.TrashPeriod
 import io.projectmagnest.core.storage.api.ConversionFormat
@@ -69,13 +70,15 @@ class ContentUseCasesTest {
     private fun upload(
         saveDuplicates: Boolean = false,
         collectionId: UUID? = null,
-    ) = UploadImageUseCase(uploads, files, items, collections, InMemoryUploadRequests(), clock).execute(
+    ) = UploadImageUseCase(uploads, files, items, collections, InMemoryUploadRequests(), {
+        SaveSettings.DEFAULT
+    }, clock).execute(
         UploadImageCommand(owner, "x".byteInputStream(), SaveMode.ORIGINAL, collectionId, saveDuplicates, " a.png "),
     )
 
     private fun receivesAndStores() {
         every { uploads.receive(any()) } returns received
-        every { uploads.store(received, SaveMode.ORIGINAL) } returns
+        every { uploads.store(received, SaveMode.ORIGINAL, any()) } returns
             StoredImage(StoredFileId(file.fileId), "ab", "ab", 5, ImageFormat.PNG, 10, 20, false, false)
     }
 
@@ -89,7 +92,7 @@ class ContentUseCasesTest {
 
         upload().shouldBeInstanceOf<UploadImageResult.HeldBack>().duplicate.itemId shouldBe image.id
         verify { uploads.discard(received) }
-        verify(exactly = 0) { uploads.store(any(), any()) }
+        verify(exactly = 0) { uploads.store(any(), any(), any()) }
     }
 
     @Test

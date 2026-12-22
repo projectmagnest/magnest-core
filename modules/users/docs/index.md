@@ -26,7 +26,8 @@ Postgres schema `users`. Migrations: `users-impl/src/main/resources/db/migration
 
 | Table | Status | Purpose |
 | --- | --- | --- |
-| `app_user` | Built | An account: username and optional email (each unique ignoring case), display name, Argon2id password hash, image save mode, disabled/deleted state with the deleting admin and their name then ([deleting](administration.md#deleting-restoring-removing)), last use ([administration](administration.md#last-use)). Second factor columns come with CORE-AUTH-4. |
+| `app_user` | Built | An account: username and optional email (each unique ignoring case), display name, Argon2id password hash, image save mode, size and quality of compressed images ([image settings](image-settings.md)), disabled/deleted state with the deleting admin and their name then ([deleting](administration.md#deleting-restoring-removing)), last use ([administration](administration.md#last-use)). Second factor columns come with CORE-AUTH-4. |
+| `server_setting` | Built | One row: the image size and quality new accounts start with, and "Always compress images" ([image settings](image-settings.md)). |
 | `user_role` | Built | Roles per user (`admin`, `member`). Every user is a Member; some are also Admin. |
 | `one_time_link` | Built | Password reset links and invitations (`kind`): hash only, plus the first characters to tell them apart. See [reset links](reset-links.md), [invitations](invitations.md). |
 | `account_notice` | Built | Shown once after the next sign-in: password reset, second factor turned off. See [reset links](reset-links.md#account-notices). |
@@ -39,6 +40,7 @@ context's, see [auth: second factor](../../../modules/auth/docs/second-factor.md
 | Feature | Stories |
 | --- | --- |
 | [User management](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/user-management.md) | CORE-USER-1 to CORE-USER-11 |
+| [Saving images (image settings)](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/saving-images.md) | CORE-IMG-3, CORE-IMG-14 to CORE-IMG-16 |
 | [First start (first admin)](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/first-start.md) | CORE-START-3, CORE-START-5 |
 
 Based on: [Users and access](https://github.com/projectmagnest/magnest-prd/blob/main/concept/users-and-access.md).
@@ -59,11 +61,12 @@ Based on: [Users and access](https://github.com/projectmagnest/magnest-prd/blob/
 | Reset links, account notices | `application/usecase/ResetLinksUseCase`, `AccountNoticesUseCase`, `adapter/inbound/facade/AccountRecoveryFacadeAdapter`, `adapter/inbound/schedule/UsersCleanupJob` | [reset-links.md](reset-links.md) |
 | Invitations, joining | `application/usecase/InvitationsUseCase`, `adapter/inbound/rest/InvitationsController`, `adapter/inbound/facade/InvitationsFacadeAdapter` | [invitations.md](invitations.md) |
 | Users lists, Admin role, last admin, disable/enable, reset links and second factors for admins, delete/restore/remove | `application/usecase/UserAdministrationUseCase`, `SignInHelpUseCase`, `UserDeletionUseCase`, `adapter/inbound/rest/UsersController`, `adapter/inbound/schedule/UsersCleanupJob` | [administration.md](administration.md) |
+| Image settings (own size and quality, the default for new accounts, always compress) | `application/usecase/ImageSettingsUseCase`, `adapter/inbound/rest/ProfileController`, `ServerSettingsController` | [image-settings.md](image-settings.md) |
 | Profile (display name, email address with the password) | `application/usecase/ProfileUseCase`, `adapter/inbound/rest/ProfileController`, `adapter/outbound/persistence/JooqProfileRepository` | [profile.md](profile.md) |
 | Active user lookup | `application/usecase/FindActiveUserUseCase` | Used by auth for every session; disabled or deleted users are not found. |
 | Passwords | `adapter/outbound/crypto/Argon2PasswordHasher` | Spring Security `Argon2PasswordEncoder` (Argon2id, Bouncy Castle at runtime). |
 | Persistence | `adapter/outbound/persistence/JooqUserRepository` | |
-| Facade | `adapter/inbound/facade/UsersFacadeAdapter` | `createFirstAdmin`, `findActiveUser`, `findActiveUserByUsername`, `listActiveAdmins` (admin command), `findAccountId`, `checkPassword`, `verifyPassword`, `changePassword`. `NewAccount.toString()` hides the password. |
+| Facade | `adapter/inbound/facade/UsersFacadeAdapter` | `createFirstAdmin`, `findActiveUser`, `findActiveUserByUsername`, `listActiveAdmins` (admin command), `findAccountId`, `checkPassword`, `verifyPassword`, `changePassword`, `imageSaveSettings` (content, when an image arrives). `NewAccount.toString()` hides the password. |
 
 ## Tests
 

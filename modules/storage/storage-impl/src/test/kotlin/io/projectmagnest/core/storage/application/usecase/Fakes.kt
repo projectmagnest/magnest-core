@@ -32,6 +32,9 @@ class FakeImageProcessor(
     val previews = mutableListOf<FileVariant>()
     var compressions = 0
 
+    /** Box and quality of the last compression. */
+    var lastCompression: Triple<Int, Int, Int>? = null
+
     override fun inspect(
         file: Path,
         format: ImageFormat,
@@ -43,13 +46,15 @@ class FakeImageProcessor(
     override fun compress(
         source: Path,
         target: Path,
-        maxSide: Int,
+        width: Int,
+        height: Int,
         quality: Int,
     ): Pair<Int, Int> {
         failIfUnreadable()
         compressions++
-        Files.write(target, ByteArray(compressedBytes) { 7 })
-        return header.shownWidth to header.shownHeight
+        lastCompression = Triple(width, height, quality)
+        Files.write(target, ByteArray(compressedBytes) { quality.toByte() })
+        return width to height
     }
 
     override fun preview(
@@ -130,7 +135,15 @@ class InMemoryStoredFileRepository : StoredFileRepository {
     }
 
     override fun existing(ids: Collection<StoredFileId>) = ids.filter { it in rows }.toSet()
+
+    override fun compressed(ids: Collection<StoredFileId>) =
+        ids.filter { id -> rows[id]?.let { it.sha256 != it.uploadSha256 } == true }.toSet()
 }
+
+/** The PRD's default settings for compressed images. */
+val SETTINGS =
+    io.projectmagnest.core.storage.api
+        .CompressionSettings(1024, 95)
 
 /** Bytes that start like a JPEG; the fake processor does the rest. */
 fun jpegBytes(size: Int = 100): ByteArray =

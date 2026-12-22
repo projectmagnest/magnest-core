@@ -42,6 +42,7 @@ never loads anything from Google (PRD rule).
 | `Logo` | Logo | Temporary mark plus "Magnest" in Space Grotesk 600. |
 | `Tag` | Tag | Tones: primary, secondary, accent, success, warning, danger, neutral (e.g. the Member role). |
 | `Tabs` | Tabs | Pill tabs with an optional count (`role="tablist"`, arrow keys, Home and End; only the selected tab is in the tab order). The content below belongs to the selected tab (Admin › Users: Users, Deleted). |
+| `RadioCards` | Option rows of settings-images.html | One choice in a form, applied when it is saved: bordered rows with a radio, the chosen one tinted; `inline` for short labels side by side, `hint` per option, `footnote` under the group. |
 | `Toggle` | Toggle | On/off switch (`role="switch"`, `aria-label`) that acts at once, 44 × 24 (user-actions mockup). |
 | `SidePanel`, `SidePanelSection`, `SidePanelRow` | Side panel | Modal panel from the right (480px, full width on phones) for the actions on one item: header with avatar, title, details and close; titled sections; rows with text left and a button or switch right. Long words wrap. |
 | `Alert` | Alert | Tones: info (teal, e.g. account notices), success, warning, danger. `role="alert"` for danger. With `title`: the PRD banner look (icon, bold title, text in the normal text colour), e.g. "Shown only once". |
@@ -63,7 +64,10 @@ visually hidden header label) widens the page past a phone screen.
 
 Saving images (`features/saving-images/Saving.module.css`, not in `shared/ui`): the save popup is a `Dialog` with
 thumbnails, the rejected files in an `Alert`, the collections as radio rows in a framed list ("You are here" on the
-open collection, "+ New collection" turns into an inline name field) and the mode `SegmentedToggle` with a hint. The
+open collection, "+ New collection" turns into an inline name field) and the mode `SegmentedToggle` with a hint
+naming the user's size and quality; while an admin turned originals off, a tinted line "This server compresses
+images: …" instead of the switch (save-popup-always-compressed.html). Settings › Images and Admin › Images use `Card`,
+`RadioCards` (`CompressionChoices`) and, for "Always compress images", a frame like a card with a `Toggle`. The
 upload panel (upload-progress.html) is fixed at the bottom right, 400px (full width on phones, above everything but
 dialogs): title and summary, a total progress bar, one row per file (preview, name, progress or status, Retry, Open
 for duplicates), and "Cancel the rest" or "Skip" / "Save anyway" at the bottom; it can be collapsed while busy and

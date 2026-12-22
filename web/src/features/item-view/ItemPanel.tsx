@@ -3,16 +3,18 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import {
   collectionPath,
+  CompressDialog,
   DownloadChoices,
   ItemCollectionChoices,
   useImageActions,
+  useKeepOriginal,
   useUpdateItemDetails,
   type GridSource,
   type ItemDetail,
 } from '@/features/library';
 import { ApiError } from '@/shared/api';
 import { useFormatBytes, useFormatShortDate } from '@/shared/lib';
-import { Button, CloseIcon, Tag } from '@/shared/ui';
+import { Button, CloseIcon, Menu, MoreIcon, Tag } from '@/shared/ui';
 import styles from './ItemView.module.css';
 
 const TITLE_MAX = 200;
@@ -28,7 +30,10 @@ interface ItemPanelProps {
   onUndone: () => void;
 }
 
-/** Everything next to the large image (PRD item-view/item.html). */
+/**
+ * Everything next to the large image (PRD item-view/item.html): with how it is stored, the suggestion for large
+ * originals and "Compress" in the "…" menu (CORE-COMP-1 to 3).
+ */
 export function ItemPanel({ item, onOverlay, onTrashed, onUndone }: ItemPanelProps) {
   const { t } = useTranslation();
   const formatBytes = useFormatBytes();
@@ -36,7 +41,18 @@ export function ItemPanel({ item, onOverlay, onTrashed, onUndone }: ItemPanelPro
   const actions = useImageActions();
   const [popover, setPopover] = useState<'collections' | 'download'>();
   const [trashing, setTrashing] = useState(false);
+  const [compressing, setCompressing] = useState(false);
+  const keepOriginal = useKeepOriginal();
   const image = item.image;
+  const storage = item.storage;
+  const openCompress = () => {
+    setCompressing(true);
+    onOverlay(true);
+  };
+  const closeCompress = () => {
+    setCompressing(false);
+    onOverlay(false);
+  };
 
   const toggle = (next: 'collections' | 'download') => {
     const open = popover === next ? undefined : next;
@@ -110,6 +126,22 @@ export function ItemPanel({ item, onOverlay, onTrashed, onUndone }: ItemPanelPro
             )}
           </Fact>
           <Fact label={t('itemView.fileSize')}>{formatBytes(item.size)}</Fact>
+          <Fact label={t('compression.storedAs')}>
+            {storage.storedAs === 'compressed' && storage.maxSide && storage.quality
+              ? t('compression.compressedWith', { side: storage.maxSide, quality: storage.quality })
+              : t('compression.original')}
+          </Fact>
+          {storage.storedAs === 'compressed' && storage.originalWidth && storage.originalHeight && (
+            <Fact label={t('compression.before')}>
+              {storage.originalSize
+                ? t('compression.beforeValue', {
+                    width: storage.originalWidth,
+                    height: storage.originalHeight,
+                    size: formatBytes(storage.originalSize),
+                  })
+                : t('compression.beforeSize', { width: storage.originalWidth, height: storage.originalHeight })}
+            </Fact>
+          )}
           <Fact label={t('itemView.savedAt')}>{formatDate(image.savedAt)}</Fact>
           {item.sourceUrl && (
             <Fact label={t('itemView.source')}>
@@ -119,6 +151,26 @@ export function ItemPanel({ item, onOverlay, onTrashed, onUndone }: ItemPanelPro
             </Fact>
           )}
         </dl>
+        {storage.suggestCompress && (
+          <div role="status" className={styles['suggestion']}>
+            <span>{t('compression.suggestion', { size: formatBytes(item.size) })}</span>
+            <span className={styles['suggestionActions']}>
+              <button type="button" className={styles['linkButton']} onClick={openCompress}>
+                {t('compression.compress')}
+              </button>
+              <button
+                type="button"
+                className={styles['linkButton']}
+                disabled={keepOriginal.isPending}
+                onClick={() => {
+                  keepOriginal.mutate(image.id);
+                }}
+              >
+                {t('compression.keepOriginal')}
+              </button>
+            </span>
+          </div>
+        )}
       </section>
 
       <div className={styles['actions']}>
@@ -158,7 +210,16 @@ export function ItemPanel({ item, onOverlay, onTrashed, onUndone }: ItemPanelPro
         >
           {t('itemView.trash')}
         </Button>
+        {storage.canCompress && (
+          <Menu
+            label={t('compression.moreActions')}
+            trigger={<MoreIcon />}
+            triggerClassName={styles['more']}
+            items={[{ label: t('compression.compress'), onSelect: openCompress }]}
+          />
+        )}
       </div>
+      {compressing && <CompressDialog itemIds={[image.id]} onClose={closeCompress} onDone={closeCompress} />}
     </aside>
   );
 }

@@ -37,4 +37,7 @@ interface StoredFileRepository {
 
     /** Which of [ids] have a row. */
     fun existing(ids: Collection<StoredFileId>): Set<StoredFileId>
+
+    /** Which of [ids] have a row whose `sha256` differs from its `upload_sha256`. */
+    fun compressed(ids: Collection<StoredFileId>): Set<StoredFileId>
 }

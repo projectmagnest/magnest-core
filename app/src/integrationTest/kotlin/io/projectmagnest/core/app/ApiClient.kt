@@ -113,7 +113,7 @@ class ApiClient(
 
 /**
  * Puts the database back to a server that was just installed: no users, no sessions, no counts of wrong attempts, no
- * second factors, no connected apps, no saved images, setup open.
+ * second factors, no connected apps, no saved images, no compression runs, default image settings, setup open.
  */
 fun DataSource.resetToFreshInstallation() {
     connection.use { connection ->
@@ -127,6 +127,11 @@ fun DataSource.resetToFreshInstallation() {
             it.execute("TRUNCATE auth.access_token, auth.authorization_code")
             it.execute("TRUNCATE users.one_time_link, users.account_notice")
             it.execute("UPDATE setup.installation SET setup_completed_at = NULL")
+            it.execute(
+                "UPDATE users.server_setting SET default_image_max_side = 1024, default_image_quality = 95, " +
+                    "always_compress = false",
+            )
+            it.execute("TRUNCATE content.compression_run CASCADE")
             it.execute("TRUNCATE content.item, content.collection CASCADE")
             it.execute("TRUNCATE content.upload_request")
             it.execute("TRUNCATE storage.stored_file")

@@ -16,6 +16,7 @@ import io.projectmagnest.core.storage.application.port.ProcessingSlots
 import io.projectmagnest.core.storage.application.port.StoredFileRepository
 import io.projectmagnest.core.storage.application.port.UploadArea
 import io.projectmagnest.core.storage.application.usecase.CleanUpStorageUseCase
+import io.projectmagnest.core.storage.application.usecase.CompressStoredImageUseCase
 import io.projectmagnest.core.storage.application.usecase.DiskSpaceUseCase
 import io.projectmagnest.core.storage.application.usecase.StoredFilesUseCase
 import io.projectmagnest.core.storage.domain.DiskThresholds
@@ -72,7 +73,11 @@ class StorageModuleConfiguration {
     ) = StoredFilesUseCase(media, files, processor, slots)
 
     @Bean
-    fun storedFiles(files: StoredFilesUseCase) = StoredFilesAdapter(files)
+    fun storedFiles(
+        files: StoredFilesUseCase,
+        compress: CompressStoredImageUseCase,
+        cleanUp: CleanUpStorageUseCase,
+    ) = StoredFilesAdapter(files, compress, cleanUp)
 
     /**
      * [FileUsage] comes from the context that points to files (content). Without it nothing is ever considered

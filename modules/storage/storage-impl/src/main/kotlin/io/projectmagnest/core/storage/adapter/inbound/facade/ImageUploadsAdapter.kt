@@ -1,5 +1,6 @@
 package io.projectmagnest.core.storage.adapter.inbound.facade
 
+import io.projectmagnest.core.storage.api.CompressionSettings
 import io.projectmagnest.core.storage.api.ImageUploads
 import io.projectmagnest.core.storage.api.ReceivedImage
 import io.projectmagnest.core.storage.api.SaveMode
@@ -25,7 +26,8 @@ class ImageUploadsAdapter(
     override fun store(
         image: ReceivedImage,
         mode: SaveMode,
-    ): StoredImage = store.execute(image, mode)
+        settings: CompressionSettings,
+    ): StoredImage = store.execute(image, mode, settings)
 
     override fun discard(image: ReceivedImage) = discard.execute(image)
 }

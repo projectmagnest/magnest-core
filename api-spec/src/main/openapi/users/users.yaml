@@ -368,6 +368,84 @@ paths:
                 $ref: '#/components/schemas/Profile'
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/users/me/image-settings:
+    get:
+      operationId: getImageSettings
+      tags: [profile]
+      summary: How my compressed images are made
+      description: |
+        Any signed-in user (CORE-IMG-14). The longest side and quality used when an image is saved as compressed,
+        wherever it is saved, and whether an admin turned originals off (CORE-IMG-16). Since API 1.2.0.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageSettings'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    put:
+      operationId: changeImageSettings
+      tags: [profile]
+      summary: Change how my compressed images are made
+      description: |
+        Any signed-in user, at any time (CORE-IMG-14). Applies to images saved from now on; images already saved
+        are not touched. Error code: `users.image-settings-invalid` (422: a side or quality that is not offered).
+        Since API 1.2.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageSettingsChange'
+      responses:
+        '200':
+          description: The settings as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageSettings'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/image-settings:
+    get:
+      operationId: getServerImageSettings
+      tags: [server-settings]
+      summary: The server's settings for images
+      description: Admins only (CORE-IMG-15, 16). Since API 1.2.0.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerImageSettings'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    put:
+      operationId: changeServerImageSettings
+      tags: [server-settings]
+      summary: Change the server's settings for images
+      description: |
+        Admins only. The size and quality apply to accounts created from now on; existing users keep theirs
+        (CORE-IMG-15). "Always compress images" applies to every user at once, admins included, and changes nothing
+        about images already saved (CORE-IMG-16). Error code: `users.image-settings-invalid` (422). Since API 1.2.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServerImageSettings'
+      responses:
+        '200':
+          description: The settings as they are now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerImageSettings'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/users/me/email:
     put:
       operationId: changeEmail
@@ -510,6 +588,50 @@ components:
       properties:
         imageSaveMode:
           $ref: '../content/content.yaml#/components/schemas/SaveMode'
+    ImageSettings:
+      type: object
+      description: How the user's compressed images are made (CORE-IMG-14).
+      required: [maxSide, quality, alwaysCompress]
+      properties:
+        maxSide:
+          $ref: '#/components/schemas/CompressionMaxSide'
+        quality:
+          $ref: '#/components/schemas/CompressionQuality'
+        alwaysCompress:
+          type: boolean
+          description: An admin turned originals off; every new image is compressed (CORE-IMG-16). Read only.
+    ImageSettingsChange:
+      type: object
+      required: [maxSide, quality]
+      properties:
+        maxSide:
+          $ref: '#/components/schemas/CompressionMaxSide'
+        quality:
+          $ref: '#/components/schemas/CompressionQuality'
+    ServerImageSettings:
+      type: object
+      description: The server's settings for images (CORE-IMG-15, 16).
+      required: [defaultMaxSide, defaultQuality, alwaysCompress]
+      properties:
+        defaultMaxSide:
+          $ref: '#/components/schemas/CompressionMaxSide'
+        defaultQuality:
+          $ref: '#/components/schemas/CompressionQuality'
+        alwaysCompress:
+          type: boolean
+          description: Originals are turned off for everyone; every new image is compressed.
+    CompressionMaxSide:
+      type: integer
+      format: int32
+      description: |
+        Longest side of a compressed image in pixels: 1024, 1080 or 1280. Smaller images are not enlarged; when the
+        long side is more than 3 times the short side, it applies to the short side.
+      example: 1024
+    CompressionQuality:
+      type: integer
+      format: int32
+      description: WebP quality of a compressed image in percent; 90, 95 or 100.
+      example: 95
     EmailChange:
       type: object
       required: [password]

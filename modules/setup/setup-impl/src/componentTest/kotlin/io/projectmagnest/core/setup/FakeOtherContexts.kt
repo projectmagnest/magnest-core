@@ -51,6 +51,8 @@ class FakeUsersFacade : UsersFacade {
         newPassword: String,
     ) = Unit
 
+    override fun imageSaveSettings(id: UserId): io.projectmagnest.core.users.api.ImageSaveSettings? = null
+
     override fun recordUse(
         id: UserId,
         at: java.time.Instant,

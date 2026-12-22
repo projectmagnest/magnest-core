@@ -9,6 +9,10 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.projectmagnest.core.storage.api.CompressionDetails
+import io.projectmagnest.core.storage.api.CompressionOutcome
+import io.projectmagnest.core.storage.api.CompressionSettings
 import io.projectmagnest.core.storage.api.ConversionFormat
 import io.projectmagnest.core.storage.api.FileVariant
 import io.projectmagnest.core.storage.api.ImageFormat
@@ -73,16 +77,91 @@ class ImageUploadsComponentTest(
     @Test
     @Tag("CORE-IMG-3")
     @Tag("CORE-IMG-8")
-    fun `compresses a large photo to WebP with 2560 pixels on the longest side and previews of 400 and 1200`() {
+    @Tag("CORE-IMG-14")
+    fun `compresses a large photo to WebP with the user's longest side and previews of 400 and 1200`() {
         val stored = save("large.jpg", SaveMode.COMPRESSED)
 
         stored.format shouldBe ImageFormat.WEBP
-        (stored.width to stored.height) shouldBe (2560 to 1707)
+        (stored.width to stored.height) shouldBe (1024 to 683)
         stored.size shouldBeLessThan Files.size(fixture("large.jpg"))
         sniff(bytesOf(stored, FileVariant.STORED)) shouldBe SniffedFormat.Supported(ImageFormat.WEBP)
+        stored.compression shouldBe CompressionDetails(1024, 95, 3000, 2000, Files.size(fixture("large.jpg")))
         previewSize(stored, FileVariant.SMALL) shouldBe (400 to 267)
-        previewSize(stored, FileVariant.MEDIUM) shouldBe (1200 to 800)
+        previewSize(stored, FileVariant.MEDIUM) shouldBe (1024 to 683) // not enlarged beyond the compressed file
         files.open(stored.id, FileVariant.ANIMATED).shouldBeNull()
+    }
+
+    @ParameterizedTest
+    @CsvSource("1080, 90, 1080, 720", "1280, 100, 1280, 853")
+    @Tag("CORE-IMG-14")
+    fun `the size and quality come from the settings`(
+        side: Int,
+        quality: Int,
+        width: Int,
+        height: Int,
+    ) {
+        val stored = save("large.jpg", SaveMode.COMPRESSED, CompressionSettings(side, quality))
+
+        (stored.width to stored.height) shouldBe (width to height)
+        stored.compression?.quality shouldBe quality
+    }
+
+    @Test
+    @Tag("CORE-IMG-14")
+    fun `a very tall image keeps its short side readable`() {
+        val stored = save("tall.jpg", SaveMode.COMPRESSED)
+
+        (stored.width to stored.height) shouldBe (1024 to 3413)
+        stored.compression?.originalWidth shouldBe 1200
+        stored.compression?.originalHeight shouldBe 4000
+    }
+
+    @Test
+    @Tag("CORE-COMP-3")
+    @Tag("CORE-COMP-5")
+    fun `compresses a stored original into a new file that keeps the fingerprint of the upload and its metadata`() {
+        val original = save("rotated-with-place.jpg", SaveMode.ORIGINAL)
+
+        val outcome = files.compress(original.id, SETTINGS).shouldBeInstanceOf<CompressionOutcome.Compressed>()
+
+        val compressed = outcome.image
+        compressed.id shouldNotBe original.id
+        compressed.format shouldBe ImageFormat.WEBP
+        (compressed.width to compressed.height) shouldBe (40 to 60)
+        compressed.uploadSha256 shouldBe original.sha256
+        compressed.compression shouldBe CompressionDetails(1024, 95, 40, 60, original.size)
+        fieldsOf(compressed, FileVariant.STORED) shouldContain "exif-ifd3-GPSLatitude"
+        previewSize(compressed, FileVariant.SMALL) shouldBe (40 to 60)
+        bytesOf(original, FileVariant.STORED) shouldBe fixtureBytes("rotated-with-place.jpg")
+        files.findByFingerprint(original.sha256) shouldBe setOf(original.id, compressed.id)
+    }
+
+    @Test
+    @Tag("CORE-COMP-3")
+    fun `compressing the same original twice with the same settings stores the result once`() {
+        val original = save("large.jpg", SaveMode.ORIGINAL)
+        val first = files.compress(original.id, SETTINGS).shouldBeInstanceOf<CompressionOutcome.Compressed>()
+        val second = files.compress(original.id, SETTINGS).shouldBeInstanceOf<CompressionOutcome.Compressed>()
+
+        second.image.id shouldBe first.image.id
+    }
+
+    @Test
+    @Tag("CORE-COMP-3")
+    fun `a stored file that would not get smaller, or is animated, is not compressed`() {
+        files.compress(save("tiny.png", SaveMode.ORIGINAL).id, SETTINGS) shouldBe CompressionOutcome.NotSmaller
+        files.compress(save("animated.gif", SaveMode.ORIGINAL).id, SETTINGS) shouldBe CompressionOutcome.Animated
+        files.compress(save("animated.png", SaveMode.ORIGINAL).id, SETTINGS) shouldBe CompressionOutcome.Animated
+    }
+
+    @Test
+    @Tag("CORE-COMP-1")
+    fun `tells which stored files are compressed`() {
+        val original = save("large.jpg", SaveMode.ORIGINAL)
+        val compressed = save("large.jpg", SaveMode.COMPRESSED)
+
+        files.compressed(listOf(original.id, compressed.id)) shouldBe setOf(compressed.id)
+        files.compressed(emptyList()) shouldBe emptySet()
     }
 
     @Test
@@ -208,7 +287,7 @@ class ImageUploadsComponentTest(
     fun `refuses a file that looks like an image but cannot be read`() {
         val received = uploads.receive(Files.newInputStream(fixture("broken.jpg")))
 
-        shouldThrow<ImageRejectedException> { uploads.store(received, SaveMode.ORIGINAL) }.reason shouldBe
+        shouldThrow<ImageRejectedException> { uploads.store(received, SaveMode.ORIGINAL, SETTINGS) }.reason shouldBe
             ImageRejection.UNREADABLE
     }
 
@@ -227,7 +306,8 @@ class ImageUploadsComponentTest(
     private fun save(
         fixture: String,
         mode: SaveMode,
-    ): StoredImage = uploads.store(uploads.receive(Files.newInputStream(fixture(fixture))), mode)
+        settings: CompressionSettings = SETTINGS,
+    ): StoredImage = uploads.store(uploads.receive(Files.newInputStream(fixture(fixture))), mode, settings)
 
     private fun bytesOf(
         stored: StoredImage,

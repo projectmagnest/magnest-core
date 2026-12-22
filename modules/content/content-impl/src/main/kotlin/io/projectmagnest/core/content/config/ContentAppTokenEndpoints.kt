@@ -8,9 +8,9 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 /**
- * What apps and browser extensions may call with their token (CORE-AUTH-7): the collections list for "Save to" and
- * saving images, with creating a collection on the way (EXT-IMG-1 to 3). Everything else of content stays closed
- * to them.
+ * What apps and browser extensions may call with their token (CORE-AUTH-7): the collections list for "Save to",
+ * saving images with creating a collection on the way, and the save popup's options (EXT-IMG-1 to 4, CORE-IMG-14).
+ * Everything else of content stays closed to them.
  */
 @Configuration(proxyBeanMethods = false)
 class ContentAppTokenEndpoints {
@@ -27,6 +27,10 @@ class ContentAppTokenEndpoints {
 
     @Bean
     fun imageLimitsForApps() = AppTokenEndpoint(ImagesApi.PATH_GET_IMAGE_LIMITS, "GET", AppScope.IMAGES_WRITE)
+
+    /** Everything the save popup needs, compression settings included (CORE-IMG-14, 16; EXT-IMG-4). */
+    @Bean
+    fun saveOptionsForApps() = AppTokenEndpoint(ImagesApi.PATH_GET_SAVE_OPTIONS, "GET", AppScope.IMAGES_WRITE)
 
     @Bean
     fun diskSpaceForApps() = AppTokenEndpoint(ImagesApi.PATH_GET_DISK_SPACE, "GET", AppScope.IMAGES_WRITE)

@@ -120,7 +120,7 @@ describe('saving images', () => {
     await events.type(within(popup).getByLabelText('Name of the new collection'), 'Birds');
     await events.click(within(popup).getByRole('radio', { name: 'Compressed' }));
     expect(
-      within(popup).getByText('Smaller files, up to 2560 px on the longest side. The original is not kept.'),
+      within(popup).getByText('Up to 1024 px on the longest side, 95% quality. The original is not kept.'),
     ).toBeInTheDocument();
     await events.click(within(popup).getByRole('button', { name: 'Save' }));
 
@@ -131,6 +131,48 @@ describe('saving images', () => {
     expect(uploads(fake)[0]?.query.get('collectionId')).toBe(birds?.id);
     expect(uploads(fake)[0]?.query.get('mode')).toBe('compressed');
     expect(fake.bodies('PUT', '/api/v1/users/me/image-save-mode')).toEqual([{ imageSaveMode: 'compressed' }]);
+  });
+
+  it("CORE-IMG-3, CORE-IMG-14: the popup starts on the last choice and names the user's size and quality", async () => {
+    signedIn();
+    fakeContent({ saveMode: 'compressed', compression: { maxSide: 1280, quality: 90 } });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Your library is empty' });
+
+    await choose([png('owl.png')]);
+    const popup = await screen.findByRole('dialog', { name: 'Save 1 image' });
+
+    await waitFor(() => {
+      expect(within(popup).getByRole('radio', { name: 'Compressed' })).toHaveAttribute('aria-checked', 'true');
+    });
+    expect(
+      within(popup).getByText('Up to 1280 px on the longest side, 90% quality. The original is not kept.'),
+    ).toBeInTheDocument();
+  });
+
+  it('CORE-IMG-16: while originals are turned off the popup has no switch and saves compressed', async () => {
+    signedIn();
+    const fake = fakeContent({ saveMode: 'original', alwaysCompress: true });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Your library is empty' });
+
+    const events = await choose([png('owl.png')]);
+    const popup = await screen.findByRole('dialog', { name: 'Save 1 image' });
+
+    expect(
+      await within(popup).findByText(
+        'This server compresses images: up to 1024 px on the longest side, 95% quality. The original is not kept.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(popup).queryByRole('radio', { name: 'Original' })).not.toBeInTheDocument();
+    await events.click(within(popup).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(uploads(fake)).toHaveLength(1);
+    });
+    expect(uploads(fake)[0]?.query.get('mode')).toBe('compressed');
+    // The user's own last choice stays for when the admin turns the switch off again.
+    expect(fake.bodies('PUT', '/api/v1/users/me/image-save-mode')).toEqual([]);
   });
 
   it('CORE-IMG-6: the panel follows the uploads; saved images appear in the grid at once', async () => {

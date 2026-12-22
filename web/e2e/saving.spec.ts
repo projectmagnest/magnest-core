@@ -27,15 +27,15 @@ async function choose(page: Page, files: ReturnType<typeof asFile>[], button = '
 }
 
 /** A DataTransfer with one PNG in the page, as dragging a file from the desktop or copying an image makes one. */
-async function transfer(page: Page, name: string, buffer: Buffer) {
+async function transfer(page: Page, name: string, buffer: Buffer, mimeType = 'image/png') {
   return page.evaluateHandle(
-    ([fileName, base64]) => {
+    ([fileName, base64, type]) => {
       const data = new DataTransfer();
       const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-      data.items.add(new File([bytes], fileName, { type: 'image/png' }));
+      data.items.add(new File([bytes], fileName, { type }));
       return data;
     },
-    [name, buffer.toString('base64')] as const,
+    [name, buffer.toString('base64'), mimeType] as const,
   );
 }
 
@@ -63,7 +63,7 @@ test('CORE-IMG-1, CORE-IMG-2, CORE-IMG-6: images chosen with "Add images" go int
   await expect(page.getByText('2 images · newest first')).toBeVisible();
 });
 
-test('CORE-IMG-1, CORE-IMG-3: dropped and pasted images open the same popup; "Compressed" is remembered', async ({
+test('CORE-IMG-1, CORE-IMG-3, CORE-IMG-14: dropped and pasted images open the same popup; it starts on "Compressed" and remembers the choice', async ({
   page,
   baseURL,
 }, info) => {
@@ -71,31 +71,48 @@ test('CORE-IMG-1, CORE-IMG-3: dropped and pasted images open the same popup; "Co
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible();
 
-  // A wide photo-like image: compressed, it becomes a WebP with 2560 px on its longest side.
-  const wide = await transfer(page, 'wide.png', png(3000, 40, SKY, { noise: true }));
+  // A tall photo (1200 × 4000, more than 3 times as tall as wide): compressed, it becomes a WebP whose short side is
+  // 1024 px, so that it stays readable.
+  const wide = await transfer(page, 'tall.jpg', fixture('tall.jpg'), 'image/jpeg');
   await page.dispatchEvent('main', 'dragenter', { dataTransfer: wide });
   await expect(page.getByText('Drop images to add them')).toBeVisible();
   await page.dispatchEvent('main', 'drop', { dataTransfer: wide });
   await expect(page.getByText('Drop images to add them')).toBeHidden();
   const popup = page.getByRole('dialog', { name: 'Save 1 image' });
-  await expect(popup.getByRole('radio', { name: 'Original' })).toHaveAttribute('aria-checked', 'true');
-  await popup.getByRole('radio', { name: 'Compressed' }).click();
+  await expect(popup.getByRole('radio', { name: 'Compressed' })).toHaveAttribute('aria-checked', 'true');
+  await expect(
+    popup.getByText('Up to 1024 px on the longest side, 95% quality. The original is not kept.'),
+  ).toBeVisible();
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(panel(page).getByRole('heading', { name: '1 image saved' })).toBeVisible();
 
   await grid(page).getByRole('link').first().click();
   await expect(page.getByText('WebP')).toBeVisible();
-  await expect(page.getByText('2560 × 34 px')).toBeVisible();
+  await expect(page.getByText('1024 × 3413 px')).toBeVisible();
+  await expect(page.getByText('Compressed: 1024 px, 95%')).toBeVisible();
 
   await page.goto('/');
   // Images can be pasted once the signed-in page is there.
   await expect(grid(page).getByRole('link')).toHaveCount(1);
-  const pasted = await transfer(page, 'image.png', png(100, 100, LEAF));
-  await page.evaluate((data) => {
-    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
-  }, pasted);
+  const paste = async () => {
+    const pasted = await transfer(page, 'image.png', png(100, 100, LEAF));
+    await page.evaluate((data) => {
+      document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+    }, pasted);
+  };
+  await paste();
   const again = page.getByRole('dialog', { name: 'Save 1 image' });
-  await expect(again.getByRole('radio', { name: 'Compressed' })).toHaveAttribute('aria-checked', 'true');
+  await again.getByRole('radio', { name: 'Original' }).click();
+  await expect(again.getByText('The file is kept exactly as it is.')).toBeVisible();
+  await again.getByRole('button', { name: 'Save' }).click();
+  await expect(panel(page).getByRole('heading', { name: '1 image saved' })).toBeVisible();
+
+  await page.reload();
+  await expect(grid(page).getByRole('link')).toHaveCount(2);
+  await paste();
+  await expect(
+    page.getByRole('dialog', { name: 'Save 1 image' }).getByRole('radio', { name: 'Original' }),
+  ).toHaveAttribute('aria-checked', 'true');
 });
 
 test('CORE-IMG-5, CORE-IMG-7: files that cannot be saved say why; duplicates are held back until the user decides', async ({
@@ -164,7 +181,10 @@ test('CORE-IMG-4, CORE-IMG-8, CORE-IMG-9: JPEG, PNG, WebP, GIF and AVIF are save
     asFile('moving.gif', fixture('animated.gif'), 'image/gif'),
     asFile('still.avif', fixture('still.avif'), 'image/avif'),
   ]);
-  await page.getByRole('dialog', { name: 'Save 5 images' }).getByRole('button', { name: 'Save' }).click();
+  // Saved as they are, so that each keeps its format.
+  const popup = page.getByRole('dialog', { name: 'Save 5 images' });
+  await popup.getByRole('radio', { name: 'Original' }).click();
+  await popup.getByRole('button', { name: 'Save' }).click();
   await expect(panel(page).getByRole('heading', { name: '5 images saved' })).toBeVisible();
   await expect(grid(page).getByRole('link')).toHaveCount(5);
 

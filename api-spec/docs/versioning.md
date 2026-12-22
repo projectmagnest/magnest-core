@@ -25,6 +25,7 @@ Clients decide by `apiVersion` which features they can offer (compare as semanti
 | --- | --- |
 | 1.0.0 | First published API. |
 | 1.1.0 | Apps and browser extensions: connecting with a code and PKCE, app tokens (`/api/v1/auth/connect/check`, `/connect`, `/token`), `Device.kind` and `appName`; server info `setupOpen`, `httpsRequired`, `identity`, and `POST /api/v1/server/identity-proof`; uploads with `sourceUrl`, `screenshot` and `Idempotency-Key`; `ItemDetail.screenshot`; `GET /api/v1/collection-names`. |
+| 1.2.0 | Compression: `GET, PUT /api/v1/users/me/image-settings`, `GET, PUT /api/v1/admin/image-settings`, `GET /api/v1/images/save-options` (also for app tokens), `ImageUploadResult.storedAs`, `ItemDetail.storage`, `PUT /api/v1/items/{id}/keep-original`, `POST /api/v1/items/{id}/compression`, `POST /api/v1/items/compression-estimate`, `/api/v1/compression-runs`. Compressed images follow the user's size and quality instead of a fixed 2560 px. |
 
 Add a row whenever `info.version` changes.
 

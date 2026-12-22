@@ -63,6 +63,7 @@ class JooqItemRepository(
             .set(ITEM.UPDATED_AT, savedAt)
             .execute()
         val file = image.file
+        val compression = file.compression
         dsl
             .insertInto(IMAGE_ITEM)
             .set(IMAGE_ITEM.ITEM_ID, image.id)
@@ -74,6 +75,12 @@ class JooqItemRepository(
             .set(IMAGE_ITEM.ANIMATED, file.animated)
             .set(IMAGE_ITEM.ANIMATED_PREVIEW, file.animatedPreview)
             .set(IMAGE_ITEM.SCREENSHOT, image.screenshot)
+            .set(IMAGE_ITEM.STORED_AS, compression.storedAs())
+            .set(IMAGE_ITEM.COMPRESS_MAX_SIDE, compression?.maxSide)
+            .set(IMAGE_ITEM.COMPRESS_QUALITY, compression?.quality)
+            .set(IMAGE_ITEM.ORIGINAL_WIDTH, compression?.originalWidth)
+            .set(IMAGE_ITEM.ORIGINAL_HEIGHT, compression?.originalHeight)
+            .set(IMAGE_ITEM.ORIGINAL_SIZE, compression?.originalSize)
             .execute()
     }
 

@@ -64,6 +64,7 @@ class BrowserExtensionIntegrationTest(
     @Tag("EXT-CONN-1")
     @Tag("EXT-CONN-4")
     @Tag("EXT-IMG-1")
+    @Tag("CORE-IMG-14")
     @Tag("EXT-IMG-2")
     @Tag("EXT-QUEUE-3")
     fun `an extension connects, saves images once each, and stops working when signed out from Devices`() {
@@ -108,6 +109,15 @@ class BrowserExtensionIntegrationTest(
         grant.shouldMatchContract("/api/v1/auth/token", Request.Method.POST)
         grant.json("$.serverIdentity.publicKey") shouldBe publicKey
         val token = grant.json("$.accessToken") as String
+
+        // It reads what its save popup needs: the user's size, quality and last choice (CORE-IMG-14, 16).
+        call(HttpMethod.GET, "/api/v1/images/save-options", token).run {
+            status shouldBe 200
+            shouldMatchContract("/api/v1/images/save-options", Request.Method.GET)
+            json("$.compression.maxSide") shouldBe 1024
+            json("$.compression.quality") shouldBe 95
+            json("$.originalsAllowed") shouldBe true
+        }
 
         // It lists collections, creates one and saves into it.
         call(HttpMethod.GET, "/api/v1/collection-names", token).run {

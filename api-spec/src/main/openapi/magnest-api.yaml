@@ -5,7 +5,7 @@ openapi: 3.0.3
 info:
   title: Magnest API
   description: HTTP API of a Magnest server, used by the web app, the browser extension and the mobile apps.
-  version: 1.1.0
+  version: 1.2.0
 servers:
   - url: /
 tags:
@@ -33,6 +33,8 @@ tags:
     description: User management by admins (CORE-USER-4 to 10). Owned by the users context.
   - name: profile
     description: The signed-in user's own profile (CORE-USER-11). Owned by the users context.
+  - name: server-settings
+    description: Settings admins change in the web app (Admin › Images). Owned by the users context.
   - name: images
     description: Saving images (CORE-IMG). Owned by the content context.
   - name: library
@@ -41,6 +43,8 @@ tags:
     description: The user's collections (CORE-COL). Owned by the content context.
   - name: items
     description: One saved image, its files and details (CORE-ITEM). Owned by the content context.
+  - name: compression
+    description: Compressing images that are already saved (CORE-COMP). Owned by the content context.
   - name: trash
     description: The user's trash (CORE-TRASH). Owned by the content context.
 paths:
@@ -120,6 +124,10 @@ paths:
     $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1profile'
   /api/v1/users/me/image-save-mode:
     $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1image-save-mode'
+  /api/v1/users/me/image-settings:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1image-settings'
+  /api/v1/admin/image-settings:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1image-settings'
   /api/v1/users/me/email:
     $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1email'
   /api/v1/images:
@@ -150,6 +158,20 @@ paths:
     $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1details'
   /api/v1/items/trash:
     $ref: './content/content.yaml#/paths/~1api~1v1~1items~1trash'
+  /api/v1/images/save-options:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1images~1save-options'
+  /api/v1/items/{itemId}/keep-original:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1keep-original'
+  /api/v1/items/{itemId}/compression:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1compression'
+  /api/v1/items/compression-estimate:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1compression-estimate'
+  /api/v1/compression-runs:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1compression-runs'
+  /api/v1/compression-runs/{runId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1compression-runs~1{runId}'
+  /api/v1/compression-runs/{runId}/seen:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1compression-runs~1{runId}~1seen'
   /api/v1/items/collection-count:
     $ref: './content/content.yaml#/paths/~1api~1v1~1items~1collection-count'
   /api/v1/items/{itemId}/file:

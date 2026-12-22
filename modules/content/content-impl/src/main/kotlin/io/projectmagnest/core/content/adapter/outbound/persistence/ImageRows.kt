@@ -3,6 +3,7 @@ package io.projectmagnest.core.content.adapter.outbound.persistence
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION_ITEM
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.IMAGE_ITEM
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.ITEM
+import io.projectmagnest.core.content.domain.CompressionInfo
 import io.projectmagnest.core.content.domain.ImageFile
 import io.projectmagnest.core.content.domain.ImageItem
 import io.projectmagnest.core.content.domain.ImageKind
@@ -31,6 +32,13 @@ internal val IMAGE_FIELDS: List<Field<*>> =
         IMAGE_ITEM.ANIMATED,
         IMAGE_ITEM.ANIMATED_PREVIEW,
         IMAGE_ITEM.SCREENSHOT,
+        IMAGE_ITEM.STORED_AS,
+        IMAGE_ITEM.COMPRESS_MAX_SIDE,
+        IMAGE_ITEM.COMPRESS_QUALITY,
+        IMAGE_ITEM.ORIGINAL_WIDTH,
+        IMAGE_ITEM.ORIGINAL_HEIGHT,
+        IMAGE_ITEM.ORIGINAL_SIZE,
+        IMAGE_ITEM.KEEP_ORIGINAL,
     )
 
 /** `item` with its `image_item`. */
@@ -70,11 +78,30 @@ internal fun Record.toImage(
                 size = value(IMAGE_ITEM.SIZE)!!,
                 animated = value(IMAGE_ITEM.ANIMATED)!!,
                 animatedPreview = value(IMAGE_ITEM.ANIMATED_PREVIEW)!!,
+                compression =
+                    if (value(IMAGE_ITEM.STORED_AS) == STORED_COMPRESSED) {
+                        CompressionInfo(
+                            maxSide = value(IMAGE_ITEM.COMPRESS_MAX_SIDE)!!,
+                            quality = value(IMAGE_ITEM.COMPRESS_QUALITY)!!,
+                            originalWidth = value(IMAGE_ITEM.ORIGINAL_WIDTH),
+                            originalHeight = value(IMAGE_ITEM.ORIGINAL_HEIGHT),
+                            originalSize = value(IMAGE_ITEM.ORIGINAL_SIZE),
+                        )
+                    } else {
+                        null
+                    },
             ),
         savedAt = value(ITEM.CREATED_AT)!!.toInstant(),
         addedAt = if (withAddedAt) value(COLLECTION_ITEM.ADDED_AT)!!.toInstant() else null,
         screenshot = value(IMAGE_ITEM.SCREENSHOT)!!,
+        keepOriginal = value(IMAGE_ITEM.KEEP_ORIGINAL)!!,
     )
 }
+
+/** `image_item.stored_as` values (CORE-COMP-1); NULL means not looked at yet, read as an original. */
+internal const val STORED_ORIGINAL = "original"
+internal const val STORED_COMPRESSED = "compressed"
+
+internal fun CompressionInfo?.storedAs(): String = if (this == null) STORED_ORIGINAL else STORED_COMPRESSED
 
 internal fun Instant.utc(): OffsetDateTime = atOffset(ZoneOffset.UTC)

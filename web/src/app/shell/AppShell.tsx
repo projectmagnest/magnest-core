@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, ScrollRestoration, useNavigate } from 'react-router';
 import { DEVICES_PATH, SECURITY_PATH, SIGN_IN_PATH, useSignedInUser, useSignOut } from '@/features/signing-in';
-import { COLLECTIONS_PATH, LIBRARY_PATH } from '@/features/library';
+import { COLLECTIONS_PATH, CompressionRunNotices, LIBRARY_PATH } from '@/features/library';
 import { ADMIN_INVITATIONS_PATH, ADMIN_USERS_PATH, PROFILE_PATH } from '@/features/user-management';
-import { DiskSpaceBanner, SavingProvider } from '@/features/saving-images';
+import { ADMIN_IMAGES_PATH, DiskSpaceBanner, IMAGE_SETTINGS_PATH, SavingProvider } from '@/features/saving-images';
 import { Alert, Logo, ToastProvider } from '@/shared/ui';
 import { TRASH_PATH } from '@/features/trash';
 import { ChevronIcon, CollectionsIcon, LibraryIcon, MenuIcon, SignOutIcon, TrashIcon } from './icons';
@@ -97,6 +97,9 @@ export function AppShell() {
               <NavLink to={DEVICES_PATH} className={cls('subLink')} onClick={closeMenu}>
                 {t('shell.devices')}
               </NavLink>
+              <NavLink to={IMAGE_SETTINGS_PATH} className={cls('subLink')} onClick={closeMenu}>
+                {t('shell.images')}
+              </NavLink>
             </div>
           </details>
           {isAdmin && (
@@ -113,6 +116,9 @@ export function AppShell() {
                 </NavLink>
                 <NavLink to={ADMIN_INVITATIONS_PATH} className={cls('subLink')} onClick={closeMenu}>
                   {t('shell.invitations')}
+                </NavLink>
+                <NavLink to={ADMIN_IMAGES_PATH} className={cls('subLink')} onClick={closeMenu}>
+                  {t('shell.images')}
                 </NavLink>
               </div>
             </details>
@@ -131,6 +137,7 @@ export function AppShell() {
         <main className={styles['main']}>
           <ToastProvider>
             <SavingProvider>
+              <CompressionRunNotices />
               <Outlet />
             </SavingProvider>
           </ToastProvider>

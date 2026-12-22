@@ -21,14 +21,16 @@ interface ImageUploads {
     fun receive(input: InputStream): ReceivedImage
 
     /**
-     * Turns a received image into a stored file with its previews, compressing it if [mode] asks for it. A file with
-     * exactly the same content that is already stored is reused. The received image is gone afterwards.
+     * Turns a received image into a stored file with its previews, compressing it with [settings] if [mode] asks for
+     * it. A file with exactly the same content that is already stored is reused. The received image is gone
+     * afterwards.
      *
      * @throws ImageRejectedException when the image cannot be processed after all ([ImageRejection.UNREADABLE])
      */
     fun store(
         image: ReceivedImage,
         mode: SaveMode,
+        settings: CompressionSettings,
     ): StoredImage
 
     /** Throws a received image away (a held-back duplicate). Does nothing if it is already gone. */
@@ -57,6 +59,7 @@ data class ReceivedImage(
  *
  * @property uploadSha256 fingerprint of the file before compression (equal to [sha256] for originals)
  * @property animatedPreview there is a [FileVariant.ANIMATED] preview (animated GIF and WebP, CORE-IMG-9)
+ * @property compression how it was compressed; `null` when the file is the original as uploaded
  */
 data class StoredImage(
     val id: StoredFileId,
@@ -68,4 +71,5 @@ data class StoredImage(
     val height: Int,
     val animated: Boolean,
     val animatedPreview: Boolean,
+    val compression: CompressionDetails? = null,
 )

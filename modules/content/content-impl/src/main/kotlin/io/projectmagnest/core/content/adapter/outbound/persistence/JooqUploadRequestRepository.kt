@@ -3,6 +3,7 @@ package io.projectmagnest.core.content.adapter.outbound.persistence
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.UPLOAD_REQUEST
 import io.projectmagnest.core.content.application.port.UploadClaim
 import io.projectmagnest.core.content.application.port.UploadRequestRepository
+import io.projectmagnest.core.content.domain.CompressionInfo
 import io.projectmagnest.core.content.domain.ImageFile
 import io.projectmagnest.core.content.domain.ImageItem
 import io.projectmagnest.core.content.domain.ImageKind
@@ -101,6 +102,15 @@ class JooqUploadRequestRepository(
                     size = get(UPLOAD_REQUEST.SIZE)!!,
                     animated = get(UPLOAD_REQUEST.ANIMATED)!!,
                     animatedPreview = get(UPLOAD_REQUEST.ANIMATED_PREVIEW)!!,
+                    compression =
+                        if (get(UPLOAD_REQUEST.STORED_AS) == STORED_COMPRESSED) {
+                            CompressionInfo(
+                                get(UPLOAD_REQUEST.COMPRESS_MAX_SIDE)!!,
+                                get(UPLOAD_REQUEST.COMPRESS_QUALITY)!!,
+                            )
+                        } else {
+                            null
+                        },
                 ),
             savedAt = get(UPLOAD_REQUEST.SAVED_AT)!!.toInstant(),
         )
@@ -119,6 +129,9 @@ class JooqUploadRequestRepository(
                 .set(UPLOAD_REQUEST.SIZE, file.size)
                 .set(UPLOAD_REQUEST.ANIMATED, file.animated)
                 .set(UPLOAD_REQUEST.ANIMATED_PREVIEW, file.animatedPreview)
+                .set(UPLOAD_REQUEST.STORED_AS, file.compression.storedAs())
+                .set(UPLOAD_REQUEST.COMPRESS_MAX_SIDE, file.compression?.maxSide)
+                .set(UPLOAD_REQUEST.COMPRESS_QUALITY, file.compression?.quality)
                 .set(UPLOAD_REQUEST.FILE_NAME, image.fileName)
                 .set(UPLOAD_REQUEST.SAVED_AT, image.savedAt.utc())
                 .where(UPLOAD_REQUEST.OWNER_ID.eq(image.owner))

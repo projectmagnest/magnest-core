@@ -46,6 +46,16 @@ class CleanUpStorageUseCase(
     fun releaseIfUnused(ids: Collection<StoredFileId>): Int =
         ids.distinct().chunked(BATCH).sumOf { removeIfUnused(it, clock.instant().minus(UPLOAD_GRACE)) }
 
+    /**
+     * After an image was pointed to its compressed version (CORE-COMP-3, 4): removes the original [id] if nothing uses
+     * it and no upload claimed it in the last few minutes (the time between an upload reusing a file and recording its
+     * item is milliseconds). Answers the bytes freed; a file that stays is removed by the daily cleanup once unused.
+     */
+    fun releaseReplaced(id: StoredFileId): Long {
+        val file = files.find(id) ?: return 0
+        return if (removeIfUnused(listOf(id), clock.instant().minus(REPLACED_GRACE)) == 1) file.size else 0
+    }
+
     private fun removeUnusedFiles(before: Instant): Int {
         var removed = 0
         var after: StoredFileId? = null
@@ -81,6 +91,7 @@ class CleanUpStorageUseCase(
     private companion object {
         val UPLOAD_GRACE: Duration = Duration.ofHours(1)
         val UNUSED_GRACE: Duration = Duration.ofDays(1)
+        val REPLACED_GRACE: Duration = Duration.ofMinutes(10)
         const val BATCH = 500
         val log = LoggerFactory.getLogger(CleanUpStorageUseCase::class.java)
     }

@@ -159,6 +159,7 @@ class ProfileComponentTest(
 
 @ComponentTest
 @Tag("CORE-IMG-3")
+@Tag("CORE-IMG-14")
 class ImageSaveModeComponentTest(
     @Autowired private val mockMvc: MockMvc,
     @Autowired private val dsl: DSLContext,
@@ -169,11 +170,11 @@ class ImageSaveModeComponentTest(
     }
 
     @Test
-    fun `the save popup starts with original and then remembers the user's last choice`() {
+    fun `the save popup starts with compressed and then remembers the user's last choice`() {
         val mark = dsl.insertUser("mark", "Mark")
         val other = dsl.insertUser("anna", "Anna")
         mockMvc.get("/api/v1/users/me/profile") { with(signedInAs(mark)) }.andExpect {
-            jsonPath("$.imageSaveMode") { value("original") }
+            jsonPath("$.imageSaveMode") { value("compressed") }
         }
 
         mockMvc
@@ -181,17 +182,17 @@ class ImageSaveModeComponentTest(
                 with(signedInAs(mark))
                 with(csrf())
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"imageSaveMode":"compressed"}"""
+                content = """{"imageSaveMode":"original"}"""
             }.andExpect {
                 status { isOk() }
-                jsonPath("$.imageSaveMode") { value("compressed") }
+                jsonPath("$.imageSaveMode") { value("original") }
             }
 
         mockMvc.get("/api/v1/users/me/profile") { with(signedInAs(mark)) }.andExpect {
-            jsonPath("$.imageSaveMode") { value("compressed") }
+            jsonPath("$.imageSaveMode") { value("original") }
         }
         mockMvc.get("/api/v1/users/me/profile") { with(signedInAs(other)) }.andExpect {
-            jsonPath("$.imageSaveMode") { value("original") }
+            jsonPath("$.imageSaveMode") { value("compressed") }
         }
         mockMvc
             .put("/api/v1/users/me/image-save-mode") {

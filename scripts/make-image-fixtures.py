@@ -53,10 +53,15 @@ def main():
     exif[0x8825] = gps
     write("rotated-with-place.jpg", save(picture(60, 40), "JPEG", quality=95, exif=exif.tobytes()))
 
-    # A large photo (3000x2000): compression shrinks it to 2560 on the longest side.
+    # A large photo (3000x2000): compression shrinks it to the user's size (1024 by default) on the longest side.
     write("large.jpg", save(picture(3000, 2000).resize((300, 200)).resize((3000, 2000)), "JPEG", quality=80))
 
     # Small images of every supported format.
+    # A tall photo (1200x4000, more than 3 times as tall as wide): compression measures the short side (CORE-IMG-14).
+    # Noise, so that the WebP is clearly smaller than the JPEG.
+    noise = Image.merge("RGB", [Image.effect_noise((1200, 4000), 40 + 10 * band) for band in range(3)])
+    write("tall.jpg", save(noise, "JPEG", quality=60))
+
     write("small.png", save(picture(30, 20), "PNG"))
     write("still.webp", save(picture(30, 20), "WEBP", quality=90))
     write("still.gif", save(picture(30, 20).convert("P"), "GIF"))

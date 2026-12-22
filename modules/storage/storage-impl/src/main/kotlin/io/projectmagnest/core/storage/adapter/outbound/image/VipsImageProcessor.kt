@@ -43,7 +43,8 @@ class VipsImageProcessor : ImageProcessor {
     override fun compress(
         source: Path,
         target: Path,
-        maxSide: Int,
+        width: Int,
+        height: Int,
         quality: Int,
     ): Pair<Int, Int> =
         vips { arena ->
@@ -53,8 +54,8 @@ class VipsImageProcessor : ImageProcessor {
                 VImage.thumbnail(
                     arena,
                     source.toString(),
-                    maxSide,
-                    VipsOption.Int("height", maxSide),
+                    width,
+                    VipsOption.Int("height", height),
                     VipsOption.Enum("size", SIZE_DOWN),
                     VipsOption.Enum("fail_on", FAIL_ON_TRUNCATED),
                 )

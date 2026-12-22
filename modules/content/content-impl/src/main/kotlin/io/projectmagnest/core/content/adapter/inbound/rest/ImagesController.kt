@@ -1,10 +1,13 @@
 package io.projectmagnest.core.content.adapter.inbound.rest
 
+import io.projectmagnest.core.content.application.usecase.RoomForImagesResult
 import io.projectmagnest.core.content.application.usecase.RoomForImagesUseCase
+import io.projectmagnest.core.content.application.usecase.SaveOptionsUseCase
 import io.projectmagnest.core.content.application.usecase.UploadImageCommand
 import io.projectmagnest.core.content.application.usecase.UploadImageResult
 import io.projectmagnest.core.content.application.usecase.UploadImageUseCase
 import io.projectmagnest.core.openapi.content.api.ImagesApi
+import io.projectmagnest.core.openapi.content.model.CompressionSettings
 import io.projectmagnest.core.openapi.content.model.DiskSpace
 import io.projectmagnest.core.openapi.content.model.DiskState
 import io.projectmagnest.core.openapi.content.model.DuplicateHandling
@@ -12,6 +15,7 @@ import io.projectmagnest.core.openapi.content.model.DuplicateOf
 import io.projectmagnest.core.openapi.content.model.ImageLimits
 import io.projectmagnest.core.openapi.content.model.ImageUploadResult
 import io.projectmagnest.core.openapi.content.model.SaveMode
+import io.projectmagnest.core.openapi.content.model.SaveOptions
 import org.springframework.core.io.InputStreamResource
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -24,11 +28,26 @@ import io.projectmagnest.core.storage.api.SaveMode as StorageSaveMode
 class ImagesController(
     private val upload: UploadImageUseCase,
     private val roomForImages: RoomForImagesUseCase,
+    private val saveOptions: SaveOptionsUseCase,
 ) : ImagesApi {
+    override fun getSaveOptions(): ResponseEntity<SaveOptions> {
+        val options = saveOptions.execute(currentOwner(), admin = currentUserIsAdmin())
+        val settings = options.settings
+        return ResponseEntity.ok(
+            SaveOptions(
+                limits = ImageLimits(options.limits.maxFileSize, options.limits.maxPixels),
+                compression = CompressionSettings(settings.maxSide, settings.quality),
+                originalsAllowed = !settings.alwaysCompress,
+                lastSaveMode = if (settings.lastChoiceCompressed) SaveMode.COMPRESSED else SaveMode.ORIGINAL,
+                diskSpace = options.room.toApi(),
+            ),
+        )
+    }
+
     override fun getDiskSpace(): ResponseEntity<DiskSpace> =
-        roomForImages.execute(admin = currentUserIsAdmin()).let { room ->
-            ResponseEntity.ok(DiskSpace(DiskState.valueOf(room.state.name), room.freeBytes, room.totalBytes))
-        }
+        ResponseEntity.ok(roomForImages.execute(admin = currentUserIsAdmin()).toApi())
+
+    private fun RoomForImagesResult.toApi() = DiskSpace(DiskState.valueOf(state.name), freeBytes, totalBytes)
 
     override fun getImageLimits(): ResponseEntity<ImageLimits> =
         upload.limits().let { ResponseEntity.ok(ImageLimits(it.maxFileSize, it.maxPixels)) }
@@ -64,7 +83,7 @@ class ImagesController(
                 ResponseEntity
                     .status(HttpStatus.CREATED)
                     .apply { if (result.replayed) header(REPLAYED_HEADER, "true") }
-                    .body(ImageUploadResult(item = result.image.toGridImage()))
+                    .body(ImageUploadResult(item = result.image.toGridImage(), storedAs = result.image.file.storedAs()))
             }
 
             is UploadImageResult.HeldBack -> {

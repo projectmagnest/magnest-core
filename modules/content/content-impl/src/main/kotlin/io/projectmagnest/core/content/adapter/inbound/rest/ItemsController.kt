@@ -124,19 +124,6 @@ class ItemsController(
             GridContext.COLLECTION -> Grid.InCollection(collectionId ?: throw CollectionNotFoundException())
         }
 
-    private fun ItemDetailResult.toApi() =
-        ItemDetail(
-            image = image.toGridImage(),
-            propertySize = image.file.size,
-            collections = collections.map { CollectionRef(it.id, it.name) },
-            description = image.description,
-            fileName = image.fileName,
-            sourceUrl = image.sourceUrl,
-            screenshot = image.screenshot,
-            previousId = neighbours.previous,
-            nextId = neighbours.next,
-        )
-
     /** Reads a temporary file and removes it once the answer is sent. */
     private class DeleteOnClose(
         private val file: Path,

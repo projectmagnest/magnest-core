@@ -27,6 +27,8 @@ export { AddImagesContext, type AddImages, type SaveTarget } from './addImagesCo
 export { contentQueryKey } from './api';
 export { ItemCollectionChoices } from './CollectionChooser';
 export { collectionNameError, NAME_MAX } from './collectionName';
+export { CompressDialog, CompressionRunNotices } from './CompressDialog';
+export { useKeepOriginal } from './compression';
 export { DownloadChoices } from './DownloadChoices';
 export { GridTile, ImageGrid, Masonry } from './ImageGrid';
 export { useGridSelection } from './useGridSelection';

@@ -20,13 +20,14 @@ interface ImageProcessor {
     ): ImageHeader
 
     /**
-     * Writes [source] as high-quality WebP to [target]: turned the right way up, longest side at most `maxSide`
+     * Writes [source] as WebP of [quality] to [target]: turned the right way up, fitted into [width] × [height]
      * (never enlarged), metadata kept. Returns the size of the result in pixels (width, height).
      */
     fun compress(
         source: Path,
         target: Path,
-        maxSide: Int,
+        width: Int,
+        height: Int,
         quality: Int,
     ): Pair<Int, Int>
 

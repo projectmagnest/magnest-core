@@ -1,6 +1,7 @@
 package io.projectmagnest.core.users.adapter.outbound.persistence
 
 import io.projectmagnest.core.users.adapter.outbound.persistence.jooq.tables.references.APP_USER
+import io.projectmagnest.core.users.adapter.outbound.persistence.jooq.tables.references.SERVER_SETTING
 import io.projectmagnest.core.users.adapter.outbound.persistence.jooq.tables.references.USER_ROLE
 import io.projectmagnest.core.users.api.Role
 import io.projectmagnest.core.users.api.UserId
@@ -67,7 +68,14 @@ class JooqUserRepository(
             .set(APP_USER.DISPLAY_NAME, user.displayName.value)
             .set(APP_USER.PASSWORD_HASH, passwordHash)
             .set(APP_USER.CREATED_AT, user.createdAt.atOffset(ZoneOffset.UTC))
-            .execute()
+            // CORE-IMG-15: a new account starts with the server's size and quality of that moment.
+            .set(
+                APP_USER.IMAGE_MAX_SIDE,
+                DSL.field(DSL.select(SERVER_SETTING.DEFAULT_IMAGE_MAX_SIDE).from(SERVER_SETTING)),
+            ).set(
+                APP_USER.IMAGE_QUALITY,
+                DSL.field(DSL.select(SERVER_SETTING.DEFAULT_IMAGE_QUALITY).from(SERVER_SETTING)),
+            ).execute()
         user.roles.forEach { role ->
             dsl
                 .insertInto(USER_ROLE)

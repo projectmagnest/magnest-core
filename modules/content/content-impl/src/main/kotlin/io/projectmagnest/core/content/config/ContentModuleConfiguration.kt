@@ -6,6 +6,7 @@ import io.projectmagnest.core.content.application.port.CollectionNameList
 import io.projectmagnest.core.content.application.port.CollectionRepository
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.application.port.ItemRepository
+import io.projectmagnest.core.content.application.port.SaveSettingsSource
 import io.projectmagnest.core.content.application.port.StorageUsageReader
 import io.projectmagnest.core.content.application.port.UploadRequestRepository
 import io.projectmagnest.core.content.application.usecase.CollectionsUseCase
@@ -36,8 +37,9 @@ class ContentModuleConfiguration {
         items: ItemRepository,
         collections: CollectionRepository,
         requests: UploadRequestRepository,
+        settings: SaveSettingsSource,
         clock: Clock,
-    ) = UploadImageUseCase(uploads, files, items, collections, requests, clock)
+    ) = UploadImageUseCase(uploads, files, items, collections, requests, settings, clock)
 
     @Bean
     fun listCollectionNamesUseCase(names: CollectionNameList) = ListCollectionNamesUseCase(names)

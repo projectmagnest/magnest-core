@@ -23,6 +23,35 @@ interface StoredFiles {
         format: ConversionFormat,
         output: OutputStream,
     )
+
+    /**
+     * Writes a compressed version of the stored image [id] as a new stored file with its previews (CORE-COMP-3). The
+     * new file keeps the fingerprint of the original upload, so that the duplicate check still finds it
+     * (CORE-COMP-5). An identical file that is already stored is reused. The file [id] itself is never changed:
+     * once nothing points to it any more, the caller calls [releaseReplaced].
+     *
+     * @throws ImageRejectedException ([ImageRejection.UNREADABLE]) when the stored file cannot be read
+     */
+    fun compress(
+        id: StoredFileId,
+        settings: CompressionSettings,
+    ): CompressionOutcome
+
+    /**
+     * Removes the file [id] that an image no longer points to after compressing, if nothing else uses it (another
+     * item, also of another user, or an upload of the last few minutes). Answers the bytes freed: 0 when it stays.
+     */
+    fun releaseReplaced(id: StoredFileId): Long
+
+    /** About how large a compressed version of an image of [width] × [height] pixels will be (CORE-COMP-3, 4). */
+    fun estimateCompressedSize(
+        width: Int,
+        height: Int,
+        settings: CompressionSettings,
+    ): Long
+
+    /** Which of [ids] are compressed: their bytes differ from those uploaded. For images saved before API 1.2.0. */
+    fun compressed(ids: Collection<StoredFileId>): Set<StoredFileId>
 }
 
 /** Formats a stored image can be converted to for downloading (CORE-ITEM-6). */

@@ -51,6 +51,27 @@ class StorageCleanupComponentTest(
     }
 
     @Test
+    @Tag("CORE-COMP-3")
+    fun `a replaced original goes at once unless still used or saved in the last few minutes`() {
+        val replaced = save("small.png")
+        val shared = save("still.gif")
+        val justSaved = save("still.webp")
+        USED += shared
+        claimMinutesAgo(replaced, 11)
+        claimMinutesAgo(shared, 11)
+        claimMinutesAgo(justSaved, 9)
+
+        files.releaseReplaced(replaced) shouldBe Files.size(fixture("small.png"))
+        files.releaseReplaced(shared) shouldBe 0
+        files.releaseReplaced(justSaved) shouldBe 0
+        files.releaseReplaced(replaced) shouldBe 0
+
+        files.open(replaced, FileVariant.STORED).shouldBeNull()
+        files.open(shared, FileVariant.STORED).shouldNotBeNull()
+        files.open(justSaved, FileVariant.STORED).shouldNotBeNull()
+    }
+
+    @Test
     fun `removes a file that no item uses a day after it was last saved, and keeps used ones`() {
         // given
         val unused = save("small.png")
@@ -83,7 +104,7 @@ class StorageCleanupComponentTest(
     }
 
     private fun save(fixture: String): StoredFileId =
-        uploads.store(uploads.receive(Files.newInputStream(fixture(fixture))), SaveMode.ORIGINAL).id
+        uploads.store(uploads.receive(Files.newInputStream(fixture(fixture))), SaveMode.ORIGINAL, SETTINGS).id
 
     private fun claimHoursAgo(
         id: StoredFileId,
@@ -93,6 +114,18 @@ class StorageCleanupComponentTest(
             .execute(
                 "UPDATE storage.stored_file SET claimed_at = now() - make_interval(hours => ?) WHERE id = ?",
                 hours,
+                id.value,
+            ).shouldBe(1)
+    }
+
+    private fun claimMinutesAgo(
+        id: StoredFileId,
+        minutes: Int,
+    ) {
+        dsl
+            .execute(
+                "UPDATE storage.stored_file SET claimed_at = now() - make_interval(mins => ?) WHERE id = ?",
+                minutes,
                 id.value,
             ).shouldBe(1)
     }

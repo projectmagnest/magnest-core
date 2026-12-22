@@ -2,7 +2,8 @@
 
 [Back to documentation index](../../../docs/index.md)
 
-Status: **images, the library, collections, the item view, saving images and the trash are built** (server, and the
+Status: **images, the library, collections, the item view, saving images, compressing saved images and the trash
+are built** (server, and the
 web app's features `library`, `collections`, `item-view`, `saving-images`, `trash`, see
 [web structure](../../../web/docs/structure.md#routes)), with the disk warning and storage per user (CORE-IMG-11
 to 13). Notes, snippets, tags and search come with their features; shared content in the trash (CORE-TRASH-7) with
@@ -27,14 +28,15 @@ content-impl uses storage-api (`ImageUploads`, `StoredFiles`, `FileRelease`, `Di
 ## Owned database schema
 
 Postgres schema `content`, migrations `V202612210300__content_create_items_and_collections.sql`,
-`V202612220100__content_trash_purge_at.sql`.
+`V202612220100__content_trash_purge_at.sql`, `V202612231100__content_compression.sql`.
 
 | Table | Purpose |
 | --- | --- |
 | `item` | The root entity: owner, media type (`image`), title (≤ 200), description (≤ 2000), source URL, uploaded file name (≤ 255), `created_at` (= saved), `updated_at`, `deleted_at` and `purge_at` ([trash](trash.md)). |
-| `image_item` | The item's stored file (`file_id`, storage's id) described as stored: format, width and height as shown, size, animated, whether an animated preview exists, and whether the extension saved it as a screenshot. |
+| `image_item` | The item's stored file (`file_id`, storage's id) described as stored: format, width and height as shown, size, animated, whether an animated preview exists, and whether the extension saved it as a screenshot; how it is stored (original or compressed with which settings, the upload's size before) and "Keep original" ([compressing](compression.md)). |
 | `collection` | Flat collections: owner, name (≤ 100, unique per owner ignoring case outside the trash), description, `created_at`, `sort_at`, `deleted_at`, `purge_at`. |
 | `collection_item` | An item in a collection since `added_at`. Kept while either is in the trash, so both come back complete. |
+| `compression_run`, `compression_run_item` | Compressing several images in the background, one row per image with its outcome ([compressing](compression.md#compressing-several-images-compressionrunsusecase-runcompressionusecase)). |
 | `upload_request` | `Idempotency-Key`s of uploads per owner, pending or with the answer they gave, for 90 days ([repeated requests](uploads.md#repeated-requests)). |
 
 `owner_id` and `file_id` refer to other contexts by id only, without foreign keys. Deviations from the PRD data
@@ -46,6 +48,8 @@ collections list can be paged with an index.
 
 - [Saving images](uploads.md): the upload endpoint, duplicates, the save mode.
 - [Library, collections and the item view](library.md): grids, orders, neighbours, collections, files and downloads.
+- [Compressing saved images](compression.md): how an image is stored, the suggestion, compressing one or many,
+  the save options.
 - [Trash](trash.md): moving to the trash, the trash page, restoring, deleting forever, the setting and the clean-up.
 
 ## Requirements
@@ -54,13 +58,14 @@ collections list can be paged with an index.
 [Library](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/library.md),
 [Collections](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/collections.md),
 [Item view](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/item-view.md),
-[Trash](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/trash.md); also
+[Trash](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/trash.md),
+[Compressing saved images](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/compressing-saved-images.md); also
 [Content model](https://github.com/projectmagnest/magnest-prd/blob/main/concept/content-model.md),
 [Data model](https://github.com/projectmagnest/magnest-prd/blob/main/architecture/data-model.md#items-and-files).
 
 ## Endpoints
 
-All in `api-spec/src/main/openapi/content/content.yaml`, tags `images`, `library`, `collections`, `items`, `trash`. Every one
+All in `api-spec/src/main/openapi/content/content.yaml`, tags `images`, `library`, `collections`, `items`, `trash`, `compression`. Every one
 needs sign-in and works on the caller's own content only; someone else's item or collection is answered exactly
 like one that does not exist (404). Apps and extensions with a token may call only the endpoints content declares in
 `config/ContentAppTokenEndpoints` ([auth: app tokens](../../../modules/auth/docs/app-tokens.md#what-a-token-may-call)).
@@ -70,6 +75,9 @@ like one that does not exist (404). Apps and extensions with a token may call on
 | `POST /api/v1/images?mode=&collectionId=&duplicates=&fileName=&sourceUrl=&screenshot=` (raw body, header `Idempotency-Key`) | CORE-IMG-1 to 7, 10, EXT-IMG-1, 5, EXT-QUEUE-3 |
 | `GET /api/v1/collection-names` (ids and names of every collection outside the trash, in the collections list's order, not paged) | EXT-IMG-2 |
 | `GET /api/v1/images/limits` (largest file, most pixels) | CORE-IMG-4, 5 |
+| `GET /api/v1/images/save-options` (limits, size and quality, originals allowed, last choice, disk state) | CORE-IMG-3, 14, 16 |
+| `PUT /api/v1/items/{id}/keep-original`, `POST /api/v1/items/{id}/compression`, `POST /api/v1/items/compression-estimate` | CORE-COMP-2, 3, 4 |
+| `POST, GET /api/v1/compression-runs`, `GET /api/v1/compression-runs/{id}`, `POST …/{id}/seen` | CORE-COMP-4 |
 | `GET /api/v1/images/disk-space` (`ok`/`low`/`full`; free and total bytes for admins) | CORE-IMG-11, 12 |
 | `GET /api/v1/library/items`, `/library/unsorted/items`, `/library/counts` | CORE-LIB-1, CORE-COL-8 |
 | `GET, POST /api/v1/collections`; `GET, PUT, DELETE /api/v1/collections/{id}` | CORE-COL-1 to 5, 7 |
@@ -97,6 +105,8 @@ like one that does not exist (404). Apps and extensions with a token may call on
 | `content.file-name-invalid` | 400 | Upload file name longer than 255 characters. |
 | `content.source-url-invalid` | 400 | `sourceUrl` not an absolute `http`/`https` address, or over 2048 characters. |
 | `content.idempotency-key-invalid` | 400 | `Idempotency-Key` is not a UUID. |
+| `content.image-animated`, `content.image-already-compressed`, `content.compression-not-smaller` | 409 | Compressing an image that cannot be compressed ([compressing](compression.md)). |
+| `content.compression-run-not-found` | 404 | A compression run that does not exist or is someone else's. |
 | `content.upload-in-progress` | 409 | Another request with the same key is still saving; `Retry-After` says when to ask again. |
 | `storage.image-*`, `storage.disk-full` | 422, 409 | From storage, see [image processing](../../../modules/storage/docs/image-processing.md). |
 
@@ -115,18 +125,20 @@ like one that does not exist (404). Apps and extensions with a token may call on
 | Automatic removal | `PurgeContentUseCase`, `adapter/inbound/schedule/ContentCleanupJob` (start + hourly), `adapter/inbound/event/ContentUserEventsListener`, `JooqContentCleanupRepository` |
 | Files still used | `FileUsageUseCase`, `adapter/inbound/facade/ContentFileUsage` (storage-api `FileUsage`) |
 | Storage per user | `FileUsageUseCase.storageBytes`, `adapter/inbound/facade/ContentStorageUsage` (users-api `StorageUsage`, Admin › Users, CORE-IMG-13): distinct stored files per owner, trash included, `JooqStorageUsageReader` |
+| Compressing, save options | `CompressImageUseCase`, `CompressionChoicesUseCase`, `CompressionRunsUseCase`, `RunCompressionUseCase`, `BackfillStorageDetailsUseCase`, `SaveOptionsUseCase`, `CompressionController`, `adapter/inbound/schedule/CompressionRunWorker` ([compressing](compression.md)) |
 | Disk warning | `RoomForImagesUseCase` (storage-api `DiskSpace`; numbers only for admins), `ImagesController.getDiskSpace` |
 | Wiring | `config/ContentModuleConfiguration`, `config/ContentTrashConfiguration` |
 
 ## Tests
 
 - Unit: `domain/ContentRulesTest`, `application/usecase/ContentUseCasesTest` (MockK), `UploadImageUseCaseTest`
-  (`InMemoryUploadRequests`), `config/TrashPropertiesTest`,
+  (`InMemoryUploadRequests`), `CompressImageUseCaseTest`, `config/TrashPropertiesTest`,
   `ArchitectureTest`.
 - Component (`@ComponentTest`, fake storage `FakeStorage`, movable `TestClock`, `ContentClient`):
   `ImageUploadComponentTest`, `LibraryComponentTest`, `CollectionsComponentTest`, `ItemViewComponentTest`,
   `ContentCleanupComponentTest`, `DiskSpaceComponentTest` (`FakeStorage.disk`), `ContentStorageUsageComponentTest`,
-  `TrashComponentTest`, `ExtensionUploadComponentTest`. `FakeStorage` also implements `FileRelease` (asks content's `FileUsage`, records
+  `TrashComponentTest`, `ExtensionUploadComponentTest`, `CompressionComponentTest`. The users context is not on the
+  classpath: `FakeUsers` answers each user's image settings (default 1024 px, 95 %). `FakeStorage` also implements `FileRelease` (asks content's `FileUsage`, records
   `releaseRequests`).
   `signedInAs(user, admin = true)` for what only admins see.
 - Integration (`:app`, real storage and libvips, contract checked): `SavingImagesIntegrationTest`,

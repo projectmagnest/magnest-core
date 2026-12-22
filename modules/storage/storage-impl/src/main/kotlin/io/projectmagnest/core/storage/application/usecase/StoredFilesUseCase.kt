@@ -37,6 +37,9 @@ class StoredFilesUseCase(
         slots.run { processor.convert(media.pathOf(id), format, output) }
     }
 
+    /** Which of [ids] hold other bytes than were uploaded: compressed (for images saved before API 1.2.0). */
+    fun compressed(ids: Collection<StoredFileId>): Set<StoredFileId> = files.compressed(ids)
+
     private companion object {
         const val PREVIEW_MIME_TYPE = "image/webp"
     }

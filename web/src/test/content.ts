@@ -70,6 +70,12 @@ interface FakeContentOptions {
   /** When things in the trash are deleted for good, by id; otherwise [trashDays] after deletion. */
   purgeAt?: Record<string, string>;
   trashDays?: number;
+  /** Ids of images stored compressed from the start (CORE-COMP-1); the others are originals of 3.2 MB. */
+  compressed?: string[];
+  /** The user's size and quality (CORE-IMG-14). */
+  compression?: Schemas['CompressionSettings'];
+  /** "Always compress images" is on (CORE-IMG-16). */
+  alwaysCompress?: boolean;
 }
 
 export function fakeContent({
@@ -82,7 +88,52 @@ export function fakeContent({
   inTrash = [],
   purgeAt = {},
   trashDays = 30,
+  compressed = [],
+  compression = { maxSide: 1024, quality: 95 },
+  alwaysCompress = false,
 }: FakeContentOptions = {}) {
+  const settings = { ...compression, alwaysCompress, defaultMaxSide: 1024, defaultQuality: 95 };
+  /** How each image is stored; the ones not listed are originals of 3.2 MB. */
+  const stored = new Map<string, { compressed: boolean; keepOriginal: boolean }>(
+    compressed.map((id) => [id, { compressed: true, keepOriginal: false }]),
+  );
+  const compressedNow = (id: string) => stored.get(id)?.compressed === true;
+  const sizeOf = (id: string) => (compressedNow(id) ? 298_000 : 3_200_000);
+  const storageOf = (one: GridImage): Schemas['ImageStorage'] => {
+    const state = stored.get(one.id) ?? { compressed: false, keepOriginal: false };
+    if (state.compressed) {
+      return {
+        storedAs: 'compressed',
+        maxSide: settings.maxSide,
+        quality: settings.quality,
+        originalWidth: 2400,
+        originalHeight: 3240,
+        originalSize: 3_200_000,
+        keepOriginal: false,
+        canCompress: false,
+        suggestCompress: false,
+      };
+    }
+    return {
+      storedAs: 'original',
+      keepOriginal: state.keepOriginal,
+      canCompress: !one.animated,
+      suggestCompress: !one.animated && !state.keepOriginal,
+    };
+  };
+  /** Compression runs not yet seen; each finishes when it is asked for the second time. */
+  const runs: (Schemas['CompressionRun'] & { asked: number; itemIds: string[] })[] = [];
+  const runToApi = (run: (typeof runs)[number]): Schemas['CompressionRun'] => ({
+    id: run.id,
+    state: run.state,
+    total: run.total,
+    compressed: run.compressed,
+    skipped: run.skipped,
+    failed: run.failed,
+    freedBytes: run.freedBytes,
+    startedAt: run.startedAt,
+    finishedAt: run.finishedAt ?? null,
+  });
   /** Uploaded files by their text, with the image saved from each; the same text again is a duplicate. */
   const uploaded = new Map<string, GridImage>();
   const profile = { username: 'robin', displayName: 'Robin', imageSaveMode: saveMode };
@@ -171,7 +222,131 @@ export function fakeContent({
   }
   server.events.on('request:start', (args) => void record(args));
 
+  const estimate = (itemIds: string[]): Schemas['CompressionEstimate'] => {
+    const mine = itemIds.flatMap((id) => live().filter((one) => one.id === id));
+    const toCompress = mine.filter((one) => !one.animated && !compressedNow(one.id));
+    return {
+      toCompress: toCompress.length,
+      alreadyCompressed: mine.filter((one) => compressedNow(one.id)).length,
+      animated: mine.filter((one) => one.animated && !compressedNow(one.id)).length,
+      estimatedFreedBytes: toCompress.length * 2_900_000,
+      sharedFiles: 0,
+      compression: { maxSide: settings.maxSide, quality: settings.quality },
+    };
+  };
+  const compressOne = (id: string) => {
+    stored.set(id, { compressed: true, keepOriginal: false });
+    return 3_200_000 - 298_000;
+  };
+
   server.use(
+    http.get('*/api/v1/images/save-options', () =>
+      HttpResponse.json({
+        limits: { maxFileSize: 35_000_000, maxPixels: 100_000_000 },
+        compression: { maxSide: settings.maxSide, quality: settings.quality },
+        originalsAllowed: !settings.alwaysCompress,
+        lastSaveMode: settings.alwaysCompress ? 'compressed' : profile.imageSaveMode,
+        diskSpace: { state: 'ok' },
+      } satisfies Schemas['SaveOptions']),
+    ),
+    http.get('*/api/v1/users/me/image-settings', () =>
+      HttpResponse.json({
+        maxSide: settings.maxSide,
+        quality: settings.quality,
+        alwaysCompress: settings.alwaysCompress,
+      } satisfies Schemas['ImageSettings']),
+    ),
+    http.put('*/api/v1/users/me/image-settings', async ({ request }) => {
+      Object.assign(settings, (await request.json()) as Schemas['ImageSettingsChange']);
+      return HttpResponse.json({
+        maxSide: settings.maxSide,
+        quality: settings.quality,
+        alwaysCompress: settings.alwaysCompress,
+      } satisfies Schemas['ImageSettings']);
+    }),
+    http.get('*/api/v1/admin/image-settings', () =>
+      HttpResponse.json({
+        defaultMaxSide: settings.defaultMaxSide,
+        defaultQuality: settings.defaultQuality,
+        alwaysCompress: settings.alwaysCompress,
+      } satisfies Schemas['ServerImageSettings']),
+    ),
+    http.put('*/api/v1/admin/image-settings', async ({ request }) => {
+      Object.assign(settings, (await request.json()) as Schemas['ServerImageSettings']);
+      return HttpResponse.json({
+        defaultMaxSide: settings.defaultMaxSide,
+        defaultQuality: settings.defaultQuality,
+        alwaysCompress: settings.alwaysCompress,
+      } satisfies Schemas['ServerImageSettings']);
+    }),
+    http.post('*/api/v1/items/compression-estimate', async ({ request }) =>
+      HttpResponse.json(estimate(((await request.json()) as Schemas['ItemIds']).itemIds)),
+    ),
+    http.put('*/api/v1/items/:id/keep-original', ({ params }) => {
+      const id = String(params['id']);
+      if (!live().some((one) => one.id === id)) return notFound('content.item-not-found');
+      stored.set(id, { compressed: compressedNow(id), keepOriginal: true });
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post('*/api/v1/items/:id/compression', ({ params }) => {
+      const found = live().find((one) => one.id === params['id']);
+      if (!found) return notFound('content.item-not-found');
+      if (found.animated) return HttpResponse.json(problem(409, 'content.image-animated'), { status: 409 });
+      if (compressedNow(found.id))
+        return HttpResponse.json(problem(409, 'content.image-already-compressed'), { status: 409 });
+      const freedBytes = compressOne(found.id);
+      return HttpResponse.json({
+        item: {
+          image: { ...found, format: 'webp' },
+          size: sizeOf(found.id),
+          screenshot: false,
+          storage: storageOf(found),
+          collections: [],
+        },
+        freedBytes,
+      } satisfies Schemas['CompressionResult']);
+    }),
+    http.post('*/api/v1/compression-runs', async ({ request }) => {
+      const itemIds = ((await request.json()) as Schemas['ItemIds']).itemIds;
+      const run: (typeof runs)[number] = {
+        id: `00000000-0000-0000-0003-${String(runs.length + 1).padStart(12, '0')}`,
+        state: 'running',
+        total: itemIds.length,
+        compressed: 0,
+        skipped: 0,
+        failed: 0,
+        freedBytes: 0,
+        startedAt: new Date().toISOString(),
+        asked: 0,
+        itemIds,
+      };
+      runs.push(run);
+      return HttpResponse.json(runToApi(run), { status: 202 });
+    }),
+    http.get('*/api/v1/compression-runs', () => {
+      for (const run of runs) {
+        run.asked++;
+        if (run.state === 'running' && run.asked >= 2) {
+          const found = estimate(run.itemIds);
+          for (const id of run.itemIds) {
+            const one = live().find((candidate) => candidate.id === id);
+            if (one && !one.animated && !compressedNow(id)) run.freedBytes += compressOne(id);
+          }
+          run.compressed = found.toCompress;
+          run.skipped = run.total - found.toCompress;
+          run.state = 'finished';
+          run.finishedAt = new Date().toISOString();
+        }
+      }
+      return HttpResponse.json({
+        items: runs.map(runToApi),
+      } satisfies Schemas['CompressionRunList']);
+    }),
+    http.post('*/api/v1/compression-runs/:id/seen', ({ params }) => {
+      const index = runs.findIndex((run) => run.id === params['id']);
+      if (index >= 0) runs.splice(index, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.get('*/api/v1/users/me/profile', () => HttpResponse.json(profile)),
     http.put('*/api/v1/users/me/image-save-mode', async ({ request }) => {
       profile.imageSaveMode = ((await request.json()) as Schemas['ImageSaveModeChange']).imageSaveMode;
@@ -280,8 +455,9 @@ export function fakeContent({
       const index = grid.findIndex((one) => one.id === found.id);
       return HttpResponse.json({
         image: found,
-        size: 3_200_000,
+        size: sizeOf(found.id),
         screenshot: false,
+        storage: storageOf(found),
         collections: inCollection(found.id).map((one) => ({ id: one.id, name: one.name })),
         previousId: index > 0 ? (grid[index - 1]?.id ?? null) : null,
         nextId: index >= 0 ? (grid[index + 1]?.id ?? null) : null,
@@ -383,5 +559,9 @@ export function fakeContent({
     collections,
     images,
     profile,
+    settings,
+    runs,
+    /** Whether the image is stored compressed now. */
+    compressedNow,
   };
 }

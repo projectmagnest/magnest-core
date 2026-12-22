@@ -2,6 +2,7 @@ package io.projectmagnest.core.content.adapter.inbound.rest
 
 import io.projectmagnest.core.content.ContentClient
 import io.projectmagnest.core.content.FakeStorage
+import io.projectmagnest.core.content.FakeUsers
 import io.projectmagnest.core.content.TestClock
 import org.jooq.DSLContext
 import org.junit.jupiter.api.AfterEach
@@ -18,6 +19,8 @@ abstract class ContentComponentTestBase {
 
     @Autowired protected lateinit var dsl: DSLContext
 
+    @Autowired protected lateinit var users: FakeUsers
+
     protected val mark: UUID = UUID.randomUUID()
     protected val anna: UUID = UUID.randomUUID()
 
@@ -26,7 +29,9 @@ abstract class ContentComponentTestBase {
         dsl.execute("DELETE FROM content.collection")
         dsl.execute("DELETE FROM content.item")
         dsl.execute("DELETE FROM content.upload_request")
+        dsl.execute("DELETE FROM content.compression_run")
         storage.clear()
+        users.clear()
         clock.reset()
     }
 

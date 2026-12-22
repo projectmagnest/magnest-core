@@ -11,6 +11,7 @@ export { LoadMore } from './LoadMore';
 export { Logo } from './Logo';
 export { Menu, type MenuItem } from './Menu';
 export { Page } from './Page';
+export { RadioCards, type RadioCardOption } from './RadioCards';
 export { SegmentedToggle } from './SegmentedToggle';
 export { SelectionBar } from './SelectionBar';
 export { Tag } from './Tag';

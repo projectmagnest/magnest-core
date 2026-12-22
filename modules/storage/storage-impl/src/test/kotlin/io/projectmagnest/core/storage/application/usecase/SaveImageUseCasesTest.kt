@@ -133,7 +133,7 @@ class SaveImageUseCasesTest {
         val received = receive.execute(jpegBytes().inputStream())
         diskFull = true
 
-        shouldThrow<DiskFullException> { store.execute(received, SaveMode.ORIGINAL) }
+        shouldThrow<DiskFullException> { store.execute(received, SaveMode.ORIGINAL, SETTINGS) }
         temporaryUploads() shouldBe 0
         files.rows shouldBe emptyMap()
     }
@@ -151,7 +151,7 @@ class SaveImageUseCasesTest {
     fun `stores the original with previews and records it`() {
         val received = receive.execute(jpegBytes().inputStream())
 
-        val stored = store.execute(received, SaveMode.ORIGINAL)
+        val stored = store.execute(received, SaveMode.ORIGINAL, SETTINGS)
 
         stored.sha256 shouldBe received.sha256
         stored.uploadSha256 shouldBe received.sha256
@@ -177,7 +177,7 @@ class SaveImageUseCasesTest {
     fun `stores the compressed version when it is smaller`() {
         val received = receive.execute(jpegBytes().inputStream())
 
-        val stored = store.execute(received, SaveMode.COMPRESSED)
+        val stored = store.execute(received, SaveMode.COMPRESSED, SETTINGS)
 
         stored.format shouldBe ImageFormat.WEBP
         stored.size shouldBe 10
@@ -192,7 +192,7 @@ class SaveImageUseCasesTest {
         processor.compressedBytes = 500
         val received = receive.execute(jpegBytes().inputStream())
 
-        val stored = store.execute(received, SaveMode.COMPRESSED)
+        val stored = store.execute(received, SaveMode.COMPRESSED, SETTINGS)
 
         processor.compressions shouldBe 1
         stored.format shouldBe ImageFormat.JPEG
@@ -206,7 +206,7 @@ class SaveImageUseCasesTest {
         val gif = "GIF89a".toByteArray() + ByteArray(50)
         val received = receive.execute(gif.inputStream())
 
-        val stored = store.execute(received, SaveMode.COMPRESSED)
+        val stored = store.execute(received, SaveMode.COMPRESSED, SETTINGS)
 
         processor.compressions shouldBe 0
         stored.format shouldBe ImageFormat.GIF
@@ -216,10 +216,10 @@ class SaveImageUseCasesTest {
 
     @Test
     fun `stores the same content only once`() {
-        val first = store.execute(receive.execute(jpegBytes().inputStream()), SaveMode.ORIGINAL)
+        val first = store.execute(receive.execute(jpegBytes().inputStream()), SaveMode.ORIGINAL, SETTINGS)
         processor.previews.clear()
 
-        val second = store.execute(receive.execute(jpegBytes().inputStream()), SaveMode.ORIGINAL)
+        val second = store.execute(receive.execute(jpegBytes().inputStream()), SaveMode.ORIGINAL, SETTINGS)
 
         second.id shouldBe first.id
         files.rows.size shouldBe 1
@@ -228,10 +228,10 @@ class SaveImageUseCasesTest {
 
     @Test
     fun `reusing a file claims it again, so that the cleanup leaves it alone`() {
-        val first = store.execute(receive.execute(jpegBytes().inputStream()), SaveMode.ORIGINAL)
+        val first = store.execute(receive.execute(jpegBytes().inputStream()), SaveMode.ORIGINAL, SETTINGS)
         files.rows[first.id] = files.rows.getValue(first.id).copy(claimedAt = Instant.parse("2026-01-01T00:00:00Z"))
 
-        store.execute(receive.execute(jpegBytes().inputStream()), SaveMode.ORIGINAL)
+        store.execute(receive.execute(jpegBytes().inputStream()), SaveMode.ORIGINAL, SETTINGS)
 
         files.find(first.id).shouldNotBeNull().claimedAt shouldBe clock.instant()
     }
@@ -252,7 +252,7 @@ class SaveImageUseCasesTest {
                 clock.instant(),
             )
 
-        val stored = store.execute(received, SaveMode.ORIGINAL)
+        val stored = store.execute(received, SaveMode.ORIGINAL, SETTINGS)
 
         stored.id shouldBe otherId
         Files.walk(dir.resolve("files")).use { paths -> paths.filter(Files::isRegularFile).count() } shouldBe 0
@@ -264,7 +264,7 @@ class SaveImageUseCasesTest {
         val received = receive.execute(jpegBytes().inputStream())
         processor.unreadable = true
 
-        shouldThrow<ImageRejectedException> { store.execute(received, SaveMode.ORIGINAL) }.reason shouldBe
+        shouldThrow<ImageRejectedException> { store.execute(received, SaveMode.ORIGINAL, SETTINGS) }.reason shouldBe
             ImageRejection.UNREADABLE
         files.rows.size shouldBe 0
         temporaryUploads() shouldBe 0
@@ -277,7 +277,7 @@ class SaveImageUseCasesTest {
         DiscardImageUseCase(uploads).execute(received)
 
         uploads.upload(received.token).shouldBeNull()
-        shouldThrow<ImageRejectedException> { store.execute(received, SaveMode.ORIGINAL) }.reason shouldBe
+        shouldThrow<ImageRejectedException> { store.execute(received, SaveMode.ORIGINAL, SETTINGS) }.reason shouldBe
             ImageRejection.UNREADABLE
     }
 

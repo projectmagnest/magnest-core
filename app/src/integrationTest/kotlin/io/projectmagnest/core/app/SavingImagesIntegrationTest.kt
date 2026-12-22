@@ -145,17 +145,19 @@ class SavingImagesIntegrationTest(
     @Tag("CORE-IMG-3")
     @Tag("CORE-IMG-4")
     fun `the save mode is remembered, compressed images are WebP and files that are no images are refused`() {
-        robin.get("/api/v1/users/me/profile").json("$.imageSaveMode") shouldBe "original"
-        robin.put("/api/v1/users/me/image-save-mode", """{"imageSaveMode":"compressed"}""").run {
+        // New accounts start with "Compressed" (CORE-IMG-3, 14).
+        robin.get("/api/v1/users/me/profile").json("$.imageSaveMode") shouldBe "compressed"
+        robin.put("/api/v1/users/me/image-save-mode", """{"imageSaveMode":"original"}""").run {
             status shouldBe 200
             shouldMatchContract("/api/v1/users/me/image-save-mode", Request.Method.PUT)
         }
-        robin.get("/api/v1/users/me/profile").json("$.imageSaveMode") shouldBe "compressed"
+        robin.get("/api/v1/users/me/profile").json("$.imageSaveMode") shouldBe "original"
 
         val big = robin.upload("/api/v1/images?mode=compressed", png(Color.BLUE, 3000, 1500))
         big.status shouldBe 201
         big.json("$.item.format") shouldBe "webp"
-        big.json("$.item.width") shouldBe 2560
+        big.json("$.item.width") shouldBe 1024
+        big.json("$.storedAs") shouldBe "compressed"
 
         robin.upload("/api/v1/images?mode=original", "<svg xmlns='http://www.w3.org/2000/svg'/>".toByteArray()).run {
             status shouldBe 422

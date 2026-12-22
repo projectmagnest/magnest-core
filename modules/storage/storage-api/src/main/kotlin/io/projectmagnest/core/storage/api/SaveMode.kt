@@ -6,8 +6,8 @@ enum class SaveMode {
     ORIGINAL,
 
     /**
-     * High-quality WebP, longest side at most 2560 px, metadata kept. Animated images, and images that would get
-     * larger, are kept as they are.
+     * WebP with the user's [CompressionSettings], metadata kept. Animated images, and images that would not get
+     * smaller, are kept as they are.
      */
     COMPRESSED,
 }

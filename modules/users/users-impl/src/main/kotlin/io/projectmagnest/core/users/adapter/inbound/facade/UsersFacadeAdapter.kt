@@ -1,5 +1,6 @@
 package io.projectmagnest.core.users.adapter.inbound.facade
 
+import io.projectmagnest.core.users.api.ImageSaveSettings
 import io.projectmagnest.core.users.api.NewAccount
 import io.projectmagnest.core.users.api.UserId
 import io.projectmagnest.core.users.api.UserSummary
@@ -8,6 +9,7 @@ import io.projectmagnest.core.users.application.usecase.CheckPasswordQuery
 import io.projectmagnest.core.users.application.usecase.CheckPasswordUseCase
 import io.projectmagnest.core.users.application.usecase.CreateFirstAdminUseCase
 import io.projectmagnest.core.users.application.usecase.FindActiveUserUseCase
+import io.projectmagnest.core.users.application.usecase.ImageSettingsUseCase
 import io.projectmagnest.core.users.application.usecase.SetPasswordUseCase
 import io.projectmagnest.core.users.application.usecase.UserAdministrationUseCase
 import org.springframework.stereotype.Component
@@ -21,7 +23,10 @@ class UsersFacadeAdapter(
     private val checkPassword: CheckPasswordUseCase,
     private val setPassword: SetPasswordUseCase,
     private val administration: UserAdministrationUseCase,
+    private val imageSettings: ImageSettingsUseCase,
 ) : UsersFacade {
+    override fun imageSaveSettings(id: UserId): ImageSaveSettings? = imageSettings.forSaving(id)
+
     override fun createFirstAdmin(account: NewAccount): UserSummary = createFirstAdmin.execute(account).toSummary()
 
     override fun findActiveUser(id: UserId): UserSummary? = findActiveUser.execute(id)?.toSummary()

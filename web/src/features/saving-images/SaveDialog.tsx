@@ -10,7 +10,7 @@ import {
 } from '@/features/library';
 import { useFormatBytes } from '@/shared/lib';
 import { Alert, Button, Dialog, FileImageIcon, SegmentedToggle } from '@/shared/ui';
-import { useChangeSaveMode, useSaveMode, type SaveMode } from './api';
+import { useChangeSaveMode, useSaveOptions, type SaveMode } from './api';
 import type { CheckedFile, Rejection } from './fileChecks';
 import type { Destination } from './uploads';
 import styles from './Saving.module.css';
@@ -30,15 +30,20 @@ interface SaveDialogProps {
 /**
  * The save popup (CORE-IMG-1 to 5): the chosen images, why some cannot be saved, one collection for all of them
  * (Unsorted first, then the one the user is viewing, then the others, or a new one by name) and original or
- * compressed. Nothing is uploaded or created before "Save".
+ * compressed, with the user's size and quality (CORE-IMG-14); only compressed while an admin turned originals off
+ * (CORE-IMG-16). Nothing is uploaded or created before "Save".
  */
 export function SaveDialog({ files, target, viewedId, onCancel, onSave }: SaveDialogProps) {
   const { t } = useTranslation();
   const accepted = files.filter((checked) => !checked.rejection);
   const rejected = files.filter((checked) => checked.rejection);
-  const savedMode = useSaveMode();
+  const options = useSaveOptions().data;
+  const savedMode = options?.lastSaveMode;
+  const originalsAllowed = options?.originalsAllowed ?? true;
   const [chosenMode, setChosenMode] = useState<SaveMode>();
-  const mode = chosenMode ?? savedMode ?? 'original';
+  // Compressed until the user's last choice is known, and always while an admin has turned originals off.
+  const mode: SaveMode = originalsAllowed ? (chosenMode ?? savedMode ?? 'compressed') : 'compressed';
+  const size = { side: options?.compression.maxSide ?? 1024, quality: options?.compression.quality ?? 95 };
   const changeMode = useChangeSaveMode();
   const create = useCreateCollection();
   const current = useCollection(target.collectionId ?? '', { enabled: target.collectionId !== undefined });
@@ -72,7 +77,7 @@ export function SaveDialog({ files, target, viewedId, onCancel, onSave }: SaveDi
         return;
       }
     }
-    if (mode !== savedMode) changeMode.mutate(mode);
+    if (originalsAllowed && savedMode !== undefined && mode !== savedMode) changeMode.mutate(mode);
     onSave(accepted, destination, mode);
   }
 
@@ -107,21 +112,25 @@ export function SaveDialog({ files, target, viewedId, onCancel, onSave }: SaveDi
           }}
           nameError={nameError}
         />
-        <div className={styles['mode']}>
-          <SegmentedToggle
-            label={t('saving.mode')}
-            value={mode}
-            stretch
-            options={[
-              { value: 'original', label: t('saving.original') },
-              { value: 'compressed', label: t('saving.compressed') },
-            ]}
-            onChange={setChosenMode}
-          />
-          <p className={styles['hint']}>
-            {mode === 'original' ? t('saving.originalHint') : t('saving.compressedHint')}
-          </p>
-        </div>
+        {originalsAllowed ? (
+          <div className={styles['mode']}>
+            <SegmentedToggle
+              label={t('saving.mode')}
+              value={mode}
+              stretch
+              options={[
+                { value: 'original', label: t('saving.original') },
+                { value: 'compressed', label: t('saving.compressed') },
+              ]}
+              onChange={setChosenMode}
+            />
+            <p className={styles['hint']}>
+              {mode === 'original' ? t('saving.originalHint') : t('saving.compressedHint', size)}
+            </p>
+          </div>
+        ) : (
+          <p className={styles['alwaysCompressed']}>{t('saving.alwaysCompressed', size)}</p>
+        )}
         <div className={styles['actions']}>
           <Button variant="quiet" onClick={onCancel}>
             {t('saving.cancel')}

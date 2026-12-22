@@ -118,4 +118,18 @@ class JooqStoredFileRepository(
         )
 
     private fun Instant.utc(): OffsetDateTime = atOffset(ZoneOffset.UTC)
+
+    override fun compressed(ids: Collection<StoredFileId>): Set<StoredFileId> =
+        if (ids.isEmpty()) {
+            emptySet()
+        } else {
+            dsl
+                .select(STORED_FILE.ID)
+                .from(STORED_FILE)
+                .where(STORED_FILE.ID.`in`(ids.map { it.value }))
+                .and(STORED_FILE.SHA256.ne(STORED_FILE.UPLOAD_SHA256))
+                .fetch(STORED_FILE.ID)
+                .mapNotNull { it?.let(::StoredFileId) }
+                .toSet()
+        }
 }

@@ -2,9 +2,11 @@ package io.projectmagnest.core.content.application.usecase
 
 import io.projectmagnest.core.content.application.port.CollectionRepository
 import io.projectmagnest.core.content.application.port.ItemRepository
+import io.projectmagnest.core.content.application.port.SaveSettingsSource
 import io.projectmagnest.core.content.application.port.UploadClaim
 import io.projectmagnest.core.content.application.port.UploadRequestRepository
 import io.projectmagnest.core.content.domain.CollectionNotFoundException
+import io.projectmagnest.core.content.domain.CompressionInfo
 import io.projectmagnest.core.content.domain.Duplicate
 import io.projectmagnest.core.content.domain.IdempotencyKey
 import io.projectmagnest.core.content.domain.ImageFile
@@ -14,6 +16,7 @@ import io.projectmagnest.core.content.domain.NewImage
 import io.projectmagnest.core.content.domain.SourceUrl
 import io.projectmagnest.core.content.domain.UploadFileName
 import io.projectmagnest.core.content.domain.UploadInProgressException
+import io.projectmagnest.core.storage.api.CompressionSettings
 import io.projectmagnest.core.storage.api.ImageUploads
 import io.projectmagnest.core.storage.api.SaveMode
 import io.projectmagnest.core.storage.api.StoredFiles
@@ -66,6 +69,9 @@ sealed interface UploadImageResult {
  * again without reading the file; a key another request is still saving waits up to [MAX_WAIT] for its answer, then
  * asks the client to come back later. The key is completed in the item's transaction; a duplicate held back or an
  * error gives it up, so the client can send it again (with `duplicates=save` after "Save anyway").
+ *
+ * The owner's size and quality are read when the image arrives (CORE-IMG-14); while an admin has turned originals off,
+ * an image sent as the original is compressed too, never refused (CORE-IMG-16).
  */
 class UploadImageUseCase(
     private val uploads: ImageUploads,
@@ -73,6 +79,7 @@ class UploadImageUseCase(
     private val items: ItemRepository,
     private val collections: CollectionRepository,
     private val requests: UploadRequestRepository,
+    private val settings: SaveSettingsSource,
     private val clock: Clock,
     private val newId: () -> UUID = UUID::randomUUID,
     private val sleep: (Duration) -> Unit = { Thread.sleep(it) },
@@ -140,7 +147,10 @@ class UploadImageUseCase(
             uploads.discard(received)
             return UploadImageResult.HeldBack(duplicate)
         }
-        val stored = uploads.store(received, command.mode)
+        val saveSettings = settings.of(command.owner)
+        val mode = if (saveSettings.alwaysCompress) SaveMode.COMPRESSED else command.mode
+        val stored =
+            uploads.store(received, mode, CompressionSettings(saveSettings.maxSide, saveSettings.quality))
         val image =
             NewImage(
                 id = newId(),
@@ -177,7 +187,18 @@ class UploadImageUseCase(
     }
 
     private fun StoredImage.toFile() =
-        ImageFile(id.value, ImageKind.valueOf(format.name), width, height, size, animated, animatedPreview)
+        ImageFile(
+            id.value,
+            ImageKind.valueOf(format.name),
+            width,
+            height,
+            size,
+            animated,
+            animatedPreview,
+            compression?.let {
+                CompressionInfo(it.maxSide, it.quality, it.originalWidth, it.originalHeight, it.originalSize)
+            },
+        )
 
     companion object {
         private val MICROS: ChronoUnit = ChronoUnit.MICROS

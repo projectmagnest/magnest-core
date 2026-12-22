@@ -1,5 +1,8 @@
 package io.projectmagnest.core.content
 
+import io.projectmagnest.core.storage.api.CompressionDetails
+import io.projectmagnest.core.storage.api.CompressionOutcome
+import io.projectmagnest.core.storage.api.CompressionSettings
 import io.projectmagnest.core.storage.api.ConversionFormat
 import io.projectmagnest.core.storage.api.DiskFullException
 import io.projectmagnest.core.storage.api.DiskSpace
@@ -30,7 +33,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The storage context is not on the classpath of content's component tests. Files are any bytes: one starting with
  * `GIF` is an animated GIF, `reject:<reason>` is refused with that [ImageRejection]; everything else is a still
- * 4000 × 3000 JPEG. Like storage, the same bytes are stored once; compressed files are WebP.
+ * 4000 × 3000 JPEG. Like storage, the same bytes are stored once; compressed files are WebP, a tenth of the size, and
+ * keep the fingerprint of the upload. A file starting with [notSmaller] does not get smaller.
  */
 @Component
 class FakeStorage(
@@ -76,23 +80,103 @@ class FakeStorage(
     override fun store(
         image: ReceivedImage,
         mode: SaveMode,
+        settings: CompressionSettings,
     ): StoredImage {
         val bytes = received.remove(image.token) ?: error("Not received")
         val compress = mode == SaveMode.COMPRESSED && !image.animated
-        val content = if (compress) "webp:".toByteArray() + bytes else bytes
+        lastSettings = settings
+        if (!compress) return put(bytes, image.sha256, image.format, image.width, image.height, image.animated, null)
+        val (width, height) = fit(image.width, image.height, settings)
+        val details = CompressionDetails(settings.maxSide, settings.quality, image.width, image.height, image.size)
+        return put(compressed(bytes, settings), image.sha256, ImageFormat.WEBP, width, height, false, details)
+    }
+
+    /** The settings of the last [store]. */
+    var lastSettings: CompressionSettings? = null
+
+    /** Files whose content starts with this are not made smaller by compressing. */
+    val notSmaller = "not-smaller"
+
+    /** Makes every [compress] fail like an unreadable file. */
+    var unreadable = false
+
+    /** Files whose content starts with this cannot be read when they are compressed. */
+    val brokenOnCompress = "broken"
+
+    override fun compress(
+        id: StoredFileId,
+        settings: CompressionSettings,
+    ): CompressionOutcome {
+        if (unreadable) throw ImageRejectedException(ImageRejection.UNREADABLE)
+        val (original, bytes) = stored[id] ?: throw ImageRejectedException(ImageRejection.UNREADABLE)
+        if (original.animated) return CompressionOutcome.Animated
+        if (String(bytes).startsWith(notSmaller)) return CompressionOutcome.NotSmaller
+        if (String(bytes).startsWith(brokenOnCompress)) throw ImageRejectedException(ImageRejection.UNREADABLE)
+        val (width, height) = fit(original.width, original.height, settings)
+        val details =
+            CompressionDetails(settings.maxSide, settings.quality, original.width, original.height, original.size)
+        val image =
+            put(compressed(bytes, settings), original.uploadSha256, ImageFormat.WEBP, width, height, false, details)
+        return CompressionOutcome.Compressed(image)
+    }
+
+    override fun releaseReplaced(id: StoredFileId): Long {
+        releaseRequests += id
+        val file = stored[id] ?: return 0
+        if (id in usage.getObject().inUse(listOf(id))) return 0
+        stored.remove(id)
+        return file.first.size
+    }
+
+    override fun estimateCompressedSize(
+        width: Int,
+        height: Int,
+        settings: CompressionSettings,
+    ): Long = fit(width, height, settings).let { (w, h) -> w.toLong() * h / 4 }
+
+    override fun compressed(ids: Collection<StoredFileId>): Set<StoredFileId> =
+        ids.filter { id -> stored[id]?.first?.let { it.sha256 != it.uploadSha256 } == true }.toSet()
+
+    /** A compressed file is a tenth of the original, at least 10 bytes, marked with its settings. */
+    private fun compressed(
+        bytes: ByteArray,
+        settings: CompressionSettings,
+    ): ByteArray =
+        "webp:${settings.maxSide}:${settings.quality}:".toByteArray() + bytes.copyOf(maxOf(10, bytes.size / 10))
+
+    private fun fit(
+        width: Int,
+        height: Int,
+        settings: CompressionSettings,
+    ): Pair<Int, Int> {
+        val scale = minOf(1.0, settings.maxSide.toDouble() / maxOf(width, height))
+        return (width * scale).toInt() to (height * scale).toInt()
+    }
+
+    @Suppress("LongParameterList")
+    private fun put(
+        content: ByteArray,
+        uploadSha256: String,
+        format: ImageFormat,
+        width: Int,
+        height: Int,
+        animated: Boolean,
+        compression: CompressionDetails?,
+    ): StoredImage {
         val sha = sha256(content)
-        stored.values.firstOrNull { it.first.sha256 == sha }?.let { return it.first }
+        stored.values.firstOrNull { it.first.sha256 == sha }?.let { return it.first.copy(compression = compression) }
         val file =
             StoredImage(
                 id = StoredFileId(UUID.randomUUID()),
                 sha256 = sha,
-                uploadSha256 = image.sha256,
+                uploadSha256 = uploadSha256,
                 size = content.size.toLong(),
-                format = if (compress) ImageFormat.WEBP else image.format,
-                width = if (compress) 2560 else image.width,
-                height = if (compress) 1920 else image.height,
-                animated = image.animated,
-                animatedPreview = image.animated,
+                format = format,
+                width = width,
+                height = height,
+                animated = animated,
+                animatedPreview = animated,
+                compression = compression,
             )
         stored[file.id] = file to content
         return file
@@ -149,6 +233,8 @@ class FakeStorage(
         stored.clear()
         releaseRequests.clear()
         disk = ROOMY
+        lastSettings = null
+        unreadable = false
     }
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()

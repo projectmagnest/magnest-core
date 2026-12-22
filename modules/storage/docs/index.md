@@ -16,7 +16,7 @@ duplicate rule belong to content, which uses the facades below.
 
 | Module | Package | Content |
 | --- | --- | --- |
-| `storage-api` | `io.projectmagnest.core.storage.api` | `ImageUploads` (receive → store or discard, `limits()` for clients), `StoredFiles` (by fingerprint, open, convert), `DiskSpace` (free space, see [disk space](disk-space.md)), `FileUsage` (implemented by content's `ContentFileUsage`), `StoredFileId`, `ImageFormat`, `SaveMode`, `FileVariant`, `ImageRejection` with its exceptions. |
+| `storage-api` | `io.projectmagnest.core.storage.api` | `ImageUploads` (receive → store or discard, `limits()` for clients), `StoredFiles` (by fingerprint, open, convert, compress a stored image, release the replaced original, estimate, which are compressed), `CompressionSettings`, `CompressionDetails`, `CompressionOutcome`, `DiskSpace` (free space, see [disk space](disk-space.md)), `FileUsage` (implemented by content's `ContentFileUsage`), `StoredFileId`, `ImageFormat`, `SaveMode`, `FileVariant`, `ImageRejection` with its exceptions. |
 | `storage-impl` | `io.projectmagnest.core.storage` | Hexagonal implementation, see [code organization](../../../platform/architecture-rules/docs/rules.md). |
 
 ## Owned database schema
@@ -65,6 +65,11 @@ called by content right after it deleted items for good (CORE-TRASH-4, 5), so th
 step 3 above, it asks `FileUsage` and deletes conditionally, but with an hour instead of a day: a file saved or reused
 in the last hour (an upload about to point to it) stays for the daily clean-up. It needs no free disk space.
 
+`StoredFiles.releaseReplaced(id)` (`CleanUpStorageUseCase.releaseReplaced`) is called by content after it pointed an
+image to its compressed version (CORE-COMP-3, 4). The same check with 10 minutes instead of an hour (decision Q12 of
+compression: an upload reusing a file points to it within milliseconds), and it answers the bytes freed, which content
+shows; 0 when the original stays.
+
 ## Built so far
 
 | Topic | Where | Notes |
@@ -74,14 +79,16 @@ in the last hour (an upload about to point to it) stays for the daily clean-up. 
 | Receiving an image | `ReceiveImageUseCase`, `adapter/outbound/file/FileUploadArea`, `domain/ImageSniffer`, `PngAnimation`, `ImageLimits` | Size limit while streaming, format by content, pixel limit from the header (CORE-IMG-4, 5). |
 | Storing an image | `StoreImageUseCase`, `adapter/outbound/file/FileMediaStore`, `adapter/outbound/image/VipsImageProcessor`, `ThreadPoolProcessingSlots`, `adapter/outbound/persistence/JooqStoredFileRepository` | Compression, previews, stored once (CORE-IMG-3, 8, 9). |
 | Reading files | `StoredFilesUseCase`, `adapter/inbound/facade/StoredFilesAdapter` | By fingerprint (CORE-IMG-7), files and previews, JPEG/PNG conversion (CORE-ITEM-6). |
+| Compressing a stored image | `CompressStoredImageUseCase`, `StoreFileUseCase` (shared with storing an upload), `domain/Compression.kt` | Target size, WebP, fingerprint kept, estimate (CORE-IMG-14, CORE-COMP-3 to 5): [image processing](image-processing.md#compress-a-stored-image-compressstoredimageusecase). |
 | Clean-up | `CleanUpStorageUseCase`, `adapter/inbound/schedule/StorageCleanupJob` | See above. |
 | Releasing files | `CleanUpStorageUseCase.releaseIfUnused`, `adapter/inbound/facade/FileReleaseAdapter` | See [releasing files](#releasing-files). |
 | Free disk space | `DiskSpaceUseCase`, `domain/DiskThresholds`, `adapter/outbound/file/FileStoreDiskProbe`, `adapter/inbound/facade/DiskSpaceAdapter` | Low and full, media and database disk (CORE-IMG-11, 12): [disk space](disk-space.md). |
 
 Tests: unit `ImageSnifferTest`, `PngAnimationTest`, `ImageRulesTest`, `SaveImageUseCasesTest`,
-`StoredFilesAndCleanupTest` (fakes in `Fakes.kt`); component `ImageUploadsComponentTest` (every format with real
+`StoredFilesAndCleanupTest`, `CompressionRulesTest` (fakes in `Fakes.kt`); component `ImageUploadsComponentTest` (every format with real
 libvips, fixtures in `componentTest/resources/images`, made by `scripts/make-image-fixtures.py`),
-`StorageCleanupComponentTest`, `DiskFullComponentTest`, `DiskLowComponentTest`; unit `DiskThresholdsTest`.
+`StorageCleanupComponentTest`, `DiskFullComponentTest`, `DiskLowComponentTest`; unit `DiskThresholdsTest`. The size
+report `CompressionSizeReport` runs only on request ([sizes](image-processing.md#sizes)).
 
 ## Endpoints
 

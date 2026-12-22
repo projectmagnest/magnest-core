@@ -8,6 +8,7 @@ import io.projectmagnest.core.storage.application.port.MediaStore
 import io.projectmagnest.core.storage.application.port.ProcessingSlots
 import io.projectmagnest.core.storage.application.port.StoredFileRepository
 import io.projectmagnest.core.storage.application.port.UploadArea
+import io.projectmagnest.core.storage.application.usecase.CompressStoredImageUseCase
 import io.projectmagnest.core.storage.application.usecase.DiscardImageUseCase
 import io.projectmagnest.core.storage.application.usecase.DiskSpaceUseCase
 import io.projectmagnest.core.storage.application.usecase.ReceiveImageUseCase
@@ -46,6 +47,18 @@ class ImageConfiguration {
         clock: Clock,
         diskSpace: DiskSpaceUseCase,
     ) = StoreImageUseCase(uploads, media, processor, slots, files, clock, diskSpace::requireRoom)
+
+    /** Compressing images already saved (CORE-COMP-3, 4), on the same processing threads as saving. */
+    @Bean
+    fun compressStoredImageUseCase(
+        uploads: UploadArea,
+        media: MediaStore,
+        processor: ImageProcessor,
+        slots: ProcessingSlots,
+        files: StoredFileRepository,
+        clock: Clock,
+        diskSpace: DiskSpaceUseCase,
+    ) = CompressStoredImageUseCase(uploads, media, processor, slots, files, clock, diskSpace::requireRoom)
 
     @Bean
     fun discardImageUseCase(uploads: UploadArea) = DiscardImageUseCase(uploads)

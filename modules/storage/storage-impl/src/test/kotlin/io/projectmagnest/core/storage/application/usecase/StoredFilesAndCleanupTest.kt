@@ -141,7 +141,7 @@ class StoredFilesAndCleanupTest {
         mode: SaveMode = SaveMode.ORIGINAL,
         bytes: ByteArray = jpegBytes(),
     ) = StoreImageUseCase(uploads, media, processor, DirectSlots, files, Clock.fixed(at, ZoneOffset.UTC))
-        .execute(receive.execute(bytes.inputStream()), mode)
+        .execute(receive.execute(bytes.inputStream()), mode, SETTINGS)
 
     private fun age(
         path: Path,

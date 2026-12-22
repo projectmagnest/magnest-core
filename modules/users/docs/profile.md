@@ -10,7 +10,7 @@ Any signed-in user changes their own account here; nobody changes another user's
 | Username | Shown read-only. It cannot be changed in the MVP: there is no endpoint, and `PATCH …/profile` ignores a `username` field. |
 | Display name | Changed at any time, no password (1 to 100 characters, trimmed; `users.display-name-invalid`). The menu and greeting show it at once. |
 | Email address | Adding, changing and removing it all need the current password. It is a second way to sign in. |
-| Image save mode | `original` or `compressed`: the save popup starts with the user's last choice (CORE-IMG-3). Column `image_save_mode`, default `original` (migration `V202612210200`; the first version of the column was never used). |
+| Image save mode | `original` or `compressed`: the save popup starts with the user's last choice (CORE-IMG-3). Column `image_save_mode` (migration `V202612210200`; the first version of the column was never used), default `compressed` since `V202612231000` (new accounts start compressed; existing users keep their choice). Size and quality: [image settings](image-settings.md). |
 
 ## Endpoints
 

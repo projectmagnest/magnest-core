@@ -15,8 +15,10 @@ import io.projectmagnest.core.content.domain.IdempotencyKeyInvalidException
 import io.projectmagnest.core.content.domain.ImageFile
 import io.projectmagnest.core.content.domain.ImageKind
 import io.projectmagnest.core.content.domain.NewImage
+import io.projectmagnest.core.content.domain.SaveSettings
 import io.projectmagnest.core.content.domain.SourceUrlInvalidException
 import io.projectmagnest.core.content.domain.UploadInProgressException
+import io.projectmagnest.core.storage.api.CompressionSettings
 import io.projectmagnest.core.storage.api.ImageFormat
 import io.projectmagnest.core.storage.api.ImageUploads
 import io.projectmagnest.core.storage.api.ReceivedImage
@@ -47,6 +49,7 @@ class UploadImageUseCaseTest {
     private val received = ReceivedImage(UUID.randomUUID(), "ab", 5, ImageFormat.PNG, 10, 20, false)
     private val saved = mutableListOf<NewImage>()
     private val waits = mutableListOf<Duration>()
+    private var settings = SaveSettings.DEFAULT
     private val useCase =
         UploadImageUseCase(
             uploads,
@@ -54,13 +57,14 @@ class UploadImageUseCaseTest {
             items,
             collections,
             requests,
+            { settings },
             Clock.fixed(now, ZoneOffset.UTC),
             sleep = { waits += it },
         )
 
     init {
         every { uploads.receive(any()) } returns received
-        every { uploads.store(received, any()) } returns
+        every { uploads.store(received, any(), any()) } returns
             StoredImage(StoredFileId(UUID.randomUUID()), "ab", "ab", 5, ImageFormat.PNG, 10, 20, false, false)
         every { files.findByFingerprint(any()) } returns emptySet()
         val image = slot<NewImage>()
@@ -205,7 +209,7 @@ class UploadImageUseCaseTest {
     @Test
     @Tag("EXT-QUEUE-3")
     fun `an error gives the key up`() {
-        every { uploads.store(received, any()) } throws IllegalStateException("disk full")
+        every { uploads.store(received, any(), any()) } throws IllegalStateException("disk full")
 
         shouldThrow<IllegalStateException> { upload() }
 
@@ -213,4 +217,24 @@ class UploadImageUseCaseTest {
     }
 
     private fun fileOf() = ImageFile(UUID.randomUUID(), ImageKind.PNG, 1, 1, 1, false, false)
+
+    @Test
+    @Tag("CORE-IMG-14")
+    fun `the owner's size and quality are read when the image arrives`() {
+        settings = SaveSettings(lastChoiceCompressed = true, maxSide = 1280, quality = 90, alwaysCompress = false)
+
+        upload()
+
+        verify { uploads.store(received, SaveMode.ORIGINAL, CompressionSettings(1280, 90)) }
+    }
+
+    @Test
+    @Tag("CORE-IMG-16")
+    fun `while originals are turned off an image sent as the original is compressed, never refused`() {
+        settings = SaveSettings(lastChoiceCompressed = false, maxSide = 1024, quality = 95, alwaysCompress = true)
+
+        upload().shouldBeInstanceOf<UploadImageResult.Saved>()
+
+        verify { uploads.store(received, SaveMode.COMPRESSED, CompressionSettings(1024, 95)) }
+    }
 }

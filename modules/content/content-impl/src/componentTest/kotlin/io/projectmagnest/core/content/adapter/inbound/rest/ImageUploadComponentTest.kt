@@ -83,7 +83,8 @@ class ImageUploadComponentTest : ContentComponentTestBase() {
         api.upload(mark, "photo", mode = "compressed").andExpect {
             status { isCreated() }
             jsonPath("$.item.format") { value("webp") }
-            jsonPath("$.item.width") { value(2560) }
+            jsonPath("$.item.width") { value(1024) }
+            jsonPath("$.storedAs") { value("compressed") }
         }
         api.upload(mark, "GIF89a", mode = "compressed").andExpect {
             jsonPath("$.item.format") { value("gif") }

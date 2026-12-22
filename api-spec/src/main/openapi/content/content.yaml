@@ -20,9 +20,10 @@ paths:
         the trash) is not saved and not kept: the answer is 200 with `duplicateOf`. Send the same file again with
         `duplicates=save` to save it anyway (CORE-IMG-7). Only the user's own library is compared.
 
-        Otherwise the image is saved (201 with `item`): as it is, or compressed to WebP (`mode=compressed`, longest
-        side at most 2560 px, metadata kept; animated images and images that would get larger stay as they are,
-        CORE-IMG-3). It goes into the collection `collectionId`, or into none (Unsorted).
+        Otherwise the image is saved (201 with `item`): as it is, or compressed to WebP (`mode=compressed`) with the
+        user's longest side and quality (CORE-IMG-14), metadata kept; animated images and images that would get
+        larger stay as they are (CORE-IMG-3). While an admin has turned originals off, `mode=original` is saved as
+        compressed too, never refused (CORE-IMG-16); `storedAs` in the answer says what happened. It goes into the collection `collectionId`, or into none (Unsorted).
 
         Error codes: `storage.image-unsupported`, `storage.image-heic` (save it as JPEG first),
         `storage.image-too-large`, `storage.image-too-many-pixels`, `storage.image-unreadable` (422),
@@ -40,7 +41,7 @@ paths:
         - name: mode
           in: query
           required: true
-          description: Save the file as it is, or compressed (CORE-IMG-3).
+          description: Save the file as it is, or compressed (CORE-IMG-3); see above for originals turned off.
           schema:
             $ref: '#/components/schemas/SaveMode'
         - name: collectionId
@@ -521,6 +522,159 @@ paths:
           description: Back from the trash.
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/images/save-options:
+    get:
+      operationId: getSaveOptions
+      tags: [images]
+      summary: Everything a save popup needs
+      description: |
+        The limits for one image (CORE-IMG-4), the user's compression settings (CORE-IMG-14), whether originals
+        may be saved (CORE-IMG-16), the web app's last choice (CORE-IMG-3) and the room left on the disk
+        (CORE-IMG-11, 12). Apps and extensions may call it with a token (`images:write`); they keep their own last
+        choice. Since API 1.2.0.
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaveOptions'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/{itemId}/keep-original:
+    put:
+      operationId: keepOriginal
+      tags: [compression]
+      summary: Keep this original and stop suggesting to compress it
+      description: |
+        "Keep original" (CORE-COMP-2): hides the suggestion for this image for good; "Compress" stays in its menu.
+        `content.item-not-found` (404). Since API 1.2.0.
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+      responses:
+        '204':
+          description: Kept.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/{itemId}/compression:
+    post:
+      operationId: compressItem
+      tags: [compression]
+      summary: Compress one saved image
+      description: |
+        CORE-COMP-3. Converts the stored original to WebP with the user's current settings and points the image to
+        the new file; title, description, collections, source and date saved stay the same. The original file is
+        removed once nothing else uses it. If the result would not be smaller, nothing changes, the suggestion is
+        hidden ("Keep original") and the answer is `content.compression-not-smaller` (409). Other error codes:
+        `content.item-not-found` (404), `content.image-animated` (409), `content.image-already-compressed` (409),
+        `storage.image-unreadable` (422). Since API 1.2.0.
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+      responses:
+        '200':
+          description: Compressed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionResult'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/compression-estimate:
+    post:
+      operationId: estimateCompression
+      tags: [compression]
+      summary: What compressing these images would do
+      description: |
+        For the confirmations (CORE-COMP-3, 4): how many of the images are originals that would be compressed, how
+        many are skipped, about how much space it frees, and the settings used. Images that are not the user's or are
+        in the trash are not counted. At most 500 at once. Error code: `content.too-many-items` (422). Since API 1.2.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIds'
+      responses:
+        '200':
+          description: The estimate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionEstimate'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/compression-runs:
+    post:
+      operationId: startCompressionRun
+      tags: [compression]
+      summary: Compress several images in the background
+      description: |
+        CORE-COMP-4. Takes the originals among the images (also those of 1 MB or less) and compresses them one after
+        the other in the background with the user's settings at the time each one is done; the run goes on after a
+        restart of the server. Already compressed and animated images, files that would not get smaller and images
+        moved to the trash meanwhile are skipped. Images that are not the user's are ignored. At most 500 at once.
+        Error code: `content.too-many-items` (422). Since API 1.2.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIds'
+      responses:
+        '202':
+          description: The run has started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionRun'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    get:
+      operationId: listOpenCompressionRuns
+      tags: [compression]
+      summary: My runs that are still going or whose summary I have not seen
+      description: |
+        So that the web app can show the summary at the end, also after the tab was closed (at most 20, newest
+        first). Since API 1.2.0.
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionRunList'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/compression-runs/{runId}:
+    get:
+      operationId: getCompressionRun
+      tags: [compression]
+      summary: How a run is going
+      description: '`content.compression-run-not-found` (404), also for runs of other users. Since API 1.2.0.'
+      parameters:
+        - $ref: '#/components/parameters/RunIdPath'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionRun'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/compression-runs/{runId}/seen:
+    post:
+      operationId: markCompressionRunSeen
+      tags: [compression]
+      summary: The summary of a finished run was shown
+      description: '`content.compression-run-not-found` (404). Since API 1.2.0.'
+      parameters:
+        - $ref: '#/components/parameters/RunIdPath'
+      responses:
+        '204':
+          description: Noted.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/items/collection-count:
     post:
       operationId: countItemsInCollections
@@ -784,6 +938,13 @@ components:
       schema:
         type: string
         format: uuid
+    RunIdPath:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   schemas:
     ImageLimits:
       type: object
@@ -819,8 +980,164 @@ components:
       enum: [ok, low, full]
     SaveMode:
       type: string
-      description: '`original`: the file exactly as it is; `compressed`: high-quality WebP, at most 2560 px.'
+      description: '`original`: the file exactly as it is; `compressed`: WebP with the user''s longest side and quality.'
       enum: [original, compressed]
+    StoredAs:
+      type: string
+      description: |
+        How a saved image is stored: `original` (the file as it was uploaded) or `compressed` (CORE-COMP-1).
+        Since API 1.2.0.
+      enum: [original, compressed]
+    CompressionSettings:
+      type: object
+      description: The user's settings for compressed images (CORE-IMG-14).
+      required: [maxSide, quality]
+      properties:
+        maxSide:
+          type: integer
+          format: int32
+          description: Longest side in pixels (1024, 1080 or 1280); the short side for very tall or wide images.
+        quality:
+          type: integer
+          format: int32
+          description: WebP quality in percent (90, 95 or 100).
+    SaveOptions:
+      type: object
+      description: What a save popup needs (CORE-IMG-3, 4, 11, 12, 14, 16).
+      required: [limits, compression, originalsAllowed, lastSaveMode, diskSpace]
+      properties:
+        limits:
+          $ref: '#/components/schemas/ImageLimits'
+        compression:
+          $ref: '#/components/schemas/CompressionSettings'
+        originalsAllowed:
+          type: boolean
+          description: False while an admin has turned originals off; the popup then has no switch (CORE-IMG-16).
+        lastSaveMode:
+          $ref: '#/components/schemas/SaveMode'
+        diskSpace:
+          $ref: '#/components/schemas/DiskSpace'
+    ImageStorage:
+      type: object
+      description: |
+        How the image is stored (CORE-COMP-1, 2, 3). For a compressed image, `maxSide` and `quality` are the settings
+        used, and `originalWidth`, `originalHeight` and `originalSize` describe the file before compressing; each is
+        left out when it is not known (images compressed before API 1.2.0 have no size from before).
+      required: [storedAs, keepOriginal, canCompress, suggestCompress]
+      properties:
+        storedAs:
+          $ref: '#/components/schemas/StoredAs'
+        maxSide:
+          type: integer
+          format: int32
+          nullable: true
+        quality:
+          type: integer
+          format: int32
+          nullable: true
+        originalWidth:
+          type: integer
+          format: int32
+          nullable: true
+        originalHeight:
+          type: integer
+          format: int32
+          nullable: true
+        originalSize:
+          type: integer
+          format: int64
+          nullable: true
+        keepOriginal:
+          type: boolean
+          description: The user chose "Keep original".
+        canCompress:
+          type: boolean
+          description: '"Compress" is offered: an original that is not animated.'
+        suggestCompress:
+          type: boolean
+          description: Show the suggestion line (an original over 1 MB, not animated, not kept).
+    CompressionResult:
+      type: object
+      required: [item, freedBytes]
+      properties:
+        item:
+          $ref: '#/components/schemas/ItemDetail'
+        freedBytes:
+          type: integer
+          format: int64
+          description: Space really freed; 0 while the original is still used by another image.
+    CompressionEstimate:
+      type: object
+      required: [toCompress, alreadyCompressed, animated, estimatedFreedBytes, sharedFiles, compression]
+      properties:
+        toCompress:
+          type: integer
+          format: int32
+          description: Originals that would be compressed.
+        alreadyCompressed:
+          type: integer
+          format: int32
+        animated:
+          type: integer
+          format: int32
+        estimatedFreedBytes:
+          type: integer
+          format: int64
+          description: |
+            About how much space compressing frees, counting only files nothing else uses. Files that would not get
+            smaller are found only while compressing.
+        sharedFiles:
+          type: integer
+          format: int32
+          description: Of `toCompress`, the images whose file is also used elsewhere, so that no space is freed yet.
+        compression:
+          $ref: '#/components/schemas/CompressionSettings'
+    CompressionRunList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompressionRun'
+    CompressionRun:
+      type: object
+      description: Compressing several images in the background (CORE-COMP-4).
+      required: [id, state, total, compressed, skipped, failed, freedBytes, startedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          description: '`running`, or `finished`.'
+          enum: [running, finished]
+        total:
+          type: integer
+          format: int32
+          description: Images in the run, skipped ones included.
+        compressed:
+          type: integer
+          format: int32
+        skipped:
+          type: integer
+          format: int32
+          description: Already compressed, animated, would not get smaller, or moved to the trash meanwhile.
+        failed:
+          type: integer
+          format: int32
+          description: Could not be read; they stay unchanged.
+        freedBytes:
+          type: integer
+          format: int64
+          description: Space really freed so far.
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
     DuplicateHandling:
       type: string
       description: '`hold`: answer with the image the user already has; `save`: save it anyway.'
@@ -847,6 +1164,8 @@ components:
           $ref: '#/components/schemas/GridImage'
         duplicateOf:
           $ref: '#/components/schemas/DuplicateOf'
+        storedAs:
+          $ref: '#/components/schemas/StoredAs'
     DuplicateOf:
       type: object
       description: The image the user already has with exactly the same file (CORE-IMG-7).
@@ -1016,13 +1335,15 @@ components:
     ItemDetail:
       type: object
       description: One image with everything the item view shows (CORE-ITEM-1 to 5).
-      required: [image, size, collections, screenshot]
+      required: [image, size, collections, screenshot, storage]
       properties:
         image:
           $ref: '#/components/schemas/GridImage'
         screenshot:
           type: boolean
           description: True when the image was saved as a screenshot by the extension (CORE-ITEM-5). Since API 1.1.0.
+        storage:
+          $ref: '#/components/schemas/ImageStorage'
         description:
           type: string
           nullable: true

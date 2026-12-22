@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router';
 import { ProtectAccountPage, SetupGate, SetupPage } from '@/features/first-start';
 import { CollectionPage, CollectionsPage, UnsortedPage } from '@/features/collections';
 import { ItemPage } from '@/features/item-view';
+import { ADMIN_IMAGES_PATH, AdminImagesPage, IMAGE_SETTINGS_PATH, ImageSettingsPage } from '@/features/saving-images';
 import { TRASH_ITEM_PATH, TRASH_PATH, TrashItemPage, TrashPage } from '@/features/trash';
 import {
   COLLECTION_PATH,
@@ -80,11 +81,13 @@ export const routes = [
               { path: SECURITY_PATH, element: <SecuritySettingsPage /> },
               { path: TURN_ON_PATH, element: <TurnOnSecondFactorPage /> },
               { path: DEVICES_PATH, element: <DevicesPage /> },
+              { path: IMAGE_SETTINGS_PATH, element: <ImageSettingsPage /> },
               {
                 element: <RequireAdmin />,
                 children: [
                   { path: ADMIN_USERS_PATH, element: <AdminUsersPage /> },
                   { path: ADMIN_INVITATIONS_PATH, element: <AdminInvitationsPage /> },
+                  { path: ADMIN_IMAGES_PATH, element: <AdminImagesPage /> },
                 ],
               },
             ],

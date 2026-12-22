@@ -1,11 +1,18 @@
 package io.projectmagnest.core.content.adapter.inbound.rest
 
 import io.projectmagnest.core.common.paging.Page
+import io.projectmagnest.core.content.application.usecase.ItemDetailResult
 import io.projectmagnest.core.content.domain.Collection
+import io.projectmagnest.core.content.domain.CompressionRules
+import io.projectmagnest.core.content.domain.ImageFile
 import io.projectmagnest.core.content.domain.ImageItem
+import io.projectmagnest.core.openapi.content.model.CollectionRef
 import io.projectmagnest.core.openapi.content.model.GridImage
 import io.projectmagnest.core.openapi.content.model.GridImagePage
 import io.projectmagnest.core.openapi.content.model.ImageFormat
+import io.projectmagnest.core.openapi.content.model.ImageStorage
+import io.projectmagnest.core.openapi.content.model.ItemDetail
+import io.projectmagnest.core.openapi.content.model.StoredAs
 import io.projectmagnest.core.storage.api.FileContent
 import org.springframework.core.io.InputStreamResource
 import org.springframework.core.io.Resource
@@ -67,3 +74,34 @@ internal fun fileHeaders(): HttpHeaders =
         set("X-Content-Type-Options", "nosniff")
         set("Content-Security-Policy", "default-src 'none'")
     }
+
+/** How the file is stored (CORE-COMP-1). */
+internal fun ImageFile.storedAs(): StoredAs = if (compression == null) StoredAs.ORIGINAL else StoredAs.COMPRESSED
+
+/** The storage part of the item view (CORE-COMP-1, 2, 3). */
+internal fun ImageItem.toStorage() =
+    ImageStorage(
+        storedAs = file.storedAs(),
+        maxSide = file.compression?.maxSide,
+        quality = file.compression?.quality,
+        originalWidth = file.compression?.originalWidth,
+        originalHeight = file.compression?.originalHeight,
+        originalSize = file.compression?.originalSize,
+        keepOriginal = keepOriginal,
+        canCompress = CompressionRules.canCompress(file),
+        suggestCompress = CompressionRules.suggest(file, keepOriginal),
+    )
+
+internal fun ItemDetailResult.toApi() =
+    ItemDetail(
+        image = image.toGridImage(),
+        propertySize = image.file.size,
+        collections = collections.map { CollectionRef(it.id, it.name) },
+        description = image.description,
+        fileName = image.fileName,
+        sourceUrl = image.sourceUrl,
+        screenshot = image.screenshot,
+        storage = image.toStorage(),
+        previousId = neighbours.previous,
+        nextId = neighbours.next,
+    )
