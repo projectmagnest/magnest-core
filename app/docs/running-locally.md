@@ -4,7 +4,7 @@
 
 Start Magnest on your machine to try a change by hand: the server from the IDE or Gradle, PostgreSQL in Docker,
 and optionally the web app with hot reload. Needs Docker, JDK 25 and the image library libvips (`brew install vips`
-on macOS, `apt install libvips42` on Debian/Ubuntu: the server and the storage tests do not start without it); Node
+on macOS, `apt install libvips42t64 libheif-plugin-dav1d` on Debian 13 or Ubuntu 25.10; libvips must be 8.16 or newer, Ubuntu 24.04's 8.15 accepts damaged JPEGs: the server and the storage tests do not start without it); Node
 and pnpm are downloaded by Gradle.
 
 ## Quick start

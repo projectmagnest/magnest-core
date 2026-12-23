@@ -39,7 +39,7 @@ Input: the existing `v*` tags, the change (patch, minor, major) and alpha or not
 
 | File | When | Does |
 | --- | --- | --- |
-| `.github/workflows/checks.yml` | called by the two below | `./gradlew check` and `:web:e2eTest` (Docker on the runner), with the version to build; for a release also uploads the tested jar and the release files |
+| `.github/workflows/checks.yml` | called by the two below | job `check`: `./gradlew check --continue` in a `debian:trixie` container with libvips 8.16 (Ubuntu 24.04's 8.15 does not refuse damaged JPEGs; the image has 8.18), Testcontainers through the runner's Docker socket. Job `e2e`: `:web:e2eTest` on the runner against the image; for a release it also uploads the tested jar and the release files |
 | `.github/workflows/ci.yml` | every pull request, every push to `master` | `checks.yml` with version `dev` |
 | `.github/workflows/release.yml` | by hand: Actions › Release › Run workflow | the release, below |
 | `.github/release.yml` | release notes | groups merged pull requests by label: `feature` → New, `fix` → Fixed, others → Other changes; `skip-release-notes` leaves one out |
@@ -57,7 +57,7 @@ same commit (`github.sha`).
 | Job | Permissions | Does |
 | --- | --- | --- |
 | `version` | `contents: read` | refuses other branches, reads the `v*` tags, runs `next_version.py` |
-| `checks` | `contents: read` | `checks.yml` with the release version, uploads `magnest.jar`, `compose.yaml`, `.env.example`, `magnest-api.yaml` (`:app:releaseFiles`) |
+| `checks` | `contents: read` | `checks.yml` with the release version (both jobs must pass), uploads `magnest.jar`, `compose.yaml`, `.env.example`, `magnest-api.yaml` (`:app:releaseFiles`) |
 | `image` | `contents: read`, `packages: write`, `id-token: write`, `attestations: write` | builds the tested jar into the image for `linux/amd64` and `linux/arm64` (QEMU), pushes it **by digest only, without a tag**, starts it on both platforms with a throwaway PostgreSQL (`scripts/release/smoke-test.sh`: healthy, right `serverVersion`), adds the build attestation when the repository is public |
 | `release` | `contents: write`, `packages: write` | 1. draft release with notes (`scripts/release/release-notes.sh` + notes generated from merged pull requests since the previous tag) and the three files; alphas are pre-releases. 2. image tag `X.Y.Z…` on the digest. 3. publish the draft, which creates the git tag. 4. stable only: image tag `latest` |
 | `cleanup` | `contents: write` | after a failure: deletes the draft, never a published release |

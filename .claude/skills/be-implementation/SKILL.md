@@ -105,7 +105,10 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
 - **Native libraries** (libvips via vips-ffm in storage): `--enable-native-access=ALL-UNNAMED` on every JVM (tests,
   bootRun, Docker ENTRYPOINT, `magnest-admin`); load once on start and fail with a `FailureAnalyzer` if missing; native
   calls run on a fixed pool of platform threads, not on virtual threads. Licences of every native package go to
-  `docker/docs/third-party-licences.md`.
+  `docker/docs/third-party-licences.md`. Three libvips versions must work: Homebrew's on a Mac, Alpine's in the image (8.18)
+  and Debian 13's on CI (8.16, the `check` job's container in `.github/workflows/checks.yml`). Ubuntu 24.04's 8.15 is
+  too old: it does not refuse damaged JPEGs (`fail_on`). Use no operation or option newer than 8.16 without raising
+  the CI container.
 - **jOOQ free edition**: `QUALIFY` and other SQL transformations need a commercial licence and fail at run time. "Top
   n per group" is a `LATERAL` subquery (`crossJoin(lateral(select….asTable("x")))`, read the columns with
   `x.field(COLUMN)`), as in content's `JooqCollectionRepository.newestImages`.
