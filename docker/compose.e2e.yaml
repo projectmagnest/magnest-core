@@ -1,4 +1,4 @@
-# Overrides for E2E tests (:web:e2eTest). Gradle sets MAGNEST_IMAGE=projectmagnest/magnest:dev,
+# Overrides for E2E tests (:web:e2eTest). Gradle sets MAGNEST_VERSION=dev (image ghcr.io/projectmagnest/magnest:dev),
 # MAGNEST_INSTALLATION_TYPE=home and MAGNEST_PORT=18080. The database lives in memory only.
 services:
   postgres:

@@ -1,0 +1,19 @@
+# Checks every pull request and every change to master, the same way as a release does, so that a release rarely
+# fails (PRD architecture/releases.md). See docker/docs/releasing.md.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml

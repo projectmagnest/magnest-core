@@ -6,7 +6,7 @@
 web/src
 ├── main.tsx               entry: global styles, i18n, <App/>
 ├── app/                   App (providers), router, query client, app-wide pages (not found), shell/ (side menu)
-├── features/<feature>/    one folder per feature: first-start, signing-in, user-management, library, collections, item-view, saving-images, trash, server-info, ...
+├── features/<feature>/    one folder per feature: first-start, signing-in, user-management, library, collections, item-view, saving-images, trash, server-info, updates, ...
 │   ├── index.ts           public surface: the only file other code imports
 │   ├── <Name>Page.tsx     pages (routes)
 │   ├── components/        components used only by this feature (optional)
@@ -116,6 +116,7 @@ web/src
 | `/admin/users` | Tabs Users and Deleted; users with roles, status, last use, storage; search, loads in parts; actions panel (Admin role, reset link, second factor off, disable/enable, delete), last-admin dialog; deleted accounts with Restore; Invite someone (CORE-USER-1, 4 to 10). In the app shell, inside `RequireAdmin`. | `user-management` |
 | `/admin/invitations` | Open invitations, create (link dialog), cancel; loads in parts (CORE-USER-1, 3). In the app shell, inside `RequireAdmin` (a Member gets "not found"). | `user-management` |
 | `/admin/images` | "Always compress images" (acts at once) and the size and quality new accounts start with (CORE-IMG-15, 16). In the app shell, inside `RequireAdmin`. | `saving-images` |
+| `/admin/updates` | The server's version (badge Alpha or Development build), API version, alpha note, how to update by hand and the link to all releases (CORE-REL-2, 3). Reads the public server info. In the app shell, inside `RequireAdmin`. Gets the update check in 0.1.0-alpha.2 (CORE-UPD). | `updates` |
 | `/notice` | Shown once after signing in when the account was changed (password reset, second factor turned off). `RequireSignedIn` sends signed-in users with open notices here first. Outside the app shell. | `signing-in` |
 | `*` | Not found | `app` |
 

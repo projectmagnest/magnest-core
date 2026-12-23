@@ -41,9 +41,9 @@ This repository documents how they are built.
 
 | Module | Documentation |
 | --- | --- |
-| `app`: the runnable server | [app](app/index.md), [configuration](app/configuration.md), [admin command](app/admin-command.md) |
+| `app`: the runnable server | [app](app/index.md), [configuration](app/configuration.md), [admin command](app/admin-command.md), [database updates](app/database-updates.md) |
 | `web`: React web app | [web](web/index.md), [structure](web/structure.md), [UI kit](web/ui-kit.md), [testing](web/testing.md) |
-| Docker image and Compose | [docker](docker/index.md) |
+| Docker image and Compose | [docker](docker/index.md) (installing a release, updating by hand), [releasing](docker/releasing.md) |
 
 ## Writing documentation
 

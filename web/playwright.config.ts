@@ -31,13 +31,13 @@ export default defineConfig({
     },
     {
       name: 'desktop',
-      testMatch: /after-setup\.spec\.ts/,
+      testMatch: /(after-setup|updates)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['first-start'],
     },
     {
       name: 'phone',
-      testMatch: /after-setup\.spec\.ts/,
+      testMatch: /(after-setup|updates)\.spec\.ts/,
       use: { ...devices['Pixel 7'] },
       dependencies: ['first-start'],
     },

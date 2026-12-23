@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.config.YamlMapFactoryBean
 import org.springframework.core.io.FileSystemResource
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -49,11 +50,25 @@ class DockerComposeTest {
 
     @Test
     @Tag("CORE-START-2")
-    fun `only the installation type is required, and Compose explains a missing one`() {
+    fun `of the settings only the installation type is required, and Compose explains a missing one`() {
         val environment = service("magnest")["environment"] as Map<*, *>
         val required = environment.values.map(Any?::toString).filter { ":?" in it }
 
         required.size shouldBe 1
         required.single() shouldContain "MAGNEST_INSTALLATION_TYPE:?Add MAGNEST_INSTALLATION_TYPE=home"
+    }
+
+    @Test
+    @Tag("CORE-REL-1")
+    fun `the image comes from GHCR with the exact version from the settings file, and a missing one is explained`() {
+        service("magnest")["image"] shouldBe
+            "ghcr.io/projectmagnest/magnest:\${MAGNEST_VERSION:?Add MAGNEST_VERSION=dev to .env next to compose.yaml}"
+    }
+
+    @Test
+    @Tag("CORE-REL-1")
+    fun `the settings file holds the version as one line`() {
+        Files.readAllLines(Path.of("../docker/.env.example")).filter { it.startsWith("MAGNEST_VERSION") } shouldBe
+            listOf("MAGNEST_VERSION=dev")
     }
 }

@@ -3,6 +3,7 @@ import { ProtectAccountPage, SetupGate, SetupPage } from '@/features/first-start
 import { CollectionPage, CollectionsPage, UnsortedPage } from '@/features/collections';
 import { ItemPage } from '@/features/item-view';
 import { ADMIN_IMAGES_PATH, AdminImagesPage, IMAGE_SETTINGS_PATH, ImageSettingsPage } from '@/features/saving-images';
+import { ADMIN_UPDATES_PATH, AdminUpdatesPage } from '@/features/updates';
 import { TRASH_ITEM_PATH, TRASH_PATH, TrashItemPage, TrashPage } from '@/features/trash';
 import {
   COLLECTION_PATH,
@@ -88,6 +89,7 @@ export const routes = [
                   { path: ADMIN_USERS_PATH, element: <AdminUsersPage /> },
                   { path: ADMIN_INVITATIONS_PATH, element: <AdminInvitationsPage /> },
                   { path: ADMIN_IMAGES_PATH, element: <AdminImagesPage /> },
+                  { path: ADMIN_UPDATES_PATH, element: <AdminUpdatesPage /> },
                 ],
               },
             ],

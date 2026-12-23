@@ -101,7 +101,8 @@ val compose =
 
 val e2eEnvironment =
     mapOf(
-        "MAGNEST_IMAGE" to "projectmagnest/magnest:dev",
+        // The image :app:dockerImage builds: ghcr.io/projectmagnest/magnest:<version>.
+        "MAGNEST_VERSION" to providers.gradleProperty("magnest.version").getOrElse("dev"),
         "MAGNEST_INSTALLATION_TYPE" to "home",
         "MAGNEST_PORT" to "18080",
     )
@@ -120,8 +121,14 @@ val e2eDown = tasks.register<Exec>("e2eDown") {
     environment("PATH", dockerSearchPath())
     commandLine(compose + listOf("down", "-v"))
 }
+// On a fresh Linux machine (CI) the browser also needs system libraries: -Pplaywright.with-deps=true.
+val playwrightWithDeps = providers.gradleProperty("playwright.with-deps").map { it.toBoolean() }.getOrElse(false)
 val playwrightInstall =
-    registerPnpm("playwrightInstall", listOf("exec", "playwright", "install", "chromium")) {
+    registerPnpm(
+        "playwrightInstall",
+        listOf("exec", "playwright", "install") + (if (playwrightWithDeps) listOf("--with-deps") else emptyList()) +
+            "chromium",
+    ) {
         outputs.upToDateWhen { false }
     }
 registerPnpm("e2eTest", listOf("exec", "playwright", "test")) {

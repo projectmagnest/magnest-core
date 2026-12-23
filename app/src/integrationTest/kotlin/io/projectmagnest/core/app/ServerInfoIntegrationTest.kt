@@ -4,6 +4,7 @@ import com.atlassian.oai.validator.OpenApiInteractionValidator
 import com.atlassian.oai.validator.model.Request
 import com.atlassian.oai.validator.model.SimpleResponse
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.projectmagnest.core.testing.PostgresTestcontainerConfiguration
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -53,6 +54,19 @@ class ServerInfoIntegrationTest(
             )
         report.messages shouldBe emptyList()
         response.body!!.contains("\"installationType\":\"public\"") shouldBe true
+    }
+
+    @Test
+    @Tag("CORE-REL-2")
+    fun `server info names the version the server was built with`() {
+        val body =
+            client
+                .get()
+                .uri("/api/v1/server/info")
+                .retrieve()
+                .body(String::class.java)!!
+
+        body shouldContain "\"serverVersion\":\"${System.getProperty("magnest.built-version")}\""
     }
 
     @Test

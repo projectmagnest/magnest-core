@@ -20,7 +20,9 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
 3. **Migration** (if data changes): new file in `<context>-impl/src/main/resources/db/migration/<context>/`,
    `V<yyyyMMddHHmm>__<context>_<what>.sql`, schema-qualified names, no cross-schema foreign keys. Use `TIMESTAMPTZ`,
    `UUID` ids, `JSONB` only for document-like data (media metadata, canvas layout). Run
-   `./gradlew :modules:<context>:<context>-impl:generateJooq` (Docker must run).
+   `./gradlew :modules:<context>:<context>-impl:generateJooq` (Docker must run). All pending migrations of a start run
+   in one transaction (`app/docs/database-updates.md`): never use statements that cannot run in a transaction
+   (`CREATE INDEX CONCURRENTLY`, `VACUUM`), and never edit a migration that a release may have applied.
 4. **Domain**: value objects and entities with their rules and invariants, in plain Kotlin. Business errors are
    subclasses of `NotFoundException` / `ConflictException` / `RuleViolationException` / `ForbiddenException` /
    `TooManyAttemptsException` (429, with `retryAfter`) / `ServerFaultException` (500: the server's own state stops it

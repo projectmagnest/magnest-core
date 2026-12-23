@@ -1,10 +1,13 @@
 # The one official way to run Magnest (architecture/installation.md in the PRD):
 # two containers, Magnest and PostgreSQL. Settings go into .env next to this file (see .env.example).
+# Every release attaches this file and .env.example with its version filled in (docker/docs/releasing.md).
 name: magnest
 
 services:
   magnest:
-    image: ${MAGNEST_IMAGE:-projectmagnest/magnest:latest}
+    # The exact version from .env (CORE-REL-1): nothing changes until the admin sets a new one. Updating by hand:
+    # set the new MAGNEST_VERSION, then docker compose pull && docker compose up -d (CORE-REL-3).
+    image: ghcr.io/projectmagnest/magnest:${MAGNEST_VERSION:?Add MAGNEST_VERSION=dev to .env next to compose.yaml}
     restart: unless-stopped
     depends_on:
       postgres:

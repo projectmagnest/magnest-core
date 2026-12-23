@@ -2,7 +2,8 @@
 
 [Back to app](index.md)
 
-All settings have a safe default except the installation type
+All settings have a safe default except the installation type (and, for Docker Compose, `MAGNEST_VERSION`, which names
+the image to run: see [docker](../../docker/docs/index.md#installing-a-release))
 ([PRD: settings](https://github.com/projectmagnest/magnest-prd/blob/main/architecture/installation.md#settings)).
 In Docker they come from `docker/.env` (see `docker/.env.example`).
 

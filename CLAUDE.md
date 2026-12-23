@@ -22,9 +22,12 @@ REST, React 19 + TypeScript + Vite in `web/`. Gradle with convention plugins in 
 ./gradlew check                 # format check, detekt, all tests except E2E, coverage, API compatibility (Docker must run)
 ./gradlew spotlessApply         # format Kotlin
 ./gradlew :web:e2eTest          # Playwright against the Docker image
-./gradlew :app:dockerImage      # image projectmagnest/magnest:dev
+./gradlew :app:dockerImage      # image ghcr.io/projectmagnest/magnest:dev (this machine only)
 ./gradlew :app:localDbUp :app:bootRun -Pmagnest.profiles=local   # local server on :8080, see app/docs/running-locally.md
 ```
+
+Versions come from releases only (`-Pmagnest.version`, default `dev`); releases are made by the GitHub "Release"
+workflow, never by hand: see `docker/docs/releasing.md`.
 
 ## Hard rules
 
