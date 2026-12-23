@@ -1,0 +1,3 @@
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+io.projectmagnest.core.app.database.DatabaseNewerThanServerFailureAnalyzer,\
+io.projectmagnest.core.app.database.DatabaseUpdateFailedFailureAnalyzer

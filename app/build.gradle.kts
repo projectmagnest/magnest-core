@@ -8,7 +8,14 @@ plugins {
     id("magnest.spring-app")
 }
 
-version = "0.1.0-SNAPSHOT"
+// The version comes from the release, never from this file (PRD architecture/releases.md): the Release workflow
+// passes -Pmagnest.version=0.1.0-alpha.1; every other build is "dev". See docker/docs/releasing.md.
+version =
+    providers.gradleProperty("magnest.version").getOrElse("dev").also {
+        require(it == "dev" || Regex("""\d+\.\d+\.\d+(-alpha\.[1-9]\d*)?""").matches(it)) {
+            "magnest.version must be dev or a release version such as 0.1.0 or 0.1.0-alpha.1, not '$it'"
+        }
+    }
 
 val contexts = listOf("setup", "users", "auth", "content", "canvas", "sharing", "storage")
 
@@ -28,6 +35,8 @@ dependencies {
 
     testImplementation(project(":platform:architecture-rules"))
     testImplementation(libs.spring.boot.starter.test)
+    // DatabaseUpdateIntegrationTest runs Flyway itself on test migrations.
+    "integrationTestImplementation"(libs.flyway.core)
 }
 
 tasks.processResources {
@@ -38,14 +47,71 @@ tasks.bootJar {
     archiveFileName = "magnest.jar"
 }
 
-// Docker image for local runs and E2E tests: projectmagnest/magnest:dev. See docker/README.md.
+// The integration tests check that the server reports the version it was built with (CORE-REL-2).
+tasks.named<Test>("integrationTest") {
+    val builtVersion = project.version.toString()
+    inputs.property("magnest.version", builtVersion)
+    systemProperty("magnest.built-version", builtVersion)
+}
+
+// Docker image for local runs and E2E tests: ghcr.io/projectmagnest/magnest:<version> (dev unless -Pmagnest.version is
+// given), for this machine's processor only. Published images are built by the Release workflow. See docker/docs.
+val imageName = "ghcr.io/projectmagnest/magnest"
+val imageBuildArgs =
+    listOf("--build-arg", "MAGNEST_VERSION=$version", "-f", "docker/Dockerfile")
+
 tasks.register<Exec>("dockerImage") {
     group = "build"
-    description = "Builds the Docker image projectmagnest/magnest:dev from the boot jar."
+    description = "Builds the Docker image $imageName:$version from the boot jar."
     dependsOn(tasks.bootJar)
     workingDir = rootDir
     environment("PATH", dockerSearchPath())
-    commandLine(dockerExecutable(), "build", "-f", "docker/Dockerfile", "-t", "projectmagnest/magnest:dev", ".")
+    commandLine(listOf(dockerExecutable(), "build") + imageBuildArgs + listOf("-t", "$imageName:$version", "."))
+}
+
+// Checks that the image builds for both kinds of processors, as the Release workflow does (needs buildx with QEMU,
+// as in Docker Desktop). Keeps the result in the build cache only.
+tasks.register<Exec>("dockerImageMultiArch") {
+    group = "build"
+    description = "Builds the Docker image for linux/amd64 and linux/arm64 without loading or pushing it."
+    dependsOn(tasks.bootJar)
+    workingDir = rootDir
+    environment("PATH", dockerSearchPath())
+    commandLine(
+        listOf(dockerExecutable(), "buildx", "build", "--platform", "linux/amd64,linux/arm64") + imageBuildArgs + ".",
+    )
+}
+
+// Files attached to every release (CORE-REL-1): compose.yaml and .env.example with this version filled in, and the
+// API description. ./gradlew :app:releaseFiles -Pmagnest.version=0.1.0-alpha.1 -> app/build/release/. The Release
+// workflow runs it; the placeholder MAGNEST_VERSION=dev must appear exactly once in each file.
+tasks.register("releaseFiles") {
+    group = "release"
+    description = "Writes compose.yaml, .env.example and magnest-api.yaml for a release into build/release."
+    dependsOn(":api-spec:bundleOpenApi")
+    val releaseVersion = version.toString()
+    val docker = rootProject.layout.projectDirectory.dir("docker")
+    val api = rootProject.layout.projectDirectory.file("api-spec/build/openapi/magnest-api.yaml")
+    val out = layout.buildDirectory.dir("release")
+    inputs.property("version", releaseVersion)
+    inputs.files(docker.file("compose.yaml"), docker.file(".env.example"))
+    outputs.dir(out)
+    doLast {
+        require(releaseVersion != "dev") { "Pass the release version: -Pmagnest.version=0.1.0-alpha.1" }
+        val target =
+            out
+                .get()
+                .asFile
+                .apply { deleteRecursively() }
+                .apply { mkdirs() }
+        listOf("compose.yaml", ".env.example").forEach { name ->
+            val text = docker.file(name).asFile.readText()
+            val placeholder = "MAGNEST_VERSION=dev"
+            require(text.split(placeholder).size == 2) { "docker/$name must contain $placeholder exactly once" }
+            target.resolve(name).writeText(text.replace(placeholder, "MAGNEST_VERSION=$releaseVersion"))
+        }
+        api.asFile.copyTo(target.resolve("magnest-api.yaml"))
+    }
 }
 
 // --- Running locally (see app/docs/running-locally.md) ----------------------------------------------

@@ -20,7 +20,9 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
 3. **Migration** (if data changes): new file in `<context>-impl/src/main/resources/db/migration/<context>/`,
    `V<yyyyMMddHHmm>__<context>_<what>.sql`, schema-qualified names, no cross-schema foreign keys. Use `TIMESTAMPTZ`,
    `UUID` ids, `JSONB` only for document-like data (media metadata, canvas layout). Run
-   `./gradlew :modules:<context>:<context>-impl:generateJooq` (Docker must run).
+   `./gradlew :modules:<context>:<context>-impl:generateJooq` (Docker must run). All pending migrations of a start run
+   in one transaction (`app/docs/database-updates.md`): never use statements that cannot run in a transaction
+   (`CREATE INDEX CONCURRENTLY`, `VACUUM`), and never edit a migration that a release may have applied.
 4. **Domain**: value objects and entities with their rules and invariants, in plain Kotlin. Business errors are
    subclasses of `NotFoundException` / `ConflictException` / `RuleViolationException` / `ForbiddenException` /
    `TooManyAttemptsException` (429, with `retryAfter`) / `ServerFaultException` (500: the server's own state stops it
@@ -103,7 +105,10 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
 - **Native libraries** (libvips via vips-ffm in storage): `--enable-native-access=ALL-UNNAMED` on every JVM (tests,
   bootRun, Docker ENTRYPOINT, `magnest-admin`); load once on start and fail with a `FailureAnalyzer` if missing; native
   calls run on a fixed pool of platform threads, not on virtual threads. Licences of every native package go to
-  `docker/docs/third-party-licences.md`.
+  `docker/docs/third-party-licences.md`. Three libvips versions must work: Homebrew's on a Mac, Alpine's in the image (8.18)
+  and Debian 13's on CI (8.16, the `check` job's container in `.github/workflows/checks.yml`). Ubuntu 24.04's 8.15 is
+  too old: it does not refuse damaged JPEGs (`fail_on`). Use no operation or option newer than 8.16 without raising
+  the CI container.
 - **jOOQ free edition**: `QUALIFY` and other SQL transformations need a commercial licence and fail at run time. "Top
   n per group" is a `LATERAL` subquery (`crossJoin(lateral(select….asTable("x")))`, read the columns with
   `x.field(COLUMN)`), as in content's `JooqCollectionRepository.newestImages`.

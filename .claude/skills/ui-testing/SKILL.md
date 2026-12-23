@@ -68,7 +68,7 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
   (`saving.spec.ts`).
 - A story that needs other server settings (disk thresholds) restarts the server container in the last stage:
   `${MAGNEST_E2E_COMPOSE} up -d --wait --force-recreate --no-deps magnest` with the settings in the environment
-  (`disk-space.spec.ts`), and puts the normal settings back in `afterAll`. Run it by hand with `MAGNEST_IMAGE`,
+  (`disk-space.spec.ts`), and puts the normal settings back in `afterAll`. Run it by hand with `MAGNEST_VERSION=dev`,
   `MAGNEST_INSTALLATION_TYPE=home`, `MAGNEST_PORT=18080` and `MAGNEST_E2E_COMPOSE` exported, as Gradle does.
 - Several requests at the same time failing with 403 points at the CSRF token changing between them (see auth's
   [web session](../../../modules/auth/docs/web-session.md#csrf)); log the answers with `page.on('response')`

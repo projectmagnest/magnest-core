@@ -7,23 +7,56 @@ Docker Compose is the one official way to run Magnest
 
 | File | Content |
 | --- | --- |
-| `docker/Dockerfile` | Image from the boot jar: Temurin 25 JRE on Alpine with the image library libvips (see [third-party licences](third-party-licences.md)), layered (dependencies change rarely), runs as user `magnest`, health check on `/actuator/health/liveness`. |
-| `docker/compose.yaml` | Magnest + PostgreSQL 18. The database is only on an internal network without published ports. Volumes for data, media and the database. |
+| `docker/Dockerfile` | Image from the boot jar for `linux/amd64` and `linux/arm64`: Temurin 25 JRE on Alpine with the image library libvips (see [third-party licences](third-party-licences.md)), layered (dependencies change rarely), runs as user `magnest`, health check on `/actuator/health/liveness`, OCI labels with version and commit. The extract stage runs on the build machine's platform. |
+| `docker/compose.yaml` | Magnest + PostgreSQL 18. The image is `ghcr.io/projectmagnest/magnest:${MAGNEST_VERSION}`; without that line in `.env` Compose refuses to start and says what to add. The database is only on an internal network without published ports. Volumes for data, media and the database. |
 | `docker/compose.e2e.yaml` | Overrides for E2E tests: database in memory. |
+| [releasing.md](releasing.md) | Versions, the CI and Release workflows, what a failed release leaves behind. |
 | `docker/magnest-admin` | Admin commands inside the container, e.g. `docker compose exec magnest magnest-admin reset-admin <username>`. See [admin command](../../app/docs/admin-command.md). |
 | `docker/compose.dev.yaml` | Local development only: PostgreSQL on `127.0.0.1:5433`, project `magnest-dev`. See [running locally](../../app/docs/running-locally.md). |
-| `docker/.env.example` | Settings for admins. Copy to `docker/.env` (ignored by git). |
+| `docker/.env.example` | Settings for admins: `MAGNEST_VERSION` and `MAGNEST_INSTALLATION_TYPE` are required. Copy to `docker/.env` (ignored by git). In the repository the version is the placeholder `dev`; a release attaches a copy with its version. |
 | `.dockerignore` | Only `app/build/libs/magnest.jar` and `docker/magnest-admin` enter the build context. |
 
-## Build and run
+## Installing a release
+
+CORE-REL-1. Each [release](https://github.com/projectmagnest/magnest-core/releases) has `compose.yaml` and
+`.env.example` attached, with its version filled in.
 
 ```bash
-./gradlew :app:dockerImage                       # builds projectmagnest/magnest:dev
-cp docker/.env.example docker/.env               # set MAGNEST_INSTALLATION_TYPE
-MAGNEST_IMAGE=projectmagnest/magnest:dev docker compose -f docker/compose.yaml up -d
+mkdir magnest && cd magnest
+# download compose.yaml and .env.example of the release into this folder, then:
+mv .env.example .env        # set MAGNEST_INSTALLATION_TYPE=home or public
+docker compose up -d
 ```
 
-Without `MAGNEST_INSTALLATION_TYPE`, Compose refuses to start and says what to add (CORE-START-2).
+The image `ghcr.io/projectmagnest/magnest:<version>` comes from the GitHub Container Registry without an account,
+for Intel and AMD (64-bit) and 64-bit ARM (Raspberry Pi 4 or 5). `.env` names the exact version
+(`MAGNEST_VERSION=0.1.0-alpha.1`); Docker never changes it by itself. Without `MAGNEST_VERSION` or
+`MAGNEST_INSTALLATION_TYPE`, Compose refuses to start and says what to add (CORE-START-2).
+
+## Updating by hand
+
+CORE-REL-3, also explained in Admin › Updates. In the folder with `compose.yaml`:
+
+```bash
+# set the new version in .env: MAGNEST_VERSION=0.1.0-alpha.2
+docker compose pull
+docker compose up -d
+```
+
+On its first start the new version updates the database by itself, all together or not at all; versions can be
+skipped. An older version refuses a database that a newer one changed. See
+[database updates](../../app/docs/database-updates.md). Going back is safe only with a backup (not built yet).
+
+## Build and run locally
+
+```bash
+./gradlew :app:dockerImage                       # builds ghcr.io/projectmagnest/magnest:dev for this machine
+cp docker/.env.example docker/.env               # MAGNEST_VERSION=dev, set MAGNEST_INSTALLATION_TYPE
+docker compose -f docker/compose.yaml up -d
+```
+
+`-Pmagnest.version=0.1.0-alpha.1` builds that version's tag instead. `./gradlew :app:dockerImageMultiArch` checks that
+the image builds for both platforms.
 
 On the first start the log says that setup is open; on a public server it also shows the one-time setup code
 (`docker compose logs magnest`). Behind a reverse proxy set `MAGNEST_TRUSTED_PROXIES` to the proxy's address or
@@ -57,4 +90,5 @@ high as Magnest's limit, for example:
 
 ## Not built yet
 
-Publishing images, the update command (with a backup first), the Proxmox script and backups. See the PRD.
+Updating from the web app (CORE-UPD, 0.1.0-alpha.2), the backup before an update, the Proxmox script and backups.
+See the PRD.

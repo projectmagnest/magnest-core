@@ -1,0 +1,248 @@
+# Makes a release of Magnest by hand: Actions > Release > Run workflow (PRD architecture/releases.md, CORE-REL-1..4).
+# Order: version -> checks -> image (pushed without a tag, smoke-tested per platform) -> release (draft, image tags,
+# publish, which creates the git tag last, then "latest" for stable versions). A failure before publishing leaves no
+# git tag and no public release; cleanup deletes the draft. What each failure leaves behind: docker/docs/releasing.md.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      change:
+        description: What changed
+        type: choice
+        options: [patch, minor, major]
+        required: true
+      alpha:
+        description: Alpha (an early version; images could be lost)
+        type: boolean
+        default: true
+      admin-notes:
+        description: What admins have to do (optional, goes into the release notes)
+        type: string
+        required: false
+
+permissions: {}
+
+# One release at a time; a second run waits instead of computing the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/projectmagnest/magnest
+
+jobs:
+  version:
+    name: Work out the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+      stable: ${{ steps.next.outputs.stable }}
+      previous-tag: ${{ steps.next.outputs.previous_tag }}
+    steps:
+      - name: Only master is released
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::Releases are made from master only, not from $GITHUB_REF."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Next version from the release tags
+        id: next
+        env:
+          CHANGE: ${{ inputs.change }}
+          ALPHA: ${{ inputs.alpha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref' \
+            | sed 's#^refs/tags/##' > tags.txt
+          python3 scripts/release/next_version.py --change "$CHANGE" --alpha "$ALPHA" < tags.txt >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+      - name: Summary
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: echo "Releasing Magnest $VERSION from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    name: Checks
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      release-files: true
+
+  image:
+    name: Image for amd64 and arm64
+    needs: [version, checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+      id-token: write # build attestation
+      attestations: write # build attestation
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tested jar
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-build
+          path: app/build
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and push without a tag
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            MAGNEST_VERSION=${{ needs.version.outputs.version }}
+            MAGNEST_REVISION=${{ github.sha }}
+          # Only the digest is pushed: no version tag points to it until the release job.
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          provenance: mode=max
+          sbom: true
+      - name: Smoke test on amd64
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: scripts/release/smoke-test.sh "$REF" linux/amd64 "$VERSION"
+      - name: Smoke test on arm64 (emulated)
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: scripts/release/smoke-test.sh "$REF" linux/arm64 "$VERSION"
+      - name: Build attestation
+        # Attestations need a public repository (or GitHub Enterprise Cloud).
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - name: No attestation while the repository is private
+        if: ${{ github.event.repository.private }}
+        run: echo "::notice::The repository is private, so the image has no build attestation."
+
+  release:
+    name: GitHub release
+    needs: [version, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # draft and publish the release, which creates the git tag
+      packages: write # tag the image
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
+      STABLE: ${{ needs.version.outputs.stable }}
+      PREVIOUS_TAG: ${{ needs.version.outputs.previous-tag }}
+      DIGEST: ${{ needs.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-build
+          path: app/build
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Every step below can run again ("Re-run failed jobs") with the same version.
+      - name: Is it published already?
+        id: state
+        run: |
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' 2> /dev/null | grep -qx false; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$TAG is published already; only the image tags are checked."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 1. Draft release with notes and files
+        if: steps.state.outputs.published == 'false'
+        env:
+          ADMIN_NOTES: ${{ inputs.admin-notes }}
+        run: |
+          # A draft from an earlier failed run is replaced.
+          gh release list --limit 100 --json tagName,isDraft --jq ".[] | select(.isDraft and .tagName == \"$TAG\") | .tagName" \
+            | while read -r _; do gh release delete "$TAG" --yes; done
+          previous=()
+          [ -n "$PREVIOUS_TAG" ] && previous=(-f previous_tag_name="$PREVIOUS_TAG")
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+            "${previous[@]}" --jq .body > generated.md
+          scripts/release/release-notes.sh "$VERSION" "$STABLE" app/build/release/magnest-api.yaml "$ADMIN_NOTES" \
+            generated.md > notes.md
+          flags=(--draft --target "$GITHUB_SHA" --title "Magnest $VERSION" --notes-file notes.md)
+          if [ "$STABLE" = "true" ]; then flags+=(--latest); else flags+=(--prerelease --latest=false); fi
+          gh release create "$TAG" "${flags[@]}" \
+            app/build/release/compose.yaml app/build/release/.env.example app/build/release/magnest-api.yaml
+
+      - name: 2. Image tag with the exact version
+        run: docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$DIGEST"
+
+      - name: 3. Publish the release (creates the git tag)
+        if: steps.state.outputs.published == 'false'
+        run: gh release edit "$TAG" --draft=false
+
+      - name: 4. Stable versions are also "latest"
+        if: needs.version.outputs.stable == 'true'
+        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+
+      - name: Summary
+        run: |
+          {
+            echo "Released [Magnest $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)"
+            echo "Image: \`$IMAGE:$VERSION\` ($DIGEST)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  cleanup:
+    name: Remove the draft of a failed release
+    needs: [version, release]
+    if: failure() && needs.version.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - name: Delete the draft, never a published release
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft \
+            --jq ".[] | select(.isDraft and .tagName == \"$TAG\") | .tagName" \
+            | while read -r _; do gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes; done
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2> /dev/null \
+            | grep -qx false; then
+            echo "::warning::$TAG is published, but a later step failed: re-run the failed jobs to finish it."
+          else
+            echo "::notice::No release $TAG was published. Untagged image digests may remain in GHCR; nothing uses them."
+          fi

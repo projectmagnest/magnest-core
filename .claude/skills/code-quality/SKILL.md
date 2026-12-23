@@ -30,7 +30,13 @@ Docker must run (jOOQ code generation). From the repository root:
 ./gradlew :api-spec:checkOpenApiCompatibility      # no breaking API changes vs. api-spec/baseline
 ./gradlew :web:webTypecheck :web:webLint           # TypeScript strict, ESLint, Prettier
 python3 scripts/check-doc-links.py                 # every relative Markdown link resolves (also via docs/ symlinks)
+# only when .github/ or scripts/release/ changed:
+docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest   # workflows (with shellcheck)
+python3 -m unittest discover -s scripts/release   # next-version rules (also part of ./gradlew check)
 ```
+
+Workflow rules for the review (`docker/docs/releasing.md`): `permissions: {}` at the top and the least per job, every
+action pinned to a commit SHA with its version in a comment, inputs only through `env`, `persist-credentials: false`.
 
 Fixes that are always fine: `./gradlew spotlessApply`, and `pnpm format` in `web/` (Gradle's Node on the PATH,
 see `web/docs/index.md`). Re-run the check afterwards. Everything else is fixed in the code itself.

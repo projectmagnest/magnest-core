@@ -16,9 +16,13 @@ The Magnest server and web app. Magnest is a self-hosted system for collecting, 
 ```bash
 ./gradlew check            # format, static analysis, all tests except E2E
 ./gradlew :web:e2eTest     # Playwright against the Docker image
-./gradlew :app:dockerImage # Docker image projectmagnest/magnest:dev
+./gradlew :app:dockerImage # Docker image ghcr.io/projectmagnest/magnest:dev
 ./gradlew spotlessApply    # format Kotlin code
 ```
+
+Installing a published version: download `compose.yaml` and `.env.example` from a
+[release](https://github.com/projectmagnest/magnest-core/releases), see [docker](docker/docs/index.md#installing-a-release).
+Making a release: [releasing](docker/docs/releasing.md).
 
 Running the server: [running locally](app/docs/running-locally.md) (IDE, Gradle, Docker for PostgreSQL),
 [app](app/docs/index.md) and [docker](docker/docs/index.md).

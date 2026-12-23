@@ -1,11 +1,22 @@
-# Magnest server image. Built from the boot jar: ./gradlew :app:dockerImage (see docker/README.md).
-# The jar already contains the web app.
-FROM eclipse-temurin:25-jre-alpine AS extract
+# Magnest server image, for linux/amd64 and linux/arm64. Built from the boot jar: ./gradlew :app:dockerImage locally,
+# the Release workflow for published versions (docker/docs/index.md, docker/docs/releasing.md). The jar already contains the
+# web app and does not depend on the processor, so it is built once and only this file runs per platform.
+# The extract stage runs on the build machine's own platform (no emulation), its output is the same everywhere.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jre-alpine AS extract
 WORKDIR /work
 COPY app/build/libs/magnest.jar magnest.jar
 RUN java -Djarmode=tools -jar magnest.jar extract --layers --launcher --destination extracted
 
 FROM eclipse-temurin:25-jre-alpine
+# Set by the build: the release version (dev locally) and the commit it was built from.
+ARG MAGNEST_VERSION=dev
+ARG MAGNEST_REVISION=unknown
+LABEL org.opencontainers.image.title="Magnest" \
+      org.opencontainers.image.description="Self-hosted system for collecting, organizing and sharing media" \
+      org.opencontainers.image.source="https://github.com/projectmagnest/magnest-core" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.version="${MAGNEST_VERSION}" \
+      org.opencontainers.image.revision="${MAGNEST_REVISION}"
 # Image library libvips with AVIF (libheif + dav1d) for saving images (CORE-IMG; docker/docs/third-party-licences.md).
 # HEIC is not supported (patents, PRD content model): libheif's HEVC decoder (libde265) is removed in the same layer,
 # so it is never part of the image, and the build fails if it is still there. The list of native packages and their

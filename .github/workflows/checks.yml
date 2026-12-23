@@ -1,0 +1,115 @@
+# All checks and tests, the same for every pull request, every change to master and every release
+# (PRD architecture/releases.md). Called by ci.yml and release.yml. See docker/docs/releasing.md.
+name: Checks
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to build with (dev, or the release version).
+        type: string
+        default: dev
+      release-files:
+        description: Also upload the tested jar and the release files as the artifact "release-build".
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # The server and the storage tests load libvips (CORE-IMG). Ubuntu 24.04 has 8.15, which does not refuse damaged
+    # JPEGs (fail_on); Debian 13 has 8.16 like the behaviour of the image (Alpine, 8.18). Testcontainers reaches the
+    # runner's Docker through the socket GitHub mounts into job containers.
+    container:
+      image: debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+    steps:
+      - name: Tools and the image library libvips
+        # As in the Docker image: AVIF through dav1d, no HEVC decoder (--no-install-recommends leaves out
+        # libheif-plugin-libde265). libatomic1 for the Node that Gradle downloads.
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates git python3 libatomic1 libvips42t64 libheif-plugin-dav1d
+          dpkg -s libvips42t64 | grep Version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # Only builds of master fill the cache; pull requests read it.
+          cache-read-only: ${{ github.ref != 'refs/heads/master' }}
+
+      - name: Check (format, static analysis, all tests but E2E, coverage, API compatibility)
+        # --continue: one failing suite does not hide the others.
+        run: ./gradlew check --continue -Pmagnest.version="$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-reports
+          retention-days: 14
+          path: "**/build/reports/"
+
+  e2e:
+    name: E2E
+    # On the runner itself: the tests start the Docker image with Compose and open it on localhost. The image brings
+    # its own libvips, so the runner needs none.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/master' }}
+
+      - name: E2E tests (Playwright against the Docker image)
+        run: ./gradlew :web:e2eTest -Pmagnest.version="$VERSION" -Pplaywright.with-deps=true
+        env:
+          VERSION: ${{ inputs.version }}
+          CI: "true"
+
+      - name: Release files
+        if: inputs.release-files
+        run: ./gradlew :app:bootJar :app:releaseFiles -Pmagnest.version="$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}
+
+      - name: Upload the tested jar and the release files
+        if: inputs.release-files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-build
+          include-hidden-files: true # .env.example
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            app/build/libs/magnest.jar
+            app/build/release/
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-reports
+          retention-days: 14
+          path: |
+            web/playwright-report/
+            web/test-results/

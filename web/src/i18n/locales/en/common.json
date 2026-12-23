@@ -140,7 +140,8 @@
     "users": "Users",
     "collections": "Collections",
     "trash": "Trash",
-    "images": "Images"
+    "images": "Images",
+    "updates": "Updates"
   },
   "security": {
     "title": "Security",
@@ -858,5 +859,21 @@
     "started_other": "Compressing {{count}} images in the background.",
     "summary": "{{compressed}} compressed, {{skipped}} skipped, {{size}} freed.",
     "summaryFailed": "{{compressed}} compressed, {{skipped}} skipped, {{failed}} failed, {{size}} freed."
+  },
+  "adminUpdates": {
+    "title": "Updates",
+    "description": "The version of Magnest on this server, and how to update it.",
+    "loadFailed": "The version could not be loaded. Reload the page to try again.",
+    "thisServer": "This server",
+    "version": "Magnest {{version}}",
+    "apiVersion": "API {{version}}",
+    "alpha": "Alpha",
+    "dev": "Development build",
+    "alphaNote": "This is an early version. Use it only with images you can afford to lose.",
+    "byHand": "Update by hand",
+    "byHandOpen": "Find the new version in the <releases>list of releases</releases>. On the server, open the folder with <file>compose.yaml</file> and set the new version in <file>.env</file>, where it now says:",
+    "byHandRestart": "Then download it and restart Magnest:",
+    "byHandDatabase": "Magnest updates its database on the first start.",
+    "allReleases": "All releases"
   }
 }

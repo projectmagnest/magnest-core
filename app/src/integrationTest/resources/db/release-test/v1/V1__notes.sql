@@ -1,0 +1,2 @@
+CREATE TABLE notes (id INT PRIMARY KEY, text TEXT NOT NULL);
+INSERT INTO notes VALUES (1, 'kept');

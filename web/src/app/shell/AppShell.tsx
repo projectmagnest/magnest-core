@@ -5,6 +5,7 @@ import { DEVICES_PATH, SECURITY_PATH, SIGN_IN_PATH, useSignedInUser, useSignOut 
 import { COLLECTIONS_PATH, CompressionRunNotices, LIBRARY_PATH } from '@/features/library';
 import { ADMIN_INVITATIONS_PATH, ADMIN_USERS_PATH, PROFILE_PATH } from '@/features/user-management';
 import { ADMIN_IMAGES_PATH, DiskSpaceBanner, IMAGE_SETTINGS_PATH, SavingProvider } from '@/features/saving-images';
+import { ADMIN_UPDATES_PATH } from '@/features/updates';
 import { Alert, Logo, ToastProvider } from '@/shared/ui';
 import { TRASH_PATH } from '@/features/trash';
 import { ChevronIcon, CollectionsIcon, LibraryIcon, MenuIcon, SignOutIcon, TrashIcon } from './icons';
@@ -119,6 +120,9 @@ export function AppShell() {
                 </NavLink>
                 <NavLink to={ADMIN_IMAGES_PATH} className={cls('subLink')} onClick={closeMenu}>
                   {t('shell.images')}
+                </NavLink>
+                <NavLink to={ADMIN_UPDATES_PATH} className={cls('subLink')} onClick={closeMenu}>
+                  {t('shell.updates')}
                 </NavLink>
               </div>
             </details>

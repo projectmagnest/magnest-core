@@ -1,0 +1,11 @@
+# Groups the generated release notes by pull request labels (CORE-REL-4, docker/docs/releasing.md).
+changelog:
+  exclude:
+    labels: [skip-release-notes]
+  categories:
+    - title: New
+      labels: [feature]
+    - title: Fixed
+      labels: [fix]
+    - title: Other changes
+      labels: ["*"]
