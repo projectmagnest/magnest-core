@@ -15,6 +15,26 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# A multi-platform reference (image@sha256 of the image list) is narrowed to this platform's own image: Docker's
+# classic image store keeps one image per reference, so the second platform's pull of the same reference fails with
+# "cannot overwrite digest".
+case "$image" in
+    *@sha256:*)
+        platform_digest=$(docker buildx imagetools inspect --raw "$image" | python3 -c '
+import json, sys
+os_name, arch = sys.argv[1].split("/")[:2]
+index = json.load(sys.stdin)
+found = [m["digest"] for m in index.get("manifests", [])
+         if m.get("platform", {}).get("os") == os_name and m.get("platform", {}).get("architecture") == arch]
+if not found:
+    sys.exit(f"no {sys.argv[1]} image in the list")
+print(found[0])
+' "$platform")
+        image="${image%@*}@$platform_digest"
+        echo "Testing $image ($platform)"
+        ;;
+esac
+
 docker network create "$name" > /dev/null
 docker run -d --name "$name-db" --network "$name" \
     -e POSTGRES_DB=magnest -e POSTGRES_USER=magnest -e POSTGRES_PASSWORD=magnest postgres:18-alpine > /dev/null
