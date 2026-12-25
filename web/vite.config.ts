@@ -27,6 +27,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // Above the 5 s that findBy… may wait (src/test/setup.ts), so a missing element fails with its own message.
+    testTimeout: 10_000,
     css: { modules: { classNameStrategy: 'non-scoped' } },
   },
 });

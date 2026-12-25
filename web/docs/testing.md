@@ -6,7 +6,8 @@ The overall strategy is in [test levels](../../platform/testing/docs/test-levels
 
 ## Vitest + Testing Library (`src/**/*.test.tsx`)
 
-- Tests live next to the code. Environment: jsdom. Setup: `src/test/setup.ts`.
+- Tests live next to the code. Environment: jsdom. Setup: `src/test/setup.ts`. `findBy…` and `waitFor` wait up to 5 s
+  (`asyncUtilTimeout`, slow CI runners), a test up to 10 s (`testTimeout` in `vite.config.ts`).
 - Render with `renderWithProviders(<Component/>, { route })` from `@/test/render`: a fresh QueryClient without
   retries and a MemoryRouter. For pages behind the setup gate and redirects, use `renderApp('/path')`: the real
   routes (`routes` from `app/router.tsx`) in a memory router.
