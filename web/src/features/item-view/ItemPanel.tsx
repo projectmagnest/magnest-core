@@ -121,7 +121,11 @@ export function ItemPanel({ item, onOverlay, onTrashed, onUndone }: ItemPanelPro
             {item.screenshot && (
               <>
                 {', '}
-                <Tag tone="warning">{t('itemView.screenshot')}</Tag>
+                <Tag tone="warning">
+                  {item.screenshotApp
+                    ? t('itemView.screenshotFrom', { app: item.screenshotApp })
+                    : t('itemView.screenshot')}
+                </Tag>
               </>
             )}
           </Fact>

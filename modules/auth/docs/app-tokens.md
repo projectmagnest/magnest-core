@@ -2,7 +2,7 @@
 
 [Back to auth](index.md)
 
-CORE-AUTH-7 (connect an app), with CORE-AUTH-8 (devices). Apps and browser extensions never see the password: the
+CORE-AUTH-7 (connect an app), CORE-AUTH-13 (the Android app), with CORE-AUTH-8 (devices). Apps and browser extensions never see the password: the
 user confirms on the web app's connect page, the app gets a one-time code at its own address and exchanges it for an
 access token (OAuth 2.0 authorization code flow with PKCE, RFC 6749 and 7636, as JSON endpoints under
 `/api/v1/auth`). The token goes in the `Authorization: Bearer` header; cookies are never used by apps.
@@ -10,7 +10,8 @@ access token (OAuth 2.0 authorization code flow with PKCE, RFC 6749 and 7636, as
 ## Flow
 
 1. The app opens `<server>/connect?response_type=code&client_id=…&redirect_uri=…&code_challenge=…&code_challenge_method=S256&scope=…&state=…&platform=chrome`
-   in the browser (the browser extension uses `chrome.identity.launchWebAuthFlow`).
+   in the browser (the browser extension uses `chrome.identity.launchWebAuthFlow`, the Android app a Custom Tab; see
+   [the clients](#clients)).
 2. The web app's connect page (`web`, `ConnectAppPage`, inside `RequireSignedIn`: signing in, the second factor and
    account notices come first, and the address is kept) calls `POST /api/v1/auth/connect/check`. The server answers
    which app asks (`appName`, `appKind`) and for what (`scopes`), or an error. A refused request is never sent back
@@ -30,10 +31,10 @@ access token (OAuth 2.0 authorization code flow with PKCE, RFC 6749 and 7636, as
 
 | Rule | Where |
 | --- | --- |
-| Known clients only: `magnest-browser-extension` (kind `extension`, platforms `chrome` → "Magnest for Chrome", `edge` → "Magnest for Edge"). Other ids: `auth.client-unknown`; other platforms: `auth.platform-unknown`. | `domain/AppClient` |
-| Redirect URI: `https://<32 letters a-p>.chromiumapp.org/…`, no user info, port or fragment, at most 512 characters. Any extension id is accepted: anyone may build an extension that asks, and the page that names the app and needs the user's click is the protection. Else `auth.redirect-uri-invalid`. | `AppClient.allowsRedirectUri` |
+| Known clients only, see [the clients](#clients). Other ids: `auth.client-unknown`; a platform the client does not have: `auth.platform-unknown`. | `domain/AppClient` |
+| Redirect URI: the client's own, see [the clients](#clients). Else `auth.redirect-uri-invalid`. | `AppClient.allowsRedirectUri` |
 | PKCE `S256` is required (43-character challenge, verifier 43 to 128 characters, compared in constant time); `plain` or none: `auth.pkce-required`. | `domain/Pkce` |
-| Scopes: `collections:read`, `images:write`; empty or unknown: `auth.scope-invalid`. Admin features cannot be asked for. | `auth-api` `AppScope`, `domain/ConnectRequest` |
+| Scopes: see [permissions](#permissions). Empty, unknown or not meant for this client (the extension asking for `library:read`): `auth.scope-invalid`. Admin features cannot be asked for. | `auth-api` `AppScope`, `AppClient.allowedScopes`, `domain/ConnectRequest` |
 | `state` at most 512, `scope` at most 200 characters, else `auth.connect-request-invalid`. | `ConnectRequest.parse` |
 | The code: 32 random bytes, only its SHA-256 stored, 60 seconds, once. Unknown, used, expired, another client, another redirect URI or a wrong verifier all answer `400 auth.code-invalid`. Each wrong exchange counts like a wrong password (`LoginKey.forAppCode()` per network address, `429 auth.too-many-attempts`). | `AuthorizationCode`, `CreateAppTokenUseCase` |
 | A code sent again also ends the token it gave (it may have been intercepted, RFC 6749 4.1.2). | `CreateAppTokenUseCase.redeem` |
@@ -42,26 +43,97 @@ access token (OAuth 2.0 authorization code flow with PKCE, RFC 6749 and 7636, as
 | The `Authorization` header wins: with it, the session cookie is not read, and a bad token is never replaced by the cookie. Any `Authorization` header (also another scheme) counts. | `BearerToken`, `WebSessionAuthenticationFilter` |
 | Apps get no cookies: no CSRF check and no `XSRF-TOKEN` cookie for requests with a token, the code exchange and the identity proof (`PublicEndpoint.cookieless`). | `CookielessCsrfTokenRepository`, `CsrfCookieFilter`, `SecurityConfiguration` |
 
+## Clients
+
+| Client id | Kind | Platforms → name on the page and in Devices | Redirect URI | May ask for |
+| --- | --- | --- | --- | --- |
+| `magnest-browser-extension` | `extension` | `chrome` → "Magnest for Chrome", `edge` → "Magnest for Edge" | `https://<32 letters a-p>.chromiumapp.org/…`, no user info, port or fragment, at most 512 characters. Any extension id is accepted: anyone may build an extension that asks, and the page that names the app and needs the user's click is the protection. | `collections:read`, `images:write` |
+| `magnest-android` (CORE-AUTH-13) | `app` | `android` → "Magnest for Android" | exactly `io.projectmagnest.android:/connected` (no other path, query or fragment) | `images:write`, `library:read`, `library:write` (and `collections:read`) |
+
+The Android app asks for `images:write library:read library:write`. Its connect address:
+
+```
+<server>/connect?response_type=code&client_id=magnest-android&platform=android
+  &redirect_uri=io.projectmagnest.android%3A%2Fconnected
+  &scope=images%3Awrite%20library%3Aread%20library%3Awrite
+  &code_challenge=<BASE64URL(SHA-256(verifier))>&code_challenge_method=S256&state=<random>
+```
+
+Then `POST /api/v1/auth/token` with the same `clientId` and `redirectUri` and the verifier. The permissions need API
+1.4.0 (`apiVersion` in `GET /api/v1/server/info` and in the token answer).
+
+### The Android app's return address
+
+Any Android app can declare the scheme `io.projectmagnest.android`, so the address alone proves nothing:
+
+| Attack | What protects |
+| --- | --- |
+| Another app catches the redirect of a real connect (Android shows a chooser or picks it) | PKCE: the code is useless without the verifier, which never leaves the real app. A wrong exchange answers `auth.code-invalid` and counts like a wrong password; the code lives 60 seconds and works once, and a second use also ends the token it gave. |
+| Another app starts its own connect as `magnest-android` | Only the user: the page needs them signed in on their own server, names "Magnest for Android", lists the permissions and always asks. The code goes nowhere but the fixed address, and the app must know the server's address. |
+
+What remains: a user tricked into confirming gives that app a token with the Android app's permissions: read, change
+and delete the user's own library, collections and trash, and save images (it could empty the trash). It never reaches
+admin features, the password, the second factor or Devices; it is listed in Devices as "Magnest for Android", can be
+signed out there, and ends after 90 days without use. A later hardening is a verified Android App Link
+(`https://` on a project domain with `assetlinks.json`), which Android hands only to the real app; it needs a domain
+the project owns and a PRD decision.
+
+## Permissions
+
+| Scope | The page says | Meant for |
+| --- | --- | --- |
+| `collections:read` | See your collections | extension (Android may ask) |
+| `images:write` | Save images to your library and create collections | extension, Android |
+| `library:read` | See your library, collections and trash | Android |
+| `library:write` | Edit, sort, compress and delete your images and collections, and empty your trash | Android |
+
+The page lists them in this order (`AppScope` entry order); texts in `web/src/i18n/locales/en/common.json`
+(`connect.scopes`).
+
 ## What a token may call
 
 Default deny. A request with a token may call only:
 
 - `PublicEndpoint`s,
 - endpoints a module declared with an `auth-api` `AppTokenEndpoint(pathPattern, method, scope)` bean, when the token
-  has that scope (`scope = null`: any token, for the token's own endpoints).
+  has that scope (`scope = null`: any token, for the token's own endpoints). A module that opens many declares one
+  `AppTokenEndpoints(listOf(…))` bean instead (content does); `SecurityConfiguration` collects both.
 
 Everything else answers `403 auth.scope-missing`, including the session, devices, second factor and password
 endpoints. `/api/v1/admin/**` is refused before anything else, even if a module declared an endpoint there and even
 for an admin's token; `MagnestPrincipal.isAdmin` is `false` for tokens. A new endpoint is therefore closed to apps
 until its module opens it (`AppTokenAuthorization`).
 
-Open today:
+Several declarations of one endpoint with different scopes mean that either scope opens it. The published API names
+the permission in each operation's description ("Apps: token permission …"); `:app` `AndroidAppIntegrationTest`
+fails when those lines and the declared beans differ, so the generated clients always know what a token needs.
 
-| Endpoint | Scope | Declared in |
+Open today (paths under `/api/v1`; auth's own in `AppTokenConfiguration`, the rest in content
+`ContentAppTokenEndpoints`):
+
+| Endpoint | Scope | Stories |
 | --- | --- | --- |
-| `GET`, `DELETE /api/v1/auth/token` | any token | auth `AppTokenConfiguration` |
-| `GET /api/v1/collection-names` | `collections:read` | content `ContentAppTokenEndpoints` |
-| `POST /api/v1/collections`, `POST /api/v1/images`, `GET /api/v1/images/limits`, `GET /api/v1/images/disk-space` | `images:write` | content `ContentAppTokenEndpoints` |
+| `GET`, `DELETE /auth/token` | any token | CORE-AUTH-7; MOB-CONN-1, 9, 10 |
+| `POST /images`; `GET /images/limits`, `/images/save-options`, `/images/disk-space` | `images:write` | EXT-IMG; MOB-IMG-1–3, 9; MOB-LIB-3 |
+| `POST /collections` | `images:write` or `library:write` | EXT-IMG-2; MOB-IMG-2; MOB-LIB-6, 9 |
+| `GET /collection-names` | `collections:read` or `library:read` | EXT-IMG-2; MOB-IMG-2; MOB-LIB-9 |
+| `GET /library/items`, `/library/unsorted/items`, `/library/counts` | `library:read` | MOB-LIB-2, 5, 7 |
+| `GET /collections`, `/collections/{id}`, `/collections/{id}/items` | `library:read` | MOB-LIB-5, 6 |
+| `GET /items/{id}`, `/items/{id}/file`, `/items/{id}/preview/{size}`, `/items/{id}/download` | `library:read` | MOB-LIB-7, 8, 10, 13; MOB-IMG-12 |
+| `POST /items/collection-count`, `/items/compression-estimate` (they only count) | `library:read` | MOB-LIB-4, 11 |
+| `GET /compression-runs`, `/compression-runs/{id}` | `library:read` | MOB-LIB-11 |
+| `GET /trash`, `/trash/items`, `/trash/collections`, `/trash/items/{id}`, `/trash/items/{id}/preview/{size}` | `library:read` | MOB-LIB-12 |
+| `PUT /items/{id}/details` | `library:write` | MOB-LIB-9 |
+| `POST /collections/{id}/items`, `/collections/{id}/items/removal` | `library:write` | MOB-LIB-4, 9 |
+| `PUT`, `DELETE /collections/{id}`; `POST /collections/{id}/restore` | `library:write` | MOB-LIB-6, 12 |
+| `POST /items/trash`, `/items/restore` | `library:write` | MOB-LIB-4, 12 |
+| `PUT /items/{id}/keep-original`; `POST /items/{id}/compression`, `/compression-runs`, `/compression-runs/{id}/seen` | `library:write` | MOB-LIB-11 |
+| `POST /trash/items/deletion`, `/trash/emptying`; `DELETE /trash/collections/{id}` | `library:write` | MOB-LIB-12 |
+
+Every content endpoint answers someone else's item or collection like one that does not exist (404), for tokens as
+for the web app; `AndroidAppIntegrationTest` checks it with the tokens of two members. Closed to every token:
+`/admin/**`, the session, Devices, password, second factor, connect, `/users/me/**` (the app reads `save-options`),
+`/updates/state` (during an update every client gets `503 updates.update-in-progress`), setup and join.
 
 ## Signing apps out
 
@@ -96,3 +168,9 @@ day ago.
 - An allow-list per endpoint (`AppTokenEndpoint`) rather than rules in the security configuration: the owning module
   decides, and forgetting a declaration closes an endpoint instead of opening it.
 - The connect check also refuses plain HTTP on a public server, so the page can explain it before the user confirms.
+- Each client has its own list of permissions (CORE-AUTH-13): the extension must never get the Android app's wider
+  ones, also by editing its connect address. A refused scope uses the existing `auth.scope-invalid`.
+- Two permissions for the Android app, read and change, as the PRD words it ("read and change the user's own library,
+  collections and trash"). Deleting forever is part of change, not a third permission.
+- The Android app's return address is a custom scheme, not an App Link: a self-hosted server has no domain the app
+  could verify. PKCE and the confirmation page are the protection ([above](#the-android-apps-return-address)).

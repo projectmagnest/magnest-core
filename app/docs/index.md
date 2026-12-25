@@ -31,5 +31,7 @@ the Docker image. It holds no business logic.
 
 ## Running locally
 
+To act as the Android app against a real server, see [the Android app's flow](android-app-flow.md).
+
 See [running locally](running-locally.md): PostgreSQL from `docker/compose.dev.yaml`, profiles `local` and
 `local-https`, Gradle tasks and IntelliJ run configurations.

@@ -75,6 +75,7 @@ class JooqItemRepository(
             .set(IMAGE_ITEM.ANIMATED, file.animated)
             .set(IMAGE_ITEM.ANIMATED_PREVIEW, file.animatedPreview)
             .set(IMAGE_ITEM.SCREENSHOT, image.screenshot)
+            .set(IMAGE_ITEM.SCREENSHOT_APP, image.screenshotApp)
             .set(IMAGE_ITEM.STORED_AS, compression.storedAs())
             .set(IMAGE_ITEM.COMPRESS_MAX_SIDE, compression?.maxSide)
             .set(IMAGE_ITEM.COMPRESS_QUALITY, compression?.quality)

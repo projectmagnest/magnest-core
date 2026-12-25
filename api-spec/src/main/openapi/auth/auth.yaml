@@ -419,7 +419,7 @@ paths:
 
         Error codes (400): `auth.client-unknown`, `auth.redirect-uri-invalid` (not allowed for this client),
         `auth.pkce-required` (no code challenge, or a method other than `S256`), `auth.scope-invalid` (empty or
-        unknown scope), `auth.platform-unknown`, `auth.connect-request-invalid` (a parameter is missing or too long).
+        unknown scope, or one this client may not ask for), `auth.platform-unknown`, `auth.connect-request-invalid` (a parameter is missing or too long).
       security: []
       requestBody:
         required: true
@@ -782,11 +782,13 @@ components:
       properties:
         clientId:
           type: string
-          description: The app, e.g. `magnest-browser-extension`.
+          description: The app, `magnest-browser-extension` or (since API 1.4.0) `magnest-android`.
           example: magnest-browser-extension
         redirectUri:
           type: string
-          description: Where the browser goes back to with the code, e.g. `https://<extension-id>.chromiumapp.org/`.
+          description: |
+            Where the browser goes back to with the code: `https://<extension-id>.chromiumapp.org/…` for the
+            extension, exactly `io.projectmagnest.android:/connected` for the Android app.
         codeChallenge:
           type: string
           description: Base64url SHA-256 of the app's code verifier (PKCE).
@@ -796,14 +798,19 @@ components:
           example: S256
         scope:
           type: string
-          description: Permissions, separated by spaces. `collections:read` and `images:write`.
+          description: |
+            Permissions, separated by spaces; see `AppScope`. The extension may ask for `collections:read` and
+            `images:write`; the Android app for `images:write`, `library:read` and `library:write` (and
+            `collections:read`).
           example: collections:read images:write
         state:
           type: string
           description: The app's own value, passed back unchanged. At most 512 characters.
         platform:
           type: string
-          description: Where the app runs, e.g. `chrome` or `edge`. Names the app on the page and in Devices.
+          description: |
+            Where the app runs: `chrome` or `edge` for the extension, `android` for the Android app. Names the app
+            on the page and in Devices.
           example: chrome
     ConnectRequestInfo:
       type: object
@@ -845,8 +852,12 @@ components:
       type: string
       description: |
         `collections:read`: see the user's collections. `images:write`: save images to the library, including
-        creating a collection from the save popup.
-      enum: ['collections:read', 'images:write']
+        creating a collection from the save popup. Since API 1.4.0 (CORE-AUTH-13), for the Android app:
+        `library:read`: see the user's own library, collections, images, their files and previews, and the trash;
+        `library:write`: change them: edit, sort into collections, compress, move to the trash, restore, delete
+        forever and empty the trash. Admin features, the password, the second factor and devices are never
+        available to any token. Clients ignore values they do not know.
+      enum: ['collections:read', 'images:write', 'library:read', 'library:write']
     AppTokenRequest:
       type: object
       required: [grantType, code, redirectUri, clientId, codeVerifier]

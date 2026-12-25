@@ -6,11 +6,13 @@ import io.projectmagnest.core.auth.adapter.inbound.rest.CsrfCookieFilter
 import io.projectmagnest.core.auth.adapter.inbound.rest.NewSessionCsrfFilter
 import io.projectmagnest.core.auth.adapter.inbound.rest.WebSessionAuthenticationFilter
 import io.projectmagnest.core.auth.api.AppTokenEndpoint
+import io.projectmagnest.core.auth.api.AppTokenEndpoints
 import io.projectmagnest.core.auth.api.HttpsRequirement
 import io.projectmagnest.core.auth.api.PublicEndpoint
 import io.projectmagnest.core.auth.application.usecase.AuthenticateAppTokenUseCase
 import io.projectmagnest.core.auth.application.usecase.AuthenticateWebSessionUseCase
 import io.projectmagnest.core.auth.domain.ScopeMissingException
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -77,6 +79,7 @@ class SecurityConfiguration {
         http: HttpSecurity,
         publicEndpoints: List<PublicEndpoint>,
         appEndpoints: List<AppTokenEndpoint>,
+        appEndpointGroups: ObjectProvider<AppTokenEndpoints>,
         authenticateWebSession: AuthenticateWebSessionUseCase,
         authenticateAppToken: AuthenticateAppTokenUseCase,
         httpsRequirement: HttpsRequirement,
@@ -98,7 +101,12 @@ class SecurityConfiguration {
                 // Apps and extensions: only what is open to them (CORE-AUTH-7).
                 auth
                     .requestMatchers(AndRequestMatcher(withToken, paths.matcher("/api/**")))
-                    .access(AppTokenAuthorization(publicEndpoints, appEndpoints))
+                    .access(
+                        AppTokenAuthorization(
+                            publicEndpoints,
+                            appEndpoints + appEndpointGroups.orderedStream().toList().flatMap { it.endpoints },
+                        ),
+                    )
                 publicEndpoints.forEach { endpoint ->
                     auth
                         .requestMatchers(

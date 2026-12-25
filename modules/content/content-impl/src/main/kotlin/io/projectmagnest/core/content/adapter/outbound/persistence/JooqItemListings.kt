@@ -128,7 +128,10 @@ class JooqItemListings(
         } ?: Neighbours.NONE
     }
 
-    /** Previous = the next newer one (the grid is newest first), next = the next older one. */
+    /**
+     * Previous = the next newer one (the grid is newest first), next = the next older one. The position is the number
+     * of newer images plus one (MOB-LIB-7), counted in the same query as the grid's size.
+     */
     private fun around(
         from: Table<*>,
         condition: Condition,
@@ -156,7 +159,13 @@ class JooqItemListings(
                 .orderBy(time.desc(), id.desc())
                 .limit(1)
                 .fetchOne(id)
-        return Neighbours(previous, next)
+        val (newer, total) =
+            dsl
+                .select(count().filterWhere(position.gt(currentTime, currentId)), count())
+                .from(from)
+                .where(condition)
+                .fetchSingle { it.value1().toLong() to it.value2().toLong() }
+        return Neighbours(previous, next, position = newer + 1, count = total)
     }
 
     private fun isInNoCollection(itemId: UUID): Boolean =

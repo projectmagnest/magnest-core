@@ -110,3 +110,71 @@ test('CORE-AUTH-7: a request for another address is refused and never followed',
   await expect(page.getByRole('heading', { name: 'This connection cannot be made' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Connect' })).toHaveCount(0);
 });
+
+// Connecting the Android app (CORE-AUTH-13). Its return address is its own scheme, which only the app can take on a
+// phone; here the code is read from the confirmation's answer instead.
+const ANDROID_REDIRECT_URI = 'io.projectmagnest.android:/connected';
+
+test('CORE-AUTH-13: connect the Android app, read the library with its token, then sign it out from Devices', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  const name = await newMember(page, baseURL ?? '', testInfo.project.name);
+  const { verifier, challenge } = pkce();
+  const query = new URLSearchParams({
+    response_type: 'code',
+    client_id: 'magnest-android',
+    redirect_uri: ANDROID_REDIRECT_URI,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    scope: 'images:write library:read library:write',
+    state: 'st-a',
+    platform: 'android',
+  });
+
+  await page.goto(`/connect?${query.toString()}`);
+  await expect(page.getByRole('heading', { name: 'Connect Magnest for Android?' })).toBeVisible();
+  await expect(page.getByText(`Signed in as ${name}`)).toBeVisible();
+  await expect(page.getByText('See your library, collections and trash')).toBeVisible();
+  await expect(
+    page.getByText('Edit, sort, compress and delete your images and collections, and empty your trash'),
+  ).toBeVisible();
+  await expect(page.getByText('Save images to your library and create collections')).toBeVisible();
+  const approved = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/connect'));
+  await page.getByRole('button', { name: 'Connect' }).click();
+  const { redirectUrl } = (await (await approved).json()) as { redirectUrl: string };
+  expect(redirectUrl).toMatch(/^io\.projectmagnest\.android:\/connected\?code=[^&]+&state=st-a$/);
+
+  // The app: no cookies, a token with the library permissions.
+  const app = await request.newContext({ baseURL: baseURL ?? '' });
+  const grant = await app.post('/api/v1/auth/token', {
+    data: {
+      grantType: 'authorization_code',
+      code: new URL(redirectUrl).searchParams.get('code'),
+      redirectUri: ANDROID_REDIRECT_URI,
+      clientId: 'magnest-android',
+      codeVerifier: verifier,
+    },
+  });
+  expect(grant.status()).toBe(201);
+  const { accessToken } = (await grant.json()) as { accessToken: string };
+  const auth = { Authorization: `Bearer ${accessToken}` };
+  const saved = await app.post('/api/v1/images?mode=original&screenshot=true&screenshotApp=Instagram', {
+    data: png(140, 100, [40, 120, 200]),
+    headers: { ...auth, 'Content-Type': 'application/octet-stream', 'Idempotency-Key': crypto.randomUUID() },
+  });
+  expect(saved.status()).toBe(201);
+  const { item } = (await saved.json()) as { item: { id: string } };
+  expect((await app.get('/api/v1/library/items', { headers: auth })).status()).toBe(200);
+  expect((await app.get(`/api/v1/items/${item.id}/preview/small`, { headers: auth })).status()).toBe(200);
+
+  // The user sees where the screenshot came from, and the connected app.
+  await page.goto(`/items/${item.id}?in=library`);
+  await expect(page.getByText('Screenshot from Instagram')).toBeVisible();
+  await page.goto('/settings/devices');
+  await expect(page.getByText('Magnest for Android')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out: Magnest for Android' }).click();
+  await expect(page.getByText('Magnest for Android')).toBeHidden();
+  expect((await app.get('/api/v1/library/items', { headers: auth })).status()).toBe(401);
+  await app.dispose();
+});

@@ -7,7 +7,7 @@ Stories: CORE-IMG-1 to 10 (server side). The popup, the upload panel and the dup
 
 ## One request per file
 
-`POST /api/v1/images?mode=original|compressed&collectionId=…&duplicates=hold|save&fileName=…&sourceUrl=…&screenshot=…`
+`POST /api/v1/images?mode=original|compressed&collectionId=…&duplicates=hold|save&fileName=…&sourceUrl=…&screenshot=…&screenshotApp=…`
 (header `Idempotency-Key` optional) with the file as the raw body (`application/octet-stream`), not multipart: Spring hands the body over unread (`InputStreamResource`, see
 the [template override](../../../api-spec/docs/index.md#what-the-build-does)), storage streams it to disk, hashing and
 counting while it reads. The web app sends three at a time with `XMLHttpRequest` for progress.
@@ -44,6 +44,7 @@ sends more:
 | --- | --- |
 | `sourceUrl` | The page the image was saved from, shown as a link in the item's details (CORE-ITEM-5). Only absolute `http` and `https` addresses with a host, at most 2048 characters; else `400 content.source-url-invalid` before anything is read. Stored as sent (`item.source_url`); the server never opens it. |
 | `screenshot` | `true` for a screenshot the extension took when it could not get the image itself (EXT-IMG-5). Stored in `image_item.screenshot`; the item's details show "Screenshot" next to the format (`ItemDetail.screenshot`). Nothing else changes. |
+| `screenshotApp` | With `screenshot=true`: the app the screenshot was taken in, as the Android app names it (MOB-IMG-4), such as `Instagram`. Control characters removed, trimmed, at most 100 characters (`content.screenshot-app-invalid`), empty is none, ignored without `screenshot`. Stored in `image_item.screenshot_app`; the details say "Screenshot from Instagram" (`ItemDetail.screenshotApp`). Since API 1.4.0. |
 | `Idempotency-Key` | A UUID per image, chosen by the client; anything else → `400 content.idempotency-key-invalid`. |
 
 ### Repeated requests
@@ -62,9 +63,14 @@ A duplicate held back (`200 duplicateOf`) and any error give the key up, so "Sav
 `duplicates=save`. Keys belong to one user. They are forgotten after 90 days by the hourly content job
 (`PurgeContentUseCase.forgetOldUploadKeys`), and with the account. Requests without the header behave as before.
 
-Code: `domain/Texts.kt` (`SourceUrl`, `IdempotencyKey`), `application/port/UploadRequestRepository`,
+A collection deleted while an image waited in a phone's queue (MOB-IMG-10): the upload answers `404
+content.collection-not-found` and keeps nothing under the key, so the app sends the same key again without
+`collectionId` (Unsorted) and tells the user. The server needs no option for it.
+
+Code: `domain/Texts.kt` (`SourceUrl`, `ScreenshotApp`, `IdempotencyKey`), `application/port/UploadRequestRepository`,
 `adapter/outbound/persistence/JooqUploadRequestRepository`, `UploadImageUseCase`. Tests: `UploadImageUseCaseTest`,
-`ExtensionUploadComponentTest`, `:app` `BrowserExtensionIntegrationTest`.
+`ExtensionUploadComponentTest`, `PhoneUploadComponentTest`, `:app` `BrowserExtensionIntegrationTest`,
+`AndroidAppIntegrationTest`.
 
 A reverse proxy in front of Magnest must let request bodies of 35 MB through (the largest image, CORE-IMG-4), for
 the web app and the extension alike.

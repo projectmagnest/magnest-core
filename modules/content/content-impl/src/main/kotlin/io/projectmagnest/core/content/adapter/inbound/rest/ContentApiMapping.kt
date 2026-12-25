@@ -101,7 +101,10 @@ internal fun ItemDetailResult.toApi() =
         fileName = image.fileName,
         sourceUrl = image.sourceUrl,
         screenshot = image.screenshot,
+        screenshotApp = image.screenshotApp,
         storage = image.toStorage(),
         previousId = neighbours.previous,
         nextId = neighbours.next,
+        position = neighbours.position,
+        count = neighbours.count,
     )

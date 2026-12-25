@@ -30,6 +30,7 @@ class ContentClient(
         sourceUrl: String? = null,
         screenshot: Boolean? = null,
         idempotencyKey: String? = null,
+        screenshotApp: String? = null,
     ): ResultActionsDsl =
         mockMvc.post("/api/v1/images") {
             with(signedInAs(user))
@@ -40,6 +41,7 @@ class ContentClient(
             fileName?.let { param("fileName", it) }
             sourceUrl?.let { param("sourceUrl", it) }
             screenshot?.let { param("screenshot", it.toString()) }
+            screenshotApp?.let { param("screenshotApp", it) }
             idempotencyKey?.let { header("Idempotency-Key", it) }
             contentType = MediaType.APPLICATION_OCTET_STREAM
             content = bytes.toByteArray()

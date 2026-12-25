@@ -60,6 +60,7 @@ class ImagesController(
         fileName: String?,
         sourceUrl: String?,
         screenshot: Boolean?,
+        screenshotApp: String?,
         idempotencyKey: String?,
     ): ResponseEntity<ImageUploadResult> {
         val result =
@@ -74,6 +75,7 @@ class ImagesController(
                         fileName = fileName,
                         sourceUrl = sourceUrl,
                         screenshot = screenshot == true,
+                        screenshotApp = screenshotApp,
                         idempotencyKey = idempotencyKey,
                     ),
                 )

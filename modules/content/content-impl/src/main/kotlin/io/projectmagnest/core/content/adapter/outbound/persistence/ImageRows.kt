@@ -32,6 +32,7 @@ internal val IMAGE_FIELDS: List<Field<*>> =
         IMAGE_ITEM.ANIMATED,
         IMAGE_ITEM.ANIMATED_PREVIEW,
         IMAGE_ITEM.SCREENSHOT,
+        IMAGE_ITEM.SCREENSHOT_APP,
         IMAGE_ITEM.STORED_AS,
         IMAGE_ITEM.COMPRESS_MAX_SIDE,
         IMAGE_ITEM.COMPRESS_QUALITY,
@@ -94,6 +95,7 @@ internal fun Record.toImage(
         savedAt = value(ITEM.CREATED_AT)!!.toInstant(),
         addedAt = if (withAddedAt) value(COLLECTION_ITEM.ADDED_AT)!!.toInstant() else null,
         screenshot = value(IMAGE_ITEM.SCREENSHOT)!!,
+        screenshotApp = value(IMAGE_ITEM.SCREENSHOT_APP),
         keepOriginal = value(IMAGE_ITEM.KEEP_ORIGINAL)!!,
     )
 }

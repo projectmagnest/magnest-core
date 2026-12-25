@@ -1,6 +1,8 @@
 # Endpoints owned by the content context: saving images (CORE-IMG-*), the library (CORE-LIB-*), collections
 # (CORE-COL-*), the item view (CORE-ITEM-*) and the trash (CORE-TRASH-*). Every operation needs a signed-in user and works on that user's own
 # content only: someone else's item or collection is answered exactly like one that does not exist (404).
+# Apps and extensions call an operation with their token only if its description names a token permission
+# ("Apps: token permission ..."); every other operation answers them 403 auth.scope-missing.
 openapi: 3.0.3
 info:
   title: Magnest API - content
@@ -37,6 +39,8 @@ paths:
         header `Idempotent-Replayed: true`), also when the item has been moved to the trash or deleted since
         (EXT-QUEUE-3). A `duplicateOf` answer and errors are not kept under the key, so "Save anyway" sends the same
         key again with `duplicates=save`.
+
+        Apps: token permission `images:write` (CORE-AUTH-7).
       parameters:
         - name: mode
           in: query
@@ -77,10 +81,20 @@ paths:
           in: query
           required: false
           description: |
-            True for a screenshot taken by the extension; its details say "Screenshot" (CORE-ITEM-5, EXT-IMG-5).
-            It changes nothing about how the image is saved. Since API 1.1.0.
+            True for a screenshot: taken by the extension (EXT-IMG-5) or shared from a phone (MOB-IMG-4); its
+            details say "Screenshot" (CORE-ITEM-5). It changes nothing about how the image is saved. Since API 1.1.0.
           schema:
             type: boolean
+        - name: screenshotApp
+          in: query
+          required: false
+          description: |
+            With `screenshot=true`: the name of the app that was on screen, such as `Instagram`; the details then
+            say "Screenshot from Instagram" (MOB-IMG-4). Trimmed, control characters removed, at most 100
+            characters, else `content.screenshot-app-invalid` (400); empty counts as left out. Ignored without
+            `screenshot=true`. Since API 1.4.0.
+          schema:
+            type: string
         - name: Idempotency-Key
           in: header
           required: false
@@ -119,6 +133,8 @@ paths:
       description: |
         The limits the admin set in the settings file (CORE-IMG-4), so that the save popup can name files that are
         too large before anything is uploaded (CORE-IMG-5). The server checks them again for every upload.
+
+        Apps: token permission `images:write` (CORE-AUTH-7).
       responses:
         '200':
           description: The limits as they are now.
@@ -138,6 +154,8 @@ paths:
         web app asks every minute and warns on every page: `low` is less than 10 GB or 10 % free (whichever is
         smaller), `full` less than 1 GB, and then uploads are refused with `storage.disk-full`. Only admins get the
         numbers. Measured on every request.
+
+        Apps: token permission `images:write` (CORE-AUTH-7).
       responses:
         '200':
           description: The state of the disk with the least room.
@@ -157,6 +175,8 @@ paths:
         (CORE-LIB-1). Sorted by the date it was saved, newest first, then by `id`. Loaded in parts, see
         [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
         Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -178,6 +198,8 @@ paths:
         Every image of the user that is in no collection (collections in the trash do not count), CORE-COL-8.
         Sorted like the library: date saved, newest first, then `id`. Loaded in parts.
         Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -195,7 +217,10 @@ paths:
       operationId: countLibrary
       tags: [library]
       summary: How many images the library and Unsorted hold
-      description: For the page titles of the library and Unsorted, and the Unsorted entry of the collections list.
+      description: |
+        For the page titles of the library and Unsorted, and the Unsorted entry of the collections list.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       responses:
         '200':
           description: The counts.
@@ -215,6 +240,8 @@ paths:
         popup of the browser extension, which searches it itself (EXT-IMG-2). Same order as `listCollections`: the
         newest addition first, an empty collection by the date it was created, then by `id`. Unsorted is not in
         it. Since API 1.1.0.
+
+        Apps: token permission `collections:read` (CORE-AUTH-7), or `library:read` since API 1.4.0 (CORE-AUTH-13).
       responses:
         '200':
           description: The names.
@@ -236,6 +263,8 @@ paths:
         an empty collection counts by the date it was created. Then by `id`. Unsorted is not in this list (see
         `countLibrary` and `listUnsorted`). Each entry has its number of images and up to six of its newest
         images. Loaded in parts. Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -259,6 +288,8 @@ paths:
         Error codes: `content.collection-name-invalid` (422: empty or too long),
         `content.collection-name-reserved` (422), `content.collection-name-taken` (409),
         `content.collection-description-invalid` (422: longer than 2000 characters).
+
+        Apps: token permission `images:write` (CORE-AUTH-7), or `library:write` since API 1.4.0 (CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -279,7 +310,10 @@ paths:
       operationId: getCollection
       tags: [collections]
       summary: One collection
-      description: 'For the page of a collection (CORE-COL-4). Error code: `content.collection-not-found` (404).'
+      description: |
+        For the page of a collection (CORE-COL-4). Error code: `content.collection-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       responses:
@@ -298,6 +332,8 @@ paths:
       description: |
         CORE-COL-5. The rules for names apply; changing only upper and lower case is possible. Error codes: those
         of `createCollection` and `content.collection-not-found` (404).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       requestBody:
@@ -322,6 +358,8 @@ paths:
       description: |
         CORE-COL-7. The images stay in the library and in their other collections. The collection disappears at
         once and is removed for good after 30 days. Error code: `content.collection-not-found` (404).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       responses:
@@ -338,6 +376,8 @@ paths:
         "Undo" after moving a collection to the trash (CORE-TRASH-1, CORE-COL-7): it is back with its images. If the
         user has meanwhile given its name to another collection, it gets the first free number, such as
         "Autumn palette 2". Error code: `content.collection-not-found` (404: not the user's or not in the trash).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       responses:
@@ -358,6 +398,8 @@ paths:
         CORE-COL-4: sorted by the date the image was added to the collection, newest first, then by `id`. Loaded in
         parts. Error codes: `content.collection-not-found` (404), `paging.limit-invalid`, `paging.cursor-invalid`
         (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
@@ -381,6 +423,8 @@ paths:
         removing it (CORE-COL-6); it cannot be in the future. At most 500 images at once. Error codes:
         `content.collection-not-found`, `content.item-not-found` (404: an image that is not the user's or is in the
         trash), `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       requestBody:
@@ -404,6 +448,8 @@ paths:
         collection appears in Unsorted. Answers when each image had been added, so that "Undo" can put it back
         with `addToCollection`. Images that are not in the collection are ignored. At most 500 at once.
         Error codes: `content.collection-not-found` (404), `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       requestBody:
@@ -429,9 +475,12 @@ paths:
       description: |
         The image with its details and collections (CORE-ITEM-1, 4, 5). With `in`, also the previous and the next
         image in that grid's order (CORE-ITEM-2): `library`, `unsorted`, or `collection` together with
-        `collectionId`. An image that does not exist, is in the trash or belongs to someone else is answered the
+        `collectionId`, and (since API 1.4.0) its `position` in that grid and the grid's `count`, for "12 of 48"
+        (MOB-LIB-7). An image that does not exist, is in the trash or belongs to someone else is answered the
         same way: `content.item-not-found` (404). `content.collection-not-found` (404) for an unknown
         `collectionId`.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
         - name: in
@@ -465,6 +514,8 @@ paths:
         CORE-ITEM-3. Both are optional: empty or only spaces means none. Title at most 200 characters,
         description at most 2000; spaces around them are removed. Error codes: `content.item-not-found` (404),
         `content.title-invalid`, `content.description-invalid` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
       requestBody:
@@ -491,6 +542,8 @@ paths:
         CORE-ITEM-7, CORE-LIB-3, 4. The images disappear from the library and all collections at once; they are
         removed for good after the days set on the server (30 by default, CORE-TRASH-6). Images that are not the user's or are already in the trash are ignored.
         At most 500 at once. Error code: `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -511,6 +564,8 @@ paths:
         "Undo" after moving images to the trash (CORE-TRASH-1): they are back in the library and in their collections,
         exactly where they were. Images that are not the user's or not in the trash are ignored. At most 500 at once.
         Error code: `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -532,6 +587,8 @@ paths:
         may be saved (CORE-IMG-16), the web app's last choice (CORE-IMG-3) and the room left on the disk
         (CORE-IMG-11, 12). Apps and extensions may call it with a token (`images:write`); they keep their own last
         choice. Since API 1.2.0.
+
+        Apps: token permission `images:write` (CORE-AUTH-7).
       responses:
         '200':
           description: The options.
@@ -549,6 +606,8 @@ paths:
       description: |
         "Keep original" (CORE-COMP-2): hides the suggestion for this image for good; "Compress" stays in its menu.
         `content.item-not-found` (404). Since API 1.2.0.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
       responses:
@@ -568,6 +627,8 @@ paths:
         hidden ("Keep original") and the answer is `content.compression-not-smaller` (409). Other error codes:
         `content.item-not-found` (404), `content.image-animated` (409), `content.image-already-compressed` (409),
         `storage.image-unreadable` (422). Since API 1.2.0.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
       responses:
@@ -588,6 +649,8 @@ paths:
         For the confirmations (CORE-COMP-3, 4): how many of the images are originals that would be compressed, how
         many are skipped, about how much space it frees, and the settings used. Images that are not the user's or are
         in the trash are not counted. At most 500 at once. Error code: `content.too-many-items` (422). Since API 1.2.0.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -614,6 +677,8 @@ paths:
         restart of the server. Already compressed and animated images, files that would not get smaller and images
         moved to the trash meanwhile are skipped. Images that are not the user's are ignored. At most 500 at once.
         Error code: `content.too-many-items` (422). Since API 1.2.0.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -636,6 +701,8 @@ paths:
       description: |
         So that the web app can show the summary at the end, also after the tab was closed (at most 20, newest
         first). Since API 1.2.0.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       responses:
         '200':
           description: The runs.
@@ -650,7 +717,10 @@ paths:
       operationId: getCompressionRun
       tags: [compression]
       summary: How a run is going
-      description: '`content.compression-run-not-found` (404), also for runs of other users. Since API 1.2.0.'
+      description: |
+        `content.compression-run-not-found` (404), also for runs of other users. Since API 1.2.0.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/RunIdPath'
       responses:
@@ -667,7 +737,10 @@ paths:
       operationId: markCompressionRunSeen
       tags: [compression]
       summary: The summary of a finished run was shown
-      description: '`content.compression-run-not-found` (404). Since API 1.2.0.'
+      description: |
+        `content.compression-run-not-found` (404). Since API 1.2.0.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/RunIdPath'
       responses:
@@ -683,6 +756,8 @@ paths:
       description: |
         For the question before moving selected images to the trash (CORE-LIB-4). Images that are not the user's
         are not counted. At most 500 at once. Error code: `content.too-many-items` (422).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -706,6 +781,8 @@ paths:
       description: |
         The file as it is stored, to show it large (CORE-ITEM-1). Never changes, so the browser may keep it
         (`Cache-Control: private, max-age=31536000, immutable`). Error code: `content.item-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
       responses:
@@ -728,6 +805,8 @@ paths:
         frame of an animated image (CORE-IMG-8). `animated`: a moving 400 px preview of an animated GIF or WebP
         (CORE-IMG-9; 404 for other images). Cached like the file. Error codes: `content.item-not-found`,
         `content.preview-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
         - name: size
@@ -755,6 +834,8 @@ paths:
         animated image, which is why the web app offers only `original` for those). Sent as an attachment named
         after the title, else the name it was uploaded with, else the date it was saved. Error code:
         `content.item-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
         - name: format
@@ -781,6 +862,8 @@ paths:
       description: |
         For the trash page (CORE-TRASH-2, 6): the days this server keeps things in the trash, and how many of the
         user's images and collections are in it.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       responses:
         '200':
           description: The summary.
@@ -799,6 +882,8 @@ paths:
         CORE-TRASH-2. Sorted by the time they were moved to the trash, newest first, then by `id`. Loaded in parts,
         see [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
         Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -819,6 +904,8 @@ paths:
       description: |
         CORE-TRASH-2. Sorted like the images. Loaded in parts. Error codes: `paging.limit-invalid`,
         `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -840,6 +927,8 @@ paths:
         CORE-TRASH-2: the image with the dates and the collections it will return to. It cannot be changed or
         downloaded while it is in the trash. An image that is not the user's or not in the trash:
         `content.item-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
       responses:
@@ -859,6 +948,8 @@ paths:
       description: |
         The same previews as `/api/v1/items/{itemId}/preview/{size}`, for images in the trash (CORE-TRASH-2). The
         file itself is not offered. Error codes: `content.item-not-found`, `content.preview-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
         - name: size
@@ -885,6 +976,8 @@ paths:
         CORE-TRASH-4. Only the user's images that are in the trash; others are ignored. Their files are removed
         unless another item still uses them. Works when the disk is full. At most 500 at once. Error code:
         `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -904,6 +997,8 @@ paths:
       description: |
         CORE-TRASH-4. Its images are never deleted. A collection that is not the user's or not in the trash:
         `content.collection-not-found` (404).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       responses:
@@ -916,7 +1011,10 @@ paths:
       operationId: emptyTrash
       tags: [trash]
       summary: Delete everything in the user's trash forever
-      description: CORE-TRASH-4. Images and collections. Works when the disk is full.
+      description: |
+        CORE-TRASH-4. Images and collections. Works when the disk is full.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       responses:
         '204':
           description: The trash is empty.
@@ -1341,7 +1439,11 @@ components:
           $ref: '#/components/schemas/GridImage'
         screenshot:
           type: boolean
-          description: True when the image was saved as a screenshot by the extension (CORE-ITEM-5). Since API 1.1.0.
+          description: True when the image was saved as a screenshot, by the extension or from a phone (CORE-ITEM-5). Since API 1.1.0.
+        screenshotApp:
+          type: string
+          nullable: true
+          description: The app the screenshot was taken in, such as `Instagram`, if the phone knew it (MOB-IMG-4). Since API 1.4.0.
         storage:
           $ref: '#/components/schemas/ImageStorage'
         description:
@@ -1374,6 +1476,18 @@ components:
           format: uuid
           nullable: true
           description: The image after this one in the grid of `in`; left out at the end or without `in`.
+        position:
+          type: integer
+          format: int64
+          nullable: true
+          description: |
+            The place of this image in the grid of `in`, counted from 1 in the grid's order; left out without `in`
+            or when the image is not in that grid. Since API 1.4.0.
+        count:
+          type: integer
+          format: int64
+          nullable: true
+          description: How many images the grid of `in` holds; left out like `position`. Since API 1.4.0.
     CollectionRef:
       type: object
       required: [id, name]

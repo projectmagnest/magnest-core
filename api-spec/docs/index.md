@@ -20,7 +20,7 @@ The HTTP API contract, written first (API-first). Code is generated from it; it 
 | `generateOpenApi<Context>` | Kotlin Spring interfaces and DTOs in `io.projectmagnest.core.openapi.<context>.{api,model}` (openapi-generator `kotlin-spring`, Spring Boot 4, Jackson 3, interface only). |
 | `generateApiVersion` | `io.projectmagnest.core.openapi.ApiVersion.CURRENT` from `info.version`. |
 | `bundleOpenApi` | One self-contained file, `build/openapi/magnest-api.yaml`, published for other repositories (`openApiElements` configuration). |
-| `checkOpenApiCompatibility` (part of `check`) | Fails on breaking changes against the baseline; report in `build/reports/openapi/changes.md`. |
+| `checkOpenApiCompatibility` (part of `check`) | Fails on breaking changes against the baseline (the description of the last release); report in `build/reports/openapi/changes.md`. A new value of an enum in answers counts as an addition ([versioning](versioning.md)). |
 | `updateOpenApiBaseline` | Release step: the current description becomes the baseline. |
 
 The web app generates its TypeScript types from the same source (`web`: `pnpm generate`).

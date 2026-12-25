@@ -88,6 +88,48 @@ class ItemViewComponentTest : ContentComponentTestBase() {
     }
 
     @Test
+    @Tag("MOB-LIB-7")
+    fun `the item view says where the image is in its grid and how many the grid holds`() {
+        // given
+        val skies = api.createCollection(mark, "Skies")
+        val (a, b, c, d) = saveAll(mark, "a", "b", "c", "d")
+        listOf(d, a).forEach { id ->
+            clock.advance()
+            api.post(mark, "/api/v1/collections/$skies/items", """{"items":[{"itemId":"$id"}]}""")
+        }
+        saveAll(anna, "someone else's")
+
+        // then
+        place(d, "in=library") shouldBe (1L to 4L)
+        place(b, "in=library") shouldBe (3L to 4L)
+        place(a, "in=library") shouldBe (4L to 4L)
+        place(a, "in=collection&collectionId=$skies") shouldBe (1L to 2L)
+        place(d, "in=collection&collectionId=$skies") shouldBe (2L to 2L)
+        place(c, "in=unsorted") shouldBe (1L to 2L)
+        place(b, "in=unsorted") shouldBe (2L to 2L)
+        place(a, "in=unsorted") shouldBe (null to null)
+        place(c, "in=collection&collectionId=$skies") shouldBe (null to null)
+        place(c, "") shouldBe (null to null)
+
+        // when one goes to the trash, the others move up
+        api.post(mark, "/api/v1/items/trash", ids(d)).andExpect { status { isNoContent() } }
+
+        // then
+        place(b, "in=library") shouldBe (2L to 3L)
+        place(a, "in=collection&collectionId=$skies") shouldBe (1L to 1L)
+    }
+
+    private fun place(
+        id: UUID,
+        query: String,
+    ): Pair<Long?, Long?> {
+        val body = api.read(api.get(mark, "/api/v1/items/$id?$query").andExpect { status { isOk() } })
+
+        fun value(name: String) = body[name]?.takeUnless { it.isNull }?.asLong()
+        return value("position") to value("count")
+    }
+
+    @Test
     @Tag("CORE-ITEM-2")
     fun `in Unsorted the neighbours are the other unsorted images`() {
         val skies = api.createCollection(mark, "Skies")

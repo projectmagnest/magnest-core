@@ -33,7 +33,7 @@ Postgres schema `content`, migrations `V202612210300__content_create_items_and_c
 | Table | Purpose |
 | --- | --- |
 | `item` | The root entity: owner, media type (`image`), title (≤ 200), description (≤ 2000), source URL, uploaded file name (≤ 255), `created_at` (= saved), `updated_at`, `deleted_at` and `purge_at` ([trash](trash.md)). |
-| `image_item` | The item's stored file (`file_id`, storage's id) described as stored: format, width and height as shown, size, animated, whether an animated preview exists, and whether the extension saved it as a screenshot; how it is stored (original or compressed with which settings, the upload's size before) and "Keep original" ([compressing](compression.md)). |
+| `image_item` | The item's stored file (`file_id`, storage's id) described as stored: format, width and height as shown, size, animated, whether an animated preview exists, whether it was saved as a screenshot and the app it was taken in (`screenshot_app`, MOB-IMG-4); how it is stored (original or compressed with which settings, the upload's size before) and "Keep original" ([compressing](compression.md)). |
 | `collection` | Flat collections: owner, name (≤ 100, unique per owner ignoring case outside the trash), description, `created_at`, `sort_at`, `deleted_at`, `purge_at`. |
 | `collection_item` | An item in a collection since `added_at`. Kept while either is in the trash, so both come back complete. |
 | `compression_run`, `compression_run_item` | Compressing several images in the background, one row per image with its outcome ([compressing](compression.md#compressing-several-images-compressionrunsusecase-runcompressionusecase)). |
@@ -72,7 +72,7 @@ like one that does not exist (404). Apps and extensions with a token may call on
 
 | Endpoint | Story |
 | --- | --- |
-| `POST /api/v1/images?mode=&collectionId=&duplicates=&fileName=&sourceUrl=&screenshot=` (raw body, header `Idempotency-Key`) | CORE-IMG-1 to 7, 10, EXT-IMG-1, 5, EXT-QUEUE-3 |
+| `POST /api/v1/images?mode=&collectionId=&duplicates=&fileName=&sourceUrl=&screenshot=&screenshotApp=` (raw body, header `Idempotency-Key`) | CORE-IMG-1 to 7, 10, EXT-IMG-1, 5, EXT-QUEUE-3, MOB-IMG-4 |
 | `GET /api/v1/collection-names` (ids and names of every collection outside the trash, in the collections list's order, not paged) | EXT-IMG-2 |
 | `GET /api/v1/images/limits` (largest file, most pixels) | CORE-IMG-4, 5 |
 | `GET /api/v1/images/save-options` (limits, size and quality, originals allowed, last choice, disk state) | CORE-IMG-3, 14, 16 |
@@ -137,9 +137,10 @@ like one that does not exist (404). Apps and extensions with a token may call on
 - Component (`@ComponentTest`, fake storage `FakeStorage`, movable `TestClock`, `ContentClient`):
   `ImageUploadComponentTest`, `LibraryComponentTest`, `CollectionsComponentTest`, `ItemViewComponentTest`,
   `ContentCleanupComponentTest`, `DiskSpaceComponentTest` (`FakeStorage.disk`), `ContentStorageUsageComponentTest`,
-  `TrashComponentTest`, `ExtensionUploadComponentTest`, `CompressionComponentTest`. The users context is not on the
+  `TrashComponentTest`, `ExtensionUploadComponentTest`, `PhoneUploadComponentTest`, `CompressionComponentTest`. The users context is not on the
   classpath: `FakeUsers` answers each user's image settings (default 1024 px, 95 %). `FakeStorage` also implements `FileRelease` (asks content's `FileUsage`, records
   `releaseRequests`).
   `signedInAs(user, admin = true)` for what only admins see.
 - Integration (`:app`, real storage and libvips, contract checked): `SavingImagesIntegrationTest`,
-  `TrashIntegrationTest`, `BrowserExtensionIntegrationTest`.
+  `TrashIntegrationTest`, `BrowserExtensionIntegrationTest`, `AndroidAppIntegrationTest` (every endpoint the Android
+  app uses, with two members' tokens kept apart).

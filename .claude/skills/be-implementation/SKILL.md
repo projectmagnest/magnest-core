@@ -66,8 +66,14 @@ the local clone may be at `../magnest-docs`), the owning context's `modules/<con
    endpoints (everything else needs sign-in; state-changing calls also need the CSRF header, public or not;
    `PublicEndpoint(cookieless = true)` for a public endpoint apps call without cookies: no CSRF token, no cookies
    set, like the token exchange); an `AppTokenEndpoint(path, method, scope)` bean (`auth-api`) for each endpoint
-   apps and browser extensions may call with their token: tokens are refused everywhere else (`403
+   apps and browser extensions may call with their token (many at once: one `AppTokenEndpoints` bean with a list,
+   as content's `ContentAppTokenEndpoints`): tokens are refused everywhere else (`403
    auth.scope-missing`), admin paths never open to them ([app tokens](../../../modules/auth/docs/app-tokens.md));
+   each opened operation's description in the spec ends with "Apps: token permission `<scope>`" (several
+   declarations of one endpoint = either scope), and the table in `app-tokens.md` gets the row:
+   `AndroidAppIntegrationTest` fails when spec and beans differ. A new permission is an `AppScope` entry (and spec
+   enum value), listed in the `allowedScopes` of the clients meant to ask for it (`AppClient`), with its text in the
+   web app's `connect.scopes`;
    `@ConfigurationProperties` for settings (add them to `app/docs/configuration.md` and, for admins,
    `docker/.env.example`).
 9. **Events**: define the event in your `-api`, publish through a use case port implemented with

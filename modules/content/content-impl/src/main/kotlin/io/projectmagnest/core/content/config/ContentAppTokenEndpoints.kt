@@ -1,37 +1,89 @@
 package io.projectmagnest.core.content.config
 
 import io.projectmagnest.core.auth.api.AppScope
+import io.projectmagnest.core.auth.api.AppScope.COLLECTIONS_READ
+import io.projectmagnest.core.auth.api.AppScope.IMAGES_WRITE
+import io.projectmagnest.core.auth.api.AppScope.LIBRARY_READ
+import io.projectmagnest.core.auth.api.AppScope.LIBRARY_WRITE
 import io.projectmagnest.core.auth.api.AppTokenEndpoint
+import io.projectmagnest.core.auth.api.AppTokenEndpoints
 import io.projectmagnest.core.openapi.content.api.CollectionsApi
+import io.projectmagnest.core.openapi.content.api.CompressionApi
 import io.projectmagnest.core.openapi.content.api.ImagesApi
+import io.projectmagnest.core.openapi.content.api.ItemsApi
+import io.projectmagnest.core.openapi.content.api.LibraryApi
+import io.projectmagnest.core.openapi.content.api.TrashApi
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 /**
- * What apps and browser extensions may call with their token (CORE-AUTH-7): the collections list for "Save to",
- * saving images with creating a collection on the way, and the save popup's options (EXT-IMG-1 to 4, CORE-IMG-14).
- * Everything else of content stays closed to them.
+ * What apps and browser extensions may call with their token. Everything else of content stays closed to them.
+ *
+ * - `collections:read` and `images:write` (CORE-AUTH-7, the browser extension): the collections list for "Save to",
+ *   saving images with creating a collection on the way, and the save popup's options (EXT-IMG-1 to 4, CORE-IMG-14).
+ * - `library:read` and `library:write` (CORE-AUTH-13, the Android app): the user's own library, collections, item
+ *   view, files, previews, downloads, compression and trash (MOB-LIB). Every one of these answers someone else's
+ *   item or collection like one that does not exist, for tokens as for the web app.
+ *
+ * Each operation's description in content.yaml names its permission ("Apps: token permission …"), and the table in
+ * modules/auth/docs/app-tokens.md lists them with their stories; `AndroidAppIntegrationTest` checks spec and list.
  */
 @Configuration(proxyBeanMethods = false)
 class ContentAppTokenEndpoints {
     @Bean
-    fun listCollectionNamesForApps() =
-        AppTokenEndpoint(CollectionsApi.PATH_LIST_COLLECTION_NAMES, "GET", AppScope.COLLECTIONS_READ)
+    fun contentEndpointsForApps() =
+        AppTokenEndpoints(
+            listOf(
+                // The browser extension's save popup (CORE-AUTH-7; EXT-IMG-1 to 4; CORE-IMG-14, 16).
+                CollectionsApi.PATH_LIST_COLLECTION_NAMES.open("GET", COLLECTIONS_READ),
+                CollectionsApi.PATH_CREATE_COLLECTION.open("POST", IMAGES_WRITE),
+                ImagesApi.PATH_UPLOAD_IMAGE.open("POST", IMAGES_WRITE),
+                ImagesApi.PATH_GET_IMAGE_LIMITS.open("GET", IMAGES_WRITE),
+                ImagesApi.PATH_GET_SAVE_OPTIONS.open("GET", IMAGES_WRITE),
+                ImagesApi.PATH_GET_DISK_SPACE.open("GET", IMAGES_WRITE),
+                // library:read (CORE-AUTH-13): reading only, also the two POSTs that only count or estimate.
+                CollectionsApi.PATH_LIST_COLLECTION_NAMES.open("GET", LIBRARY_READ), // MOB-IMG-2, MOB-LIB-9
+                LibraryApi.PATH_LIST_LIBRARY.open("GET", LIBRARY_READ), // MOB-LIB-2
+                LibraryApi.PATH_LIST_UNSORTED.open("GET", LIBRARY_READ), // MOB-LIB-5, 7
+                LibraryApi.PATH_COUNT_LIBRARY.open("GET", LIBRARY_READ), // MOB-LIB-5, 7
+                CollectionsApi.PATH_LIST_COLLECTIONS.open("GET", LIBRARY_READ), // MOB-LIB-5
+                CollectionsApi.PATH_GET_COLLECTION.open("GET", LIBRARY_READ), // MOB-LIB-6
+                CollectionsApi.PATH_LIST_COLLECTION_ITEMS.open("GET", LIBRARY_READ), // MOB-LIB-6
+                ItemsApi.PATH_GET_ITEM.open("GET", LIBRARY_READ), // MOB-LIB-7, 8
+                ItemsApi.PATH_GET_ITEM_FILE.open("GET", LIBRARY_READ), // MOB-LIB-7, 10
+                ItemsApi.PATH_GET_ITEM_PREVIEW.open("GET", LIBRARY_READ), // MOB-LIB-2, 7
+                ItemsApi.PATH_DOWNLOAD_ITEM.open("GET", LIBRARY_READ), // MOB-LIB-10
+                ItemsApi.PATH_COUNT_ITEMS_IN_COLLECTIONS.open("POST", LIBRARY_READ), // MOB-LIB-4
+                CompressionApi.PATH_ESTIMATE_COMPRESSION.open("POST", LIBRARY_READ), // MOB-LIB-11
+                CompressionApi.PATH_LIST_OPEN_COMPRESSION_RUNS.open("GET", LIBRARY_READ), // MOB-LIB-11
+                CompressionApi.PATH_GET_COMPRESSION_RUN.open("GET", LIBRARY_READ), // MOB-LIB-11
+                TrashApi.PATH_GET_TRASH_SUMMARY.open("GET", LIBRARY_READ), // MOB-LIB-12
+                TrashApi.PATH_LIST_TRASHED_IMAGES.open("GET", LIBRARY_READ), // MOB-LIB-12
+                TrashApi.PATH_LIST_TRASHED_COLLECTIONS.open("GET", LIBRARY_READ), // MOB-LIB-12
+                TrashApi.PATH_GET_TRASHED_IMAGE.open("GET", LIBRARY_READ), // MOB-LIB-12
+                TrashApi.PATH_GET_TRASHED_IMAGE_PREVIEW.open("GET", LIBRARY_READ), // MOB-LIB-12
+                // library:write (CORE-AUTH-13): every change to the user's own library, collections and trash.
+                CollectionsApi.PATH_CREATE_COLLECTION.open("POST", LIBRARY_WRITE), // MOB-LIB-6, 9
+                CollectionsApi.PATH_UPDATE_COLLECTION.open("PUT", LIBRARY_WRITE), // MOB-LIB-6
+                CollectionsApi.PATH_TRASH_COLLECTION.open("DELETE", LIBRARY_WRITE), // MOB-LIB-6
+                CollectionsApi.PATH_RESTORE_COLLECTION.open("POST", LIBRARY_WRITE), // MOB-LIB-6, 12
+                CollectionsApi.PATH_ADD_TO_COLLECTION.open("POST", LIBRARY_WRITE), // MOB-LIB-4, 9
+                CollectionsApi.PATH_REMOVE_FROM_COLLECTION.open("POST", LIBRARY_WRITE), // MOB-LIB-4, 9
+                ItemsApi.PATH_UPDATE_ITEM_DETAILS.open("PUT", LIBRARY_WRITE), // MOB-LIB-9
+                ItemsApi.PATH_TRASH_ITEMS.open("POST", LIBRARY_WRITE), // MOB-LIB-4, 12
+                ItemsApi.PATH_RESTORE_ITEMS.open("POST", LIBRARY_WRITE), // MOB-LIB-4, 12
+                CompressionApi.PATH_KEEP_ORIGINAL.open("PUT", LIBRARY_WRITE), // MOB-LIB-11
+                CompressionApi.PATH_COMPRESS_ITEM.open("POST", LIBRARY_WRITE), // MOB-LIB-11
+                CompressionApi.PATH_START_COMPRESSION_RUN.open("POST", LIBRARY_WRITE), // MOB-LIB-11
+                CompressionApi.PATH_MARK_COMPRESSION_RUN_SEEN.open("POST", LIBRARY_WRITE), // MOB-LIB-11
+                TrashApi.PATH_DELETE_IMAGES_FOREVER.open("POST", LIBRARY_WRITE), // MOB-LIB-12
+                TrashApi.PATH_DELETE_COLLECTION_FOREVER.open("DELETE", LIBRARY_WRITE), // MOB-LIB-12
+                TrashApi.PATH_EMPTY_TRASH.open("POST", LIBRARY_WRITE), // MOB-LIB-12
+            ),
+        )
 
-    @Bean
-    fun createCollectionForApps() =
-        AppTokenEndpoint(CollectionsApi.PATH_CREATE_COLLECTION, "POST", AppScope.IMAGES_WRITE)
-
-    @Bean
-    fun uploadImageForApps() = AppTokenEndpoint(ImagesApi.PATH_UPLOAD_IMAGE, "POST", AppScope.IMAGES_WRITE)
-
-    @Bean
-    fun imageLimitsForApps() = AppTokenEndpoint(ImagesApi.PATH_GET_IMAGE_LIMITS, "GET", AppScope.IMAGES_WRITE)
-
-    /** Everything the save popup needs, compression settings included (CORE-IMG-14, 16; EXT-IMG-4). */
-    @Bean
-    fun saveOptionsForApps() = AppTokenEndpoint(ImagesApi.PATH_GET_SAVE_OPTIONS, "GET", AppScope.IMAGES_WRITE)
-
-    @Bean
-    fun diskSpaceForApps() = AppTokenEndpoint(ImagesApi.PATH_GET_DISK_SPACE, "GET", AppScope.IMAGES_WRITE)
+    private fun String.open(
+        method: String,
+        scope: AppScope,
+    ) = AppTokenEndpoint(this, method, scope)
 }
