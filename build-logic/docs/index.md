@@ -38,6 +38,11 @@ Spotless (ktlint), detekt (`config/detekt/detekt.yml`), unit and architecture te
 integration tests, Kover verification, OpenAPI compatibility, and for `:web` ESLint, Prettier, TypeScript and
 Vitest. `.editorconfig` holds the shared formatting settings (max line length 120).
 
+OpenAPI compatibility is `OpenApiCompatibilityTask` (openapi-diff against `api-spec/baseline/magnest-api.yaml`, the
+last release's description). openapi-diff's rule `incompatible.response.enum.increased` is turned off: clients must
+ignore unknown enum values ([versioning](../../api-spec/docs/versioning.md)), so a new value in an answer is an
+addition. Every other rule applies.
+
 | Command | Use |
 | --- | --- |
 | `./gradlew spotlessApply` | Format all Kotlin code. |

@@ -40,11 +40,12 @@ Unsorted is not a row: the web app shows it first, with the counts.
 ## Item view
 
 - `GET /api/v1/items/{id}` (CORE-ITEM-1, 5): the image, description, file size, uploaded file name, source URL,
-  whether the browser extension saved it as a screenshot (`screenshot`; the web app shows a "Screenshot" tag next to
-  the format) and the collections outside the trash that hold it, by name.
+  whether it was saved as a screenshot (`screenshot`, by the extension or a phone) and the app it was taken in
+  (`screenshotApp`, MOB-IMG-4; the web app shows a "Screenshot" or "Screenshot from Instagram" tag next to the format) and the collections outside the trash that hold it, by name.
 - Neighbours (CORE-ITEM-2): with `in=library|unsorted|collection` (+ `collectionId`), `previousId` (the next newer
-  one) and `nextId` (the next older one) in exactly the grid's order, by a row comparison on the same keys. An item
-  that is not in that grid has none.
+  one) and `nextId` (the next older one) in exactly the grid's order, by a row comparison on the same keys, and
+  `position` (from 1) and `count` of that grid for "12 of 48" (MOB-LIB-7; one more query counting the newer images
+  and the grid's size on the same keys). An item that is not in that grid has none of them.
 - Title and description (CORE-ITEM-3): `PUT …/details {title, description}`, both optional, trimmed, empty is none,
   limits 200 and 2000 characters (counted in Unicode code points, like PostgreSQL's `char_length`).
 

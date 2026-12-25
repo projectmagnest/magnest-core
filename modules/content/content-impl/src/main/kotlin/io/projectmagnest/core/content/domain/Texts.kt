@@ -101,6 +101,26 @@ object ItemSelection {
     }
 }
 
+/**
+ * The app a screenshot was taken in, as the phone names it, such as `Instagram` (MOB-IMG-4): only with a screenshot,
+ * control characters removed, trimmed, at most [MAX_LENGTH] characters; empty counts as none.
+ */
+object ScreenshotApp {
+    const val MAX_LENGTH = 100
+
+    private val CONTROL = Regex("\\p{Cntrl}")
+
+    fun ofOptional(
+        value: String?,
+        screenshot: Boolean,
+    ): String? {
+        if (!screenshot) return null
+        val clean = value?.replace(CONTROL, "")?.trim().orEmpty()
+        if (clean.codePointCount(0, clean.length) > MAX_LENGTH) throw ScreenshotAppInvalidException()
+        return clean.ifEmpty { null }
+    }
+}
+
 /** The address of the page an image was saved from (EXT-IMG-1): stored as sent, never opened by the server. */
 object SourceUrl {
     const val MAX_LENGTH = 2048

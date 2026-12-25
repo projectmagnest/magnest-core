@@ -51,6 +51,9 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
   since names also appear in the side menu. Put new specs in the
   stage whose state they need (add a `testMatch` if you add a file). Within the parallel stages, tests are
   independent of each other and of order.
+- Pages that send the browser to an app (`/connect`): an `https://` return address is caught with `page.route`; a
+  custom scheme such as the Android app's `io.projectmagnest.android:/connected` cannot be routed, so read the code
+  from the confirmation's answer (`page.waitForResponse(… '/api/v1/auth/connect')`), see `e2e/connect.spec.ts`.
 - Server-side steps (the admin command): run `<MAGNEST_E2E_COMPOSE> exec -T magnest magnest-admin ...` with `execSync`,
   skipped without `MAGNEST_E2E_COMPOSE` (see `account.spec.ts`).
 - MSW: when the page changes server state (notices marked seen), let the handler call `fakeServer` again with the

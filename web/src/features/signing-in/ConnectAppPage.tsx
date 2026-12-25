@@ -18,6 +18,8 @@ const BROWSERS: Record<string, string> = { chrome: 'Chrome', edge: 'Edge' };
 const SCOPE_TEXTS = {
   'collections:read': 'connect.scopes.collections-read',
   'images:write': 'connect.scopes.images-write',
+  'library:read': 'connect.scopes.library-read',
+  'library:write': 'connect.scopes.library-write',
 } as const satisfies Record<Schemas['AppScope'], string>;
 
 /** The OAuth parameters of the address, or `null` when one is missing or it is not a code request. */

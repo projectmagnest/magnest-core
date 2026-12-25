@@ -599,6 +599,7 @@
     "sizeValue": "{{width}} × {{height}} px",
     "format": "Format",
     "screenshot": "Screenshot",
+    "screenshotFrom": "Screenshot from {{app}}",
     "fileSize": "File size",
     "savedAt": "Saved",
     "source": "Source",
@@ -767,7 +768,9 @@
     "signedInAs": "Signed in as <strong>{{name}}</strong> ({{username}})",
     "scopes": {
       "collections-read": "See your collections",
-      "images-write": "Save images to your library and create collections"
+      "images-write": "Save images to your library and create collections",
+      "library-read": "See your library, collections and trash",
+      "library-write": "Edit, sort, compress and delete your images and collections, and empty your trash"
     },
     "noAdmin": "It cannot use admin features.",
     "connect": "Connect",

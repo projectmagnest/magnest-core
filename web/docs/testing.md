@@ -6,7 +6,8 @@ The overall strategy is in [test levels](../../platform/testing/docs/test-levels
 
 ## Vitest + Testing Library (`src/**/*.test.tsx`)
 
-- Tests live next to the code. Environment: jsdom. Setup: `src/test/setup.ts`.
+- Tests live next to the code. Environment: jsdom. Setup: `src/test/setup.ts`. `findBy…` and `waitFor` wait up to 5 s
+  (`asyncUtilTimeout`, slow CI runners), a test up to 10 s (`testTimeout` in `vite.config.ts`).
 - Render with `renderWithProviders(<Component/>, { route })` from `@/test/render`: a fresh QueryClient without
   retries and a MemoryRouter. For pages behind the setup gate and redirects, use `renderApp('/path')`: the real
   routes (`routes` from `app/router.tsx`) in a memory router.
@@ -68,6 +69,9 @@ The overall strategy is in [test levels](../../platform/testing/docs/test-levels
   and the admin is never made to wait in other tests running at the same time. Tests that change the admin's
   account go to stage 4. Authenticator codes are computed in the test (`totp()` in `account.spec.ts`, RFC 6238 with
   `node:crypto`); each 30-second code works once, so a second code in the same half minute uses the next step.
+- `/connect` sends the browser to the app: an `https://` return address (the extension) is caught with `page.route`;
+  the Android app's custom scheme cannot be routed, so its test reads the code from the confirmation's answer
+  (`e2e/connect.spec.ts`).
 - Images for E2E tests are made in the test (`png(width, height, colour)` in `e2e/content.ts`, `node:zlib`); different
   colours are different files (the server keeps one copy of the same file per user). `saveImages` and
   `createCollection` set up content through the API with the CSRF header; ask the server once

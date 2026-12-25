@@ -13,6 +13,7 @@ import io.projectmagnest.core.content.domain.ImageFile
 import io.projectmagnest.core.content.domain.ImageItem
 import io.projectmagnest.core.content.domain.ImageKind
 import io.projectmagnest.core.content.domain.NewImage
+import io.projectmagnest.core.content.domain.ScreenshotApp
 import io.projectmagnest.core.content.domain.SourceUrl
 import io.projectmagnest.core.content.domain.UploadFileName
 import io.projectmagnest.core.content.domain.UploadInProgressException
@@ -44,6 +45,8 @@ data class UploadImageCommand(
     val sourceUrl: String? = null,
     val screenshot: Boolean = false,
     val idempotencyKey: String? = null,
+    /** The app a screenshot was taken in, as the client sent it (MOB-IMG-4); kept only with [screenshot]. */
+    val screenshotApp: String? = null,
 )
 
 /** Saved, or held back because the user already has exactly this file. */
@@ -87,9 +90,12 @@ class UploadImageUseCase(
     /** The limits storage applies to one image, for the save popup (CORE-IMG-4, 5). */
     fun limits(): UploadLimits = uploads.limits()
 
-    fun execute(command: UploadImageCommand): UploadImageResult {
-        val fileName = UploadFileName.ofOptional(command.fileName)
-        val sourceUrl = SourceUrl.ofOptional(command.sourceUrl)
+    fun execute(request: UploadImageCommand): UploadImageResult {
+        val fileName = UploadFileName.ofOptional(request.fileName)
+        val sourceUrl = SourceUrl.ofOptional(request.sourceUrl)
+        // Checked before the file is read; kept cleaned in the command (MOB-IMG-4).
+        val command =
+            request.copy(screenshotApp = ScreenshotApp.ofOptional(request.screenshotApp, request.screenshot))
         val key = IdempotencyKey.ofOptional(command.idempotencyKey)
         val replay = key?.let { claim(command.owner, it) }
         return when {
@@ -160,6 +166,7 @@ class UploadImageUseCase(
                 savedAt = clock.instant().truncatedTo(MICROS),
                 sourceUrl = sourceUrl,
                 screenshot = command.screenshot,
+                screenshotApp = command.screenshotApp,
                 idempotencyKey = key,
             )
         if (!items.insertImage(image, collectionId)) throw CollectionNotFoundException()
@@ -174,6 +181,7 @@ class UploadImageUseCase(
                 image.file,
                 image.savedAt,
                 screenshot = image.screenshot,
+                screenshotApp = image.screenshotApp,
             ),
         )
     }

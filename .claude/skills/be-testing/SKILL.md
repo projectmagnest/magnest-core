@@ -45,8 +45,11 @@ the happy path across contexts.
   for TOTP codes.
 - App tokens: `ComponentTestSecurityConfiguration` (other modules) does not check them; test what a token may call
   in auth's `AppTokenComponentTest` (test endpoints in `AppTokenTestEndpoints`: one per scope, one undeclared, one
-  under `/api/v1/admin`) and the whole journey in `:app` `BrowserExtensionIntegrationTest` (an extension-like
-  `RestClient`: no cookies, `Authorization: Bearer`, `Origin: chrome-extension://…`, asserts no `Set-Cookie`).
+  under `/api/v1/admin`; `AndroidAppTokenComponentTest` for the Android client) and the whole journey in `:app`
+  `BrowserExtensionIntegrationTest` (an extension-like `RestClient`: no cookies, `Authorization: Bearer`,
+  `Origin: chrome-extension://…`, asserts no `Set-Cookie`) and `AndroidAppIntegrationTest` (the Android app's
+  journey; one member's token against another member's content, which must answer 404 and stay unchanged; and the
+  guard that the spec's "Apps: token permission" lines equal the declared `AppTokenEndpoint` beans).
 - Several `Set-Cookie` headers: `header { string(...) }` checks only the first; read
   `response.getHeaders("Set-Cookie")` and assert with kotest.
 - A module whose own security chain is under test (auth) uses its own annotation without the component-test

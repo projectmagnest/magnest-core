@@ -51,6 +51,7 @@ data class NewImage(
     val sourceUrl: String? = null,
     val screenshot: Boolean = false,
     val idempotencyKey: UUID? = null,
+    val screenshotApp: String? = null,
 )
 
 /**
@@ -70,6 +71,8 @@ data class ImageItem(
     val addedAt: Instant? = null,
     val screenshot: Boolean = false,
     val keepOriginal: Boolean = false,
+    /** The app a screenshot was taken in, if the phone knew it (MOB-IMG-4). */
+    val screenshotApp: String? = null,
 )
 
 /** The image a user already has with exactly the same file (CORE-IMG-7). */
@@ -121,6 +124,10 @@ sealed interface Grid {
 data class Neighbours(
     val previous: UUID?,
     val next: UUID?,
+    /** The image's place in the grid, from 1 (MOB-LIB-7); `null` when it is not in that grid. */
+    val position: Long? = null,
+    /** How many images the grid holds; `null` like [position]. */
+    val count: Long? = null,
 ) {
     companion object {
         val NONE = Neighbours(null, null)

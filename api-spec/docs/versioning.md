@@ -15,7 +15,9 @@ home servers, apps and extensions are updated at different times, so different v
   old for a feature, only that feature is unavailable, with a short explanation.
 - A breaking change needs a new path version (`/api/v2/...`) next to the old one, and a clear message in the
   apps ("Please update your server"). Queued saves are never lost.
-- Clients must ignore unknown properties and unknown enum values.
+- Clients must ignore unknown properties and unknown enum values. This is why `checkOpenApiCompatibility` accepts
+  a new value of an enum that appears in answers (openapi-diff's `incompatible.response.enum.increased` is turned
+  off in `build-logic` `OpenApiCompatibilityTask`); every other openapi-diff rule applies.
 
 ## What each version added
 
@@ -26,8 +28,8 @@ Clients decide by `apiVersion` which features they can offer (compare as semanti
 | 1.0.0 | First published API. |
 | 1.1.0 | Apps and browser extensions: connecting with a code and PKCE, app tokens (`/api/v1/auth/connect/check`, `/connect`, `/token`), `Device.kind` and `appName`; server info `setupOpen`, `httpsRequired`, `identity`, and `POST /api/v1/server/identity-proof`; uploads with `sourceUrl`, `screenshot` and `Idempotency-Key`; `ItemDetail.screenshot`; `GET /api/v1/collection-names`. |
 | 1.2.0 | Compression: `GET, PUT /api/v1/users/me/image-settings`, `GET, PUT /api/v1/admin/image-settings`, `GET /api/v1/images/save-options` (also for app tokens), `ImageUploadResult.storedAs`, `ItemDetail.storage`, `PUT /api/v1/items/{id}/keep-original`, `POST /api/v1/items/{id}/compression`, `POST /api/v1/items/compression-estimate`, `/api/v1/compression-runs`. Compressed images follow the user's size and quality instead of a fixed 2560 px. |
-
 | 1.3.0 | Updating from the web app (CORE-UPD): `GET /api/v1/admin/updates`, `PUT …/settings`, `POST …/checks`, `POST …/dismissals`, `POST …/runs`, and `GET /api/v1/updates/state` for every signed-in user. While the copy before an update is made, changes are answered with 503 `updates.update-in-progress`. |
+| 1.4.0 | The Android app (CORE-AUTH-13): client `magnest-android` on platform `android`, the permissions `library:read` and `library:write` (new `AppScope` values), and with them the library, collections, item view, files, previews, downloads, compression and trash endpoints for app tokens (each operation's description names its permission). Uploads with `screenshotApp`, `ItemDetail.screenshotApp`; `ItemDetail.position` and `count` with `in`. |
 
 Add a row whenever `info.version` changes.
 

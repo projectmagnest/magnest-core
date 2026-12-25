@@ -82,7 +82,9 @@ class ConnectRequestTest {
     @Test
     fun `scopes are stored as names separated by spaces`() {
         Scopes.format(setOf(AppScope.IMAGES_WRITE, AppScope.COLLECTIONS_READ)) shouldBe "collections:read images:write"
-        Scopes.parse("collections:read images:write") shouldBe AppScope.entries.toSet()
+        Scopes.parse("collections:read images:write") shouldBe setOf(AppScope.COLLECTIONS_READ, AppScope.IMAGES_WRITE)
+        Scopes.parse("images:write library:read library:write") shouldBe
+            setOf(AppScope.IMAGES_WRITE, AppScope.LIBRARY_READ, AppScope.LIBRARY_WRITE)
     }
 
     @Test

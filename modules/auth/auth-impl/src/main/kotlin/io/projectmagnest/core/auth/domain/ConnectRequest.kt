@@ -38,6 +38,8 @@ data class ConnectRequest(
             val names = raw.scope.split(' ').filter { it.isNotEmpty() }
             val scopes = names.mapNotNull { AppScope.fromValue(it) }.toSet()
             ensure(names.isNotEmpty() && scopes.size == names.toSet().size) { ScopeInvalidException() }
+            // A client asks only for its own permissions: the extension never gets the Android app's (CORE-AUTH-13).
+            ensure(client.allowedScopes.containsAll(scopes)) { ScopeInvalidException() }
             val platform = raw.platform.lowercase()
             val appName = client.nameOn(platform).orFail { PlatformUnknownException() }
             return ConnectRequest(client, platform, appName, raw.redirectUri, raw.codeChallenge, scopes, raw.state)

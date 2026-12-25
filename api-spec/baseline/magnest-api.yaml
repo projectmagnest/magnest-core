@@ -3,12 +3,63 @@ info:
   description: "HTTP API of a Magnest server, used by the web app, the browser extension\
     \ and the mobile apps."
   title: Magnest API
-  version: 1.0.0
+  version: 1.3.0
 servers:
 - url: /
 tags:
 - description: Information about the server itself. Owned by the setup context.
   name: server
+- description: The setup page that creates the first admin. Owned by the setup context.
+  name: setup
+- description: "Signing in and out, sessions. Owned by the auth context."
+  name: auth
+- description: The signed-in user's second factor and recovery codes. Owned by the
+    auth context.
+  name: second-factor
+- description: "Changing the signed-in user's password, and setting a new one with\
+    \ a reset link. Owned by the auth context."
+  name: password
+- description: "Browsers, apps and extensions the user is signed in on. Owned by the\
+    \ auth context."
+  name: devices
+- description: The page where the user confirms that an app or extension may connect.
+    Owned by the auth context.
+  name: connect
+- description: Access tokens of apps and browser extensions. Owned by the auth context.
+  name: app-token
+- description: Creating an account with an invitation link. Owned by the auth context.
+  name: join
+- description: Invitation links made by admins. Owned by the users context.
+  name: invitations
+- description: User management by admins (CORE-USER-4 to 10). Owned by the users context.
+  name: users
+- description: The signed-in user's own profile (CORE-USER-11). Owned by the users
+    context.
+  name: profile
+- description: Settings admins change in the web app (Admin › Images). Owned by the
+    users context.
+  name: server-settings
+- description: Saving images (CORE-IMG). Owned by the content context.
+  name: images
+- description: "The user's library and Unsorted (CORE-LIB, CORE-COL-8). Owned by the\
+    \ content context."
+  name: library
+- description: The user's collections (CORE-COL). Owned by the content context.
+  name: collections
+- description: "One saved image, its files and details (CORE-ITEM). Owned by the content\
+    \ context."
+  name: items
+- description: Compressing images that are already saved (CORE-COMP). Owned by the
+    content context.
+  name: compression
+- description: The user's trash (CORE-TRASH). Owned by the content context.
+  name: trash
+- description: "Admin › Updates, the check for new versions and the Update button\
+    \ (CORE-UPD). Owned by the updates context."
+  name: updates
+- description: "Whether Magnest is being updated, for everyone's web app (CORE-UPD-5).\
+    \ Owned by the updates context."
+  name: update-state
 paths:
   /api/v1/server/info:
     get:
@@ -34,7 +85,2932 @@ paths:
       summary: Server information
       tags:
       - server
+  /api/v1/server/identity-proof:
+    post:
+      description: |
+        Public and without CSRF token, also over plain HTTP: an app asks it before it sends its token or an image
+        to an address, and checks the signature with the identity key it pinned when it connected (EXT-CONN-4).
+        Nothing is stored. Slowed down per network address. Since API 1.1.0.
+
+        Error codes: `setup.nonce-invalid` (400: not base64url, or not 16 to 64 bytes), `setup.too-many-requests`
+        (429).
+      operationId: proveServerIdentity
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityProofRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProof"
+          description: "The signature. `Cache-Control: no-store`."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: The server proves that it holds its identity key
+      tags:
+      - server
+  /api/v1/setup:
+    get:
+      description: |
+        Public, because the web app needs it before anyone can sign in: while setup is open, every address of
+        the web app leads to the setup page (CORE-START-3). Also tells whether a setup code is needed
+        (CORE-START-4) and whether this connection is refused because a public server needs HTTPS
+        (CORE-START-6).
+      operationId: getSetupStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupStatus"
+          description: State of the setup page for this request.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: State of the setup page
+      tags:
+      - setup
+    post:
+      description: |
+        Public, because no user exists yet. Works only while setup is open, and only once even if two requests
+        arrive at the same moment (CORE-START-5). Needs the CSRF token like every state-changing request.
+        On a public server it needs HTTPS and the setup code from the server log (CORE-START-4, CORE-START-6).
+        The new user has the roles admin and member and is signed in at once: the response sets the session
+        cookie (CORE-START-3).
+
+        Error codes: `setup.already-completed` (409), `setup.https-required` (403), `setup.wrong-code` (422),
+        `setup.too-many-attempts` (429, with `Retry-After` and `retryAfterSeconds`), `users.username-invalid`,
+        `users.display-name-invalid`, `users.email-invalid`, `users.password-invalid` (422).
+      operationId: createFirstAdmin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFirstAdminRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirstAdminCreated"
+          description: The admin was created and is signed in.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: Create the first admin
+      tags:
+      - setup
+  /api/v1/auth/sign-in:
+    post:
+      description: |
+        Public, because nobody is signed in yet. Needs the CSRF token like every state-changing request.
+        The login is a username or an email address; upper and lower case make no difference (CORE-AUTH-1).
+        On success the response sets the session cookie, unless a second factor is still needed.
+
+        A wrong login, a wrong password and a disabled or deleted account all give the same answer, so nobody
+        can find out which users exist. After 5 wrong attempts in a row for one account from one network address,
+        each further attempt has to wait longer, up to 15 minutes; logins that do not exist are slowed down the
+        same way (CORE-AUTH-2). A public server accepts this only over HTTPS (CORE-START-6).
+
+        Error codes: `auth.wrong-login` (401), `auth.too-many-attempts` (429, with `Retry-After` and
+        `retryAfterSeconds`), `auth.https-required` (403).
+      operationId: signIn
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInResult"
+          description: "The password was right. Either signed in, or a second factor\
+            \ code is needed next."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: Sign in with a login and a password
+      tags:
+      - auth
+  /api/v1/auth/sign-in/second-factor:
+    post:
+      description: |
+        Public, needs the short-lived `magnest_sign_in` cookie that a right password set (`second-factor-required`)
+        and the CSRF token. Each code works only once (CORE-AUTH-5). Wrong codes are slowed down like wrong
+        passwords (CORE-AUTH-2). On success the session cookie is set.
+
+        Error codes: `auth.wrong-code` (401), `auth.sign-in-expired` (401: no or an expired password step, start
+        again), `auth.too-many-attempts` (429), `auth.https-required` (403),
+        `auth.second-factor-unreadable` (500: the server's secret key cannot open the stored app secret; a recovery
+        code still works, and an admin has to act).
+      operationId: signInWithSecondFactor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInResult"
+          description: Signed in.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: Finish signing in with an authenticator code
+      tags:
+      - auth
+  /api/v1/auth/sign-in/recovery-code:
+    post:
+      description: |
+        Like the authenticator code step, with one of the recovery codes instead (CORE-AUTH-6). The code is used up.
+        Same error codes.
+      operationId: signInWithRecoveryCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInResult"
+          description: Signed in.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: Finish signing in with a recovery code
+      tags:
+      - auth
+  /api/v1/auth/second-factor:
+    get:
+      operationId: getSecondFactor
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecondFactorStatus"
+          description: "Whether it is on, since when, and how many recovery codes\
+            \ are left."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: State of the signed-in user's second factor
+      tags:
+      - second-factor
+  /api/v1/auth/second-factor/setup:
+    post:
+      description: |
+        Creates a new secret for the authenticator app (CORE-AUTH-4). It becomes active only after a right code is
+        sent to `confirm`; starting again replaces a secret that was not confirmed. Error codes:
+        `auth.second-factor-already-on` (409).
+      operationId: startSecondFactorSetup
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecondFactorSetup"
+          description: "The secret, as a key to type in and as a URI for the QR code."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Start adding an authenticator app
+      tags:
+      - second-factor
+  /api/v1/auth/second-factor/confirm:
+    post:
+      description: |
+        Turns the second factor on if the code from the app is right (CORE-AUTH-4) and returns 10 recovery codes,
+        shown only this once (CORE-AUTH-6). Error codes: `auth.wrong-code` (422), `auth.no-second-factor-setup`
+        (409: start first), `auth.second-factor-already-on` (409), `auth.too-many-attempts` (429),
+        `auth.second-factor-unreadable` (500: the server's secret key cannot open the new secret; start again).
+      operationId: confirmSecondFactor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+          description: The second factor is on.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Turn the second factor on with a first code
+      tags:
+      - second-factor
+  /api/v1/auth/second-factor/turn-off:
+    post:
+      description: |
+        Needs the password and either a current code from the app or a recovery code (CORE-AUTH-4). The recovery
+        codes stop working. Error codes: `auth.wrong-password` (422), `auth.wrong-code` (422),
+        `auth.second-factor-off` (409), `auth.too-many-attempts` (429),
+        `auth.second-factor-unreadable` (500: with an app code only; a recovery code still works).
+      operationId: turnOffSecondFactor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TurnOffSecondFactorRequest"
+        required: true
+      responses:
+        "204":
+          description: The second factor is off.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Turn the second factor off
+      tags:
+      - second-factor
+  /api/v1/auth/second-factor/recovery-codes:
+    post:
+      description: |
+        Needs the password. The old set stops working (CORE-AUTH-6). Error codes: `auth.wrong-password` (422),
+        `auth.second-factor-off` (409), `auth.too-many-attempts` (429).
+      operationId: createRecoveryCodes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordConfirmation"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+          description: "The new codes, shown only this once."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Create a new set of recovery codes
+      tags:
+      - second-factor
+  /api/v1/auth/password:
+    post:
+      description: |
+        Needs the current password. The new one only must not be empty. Every other browser, app and extension of
+        the user is signed out; this browser stays signed in (CORE-AUTH-9). Error codes: `auth.wrong-password`
+        (422), `users.password-invalid` (422), `auth.too-many-attempts` (429).
+      operationId: changePassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+        required: true
+      responses:
+        "204":
+          description: Changed.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Change the signed-in user's password
+      tags:
+      - password
+  /api/v1/auth/password-reset/check:
+    post:
+      description: |
+        Public. The token is the last part of the link `/reset-password/<token>`; it is sent in the body, never in an
+        API path, so it does not end up in logs. Answers whose account the link is for (CORE-AUTH-10). Error codes:
+        `users.link-invalid` (404: unknown, used, replaced by a newer link or older than 24 hours),
+        `auth.https-required` (403, public server over plain HTTP).
+      operationId: checkResetLink
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetLinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetLinkInfo"
+          description: The link works.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Check a reset link before asking for the new password
+      tags:
+      - password
+  /api/v1/auth/password-reset:
+    post:
+      description: |
+        Public. Uses the link up (it works once), stores the new password, signs the user out everywhere and
+        forgets their wrong sign-in attempts. The second factor stays on. The user sees a notice after the next
+        sign-in (CORE-AUTH-10). Error codes: `users.link-invalid` (404), `users.password-invalid` (422),
+        `auth.https-required` (403).
+      operationId: resetPassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+        required: true
+      responses:
+        "204":
+          description: The new password is set; sign in with it.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Set a new password with a reset link
+      tags:
+      - password
+  /api/v1/auth/join/check:
+    post:
+      description: |
+        Public: the invited person has no account yet; the 256-bit token in the body is the proof. The token is the
+        last part of the link `/join/<token>`, sent in the body so it does not end up in logs. Answers who sent it
+        (CORE-USER-2). Error codes: `users.invitation-invalid` (404: unknown, used, cancelled, expired, or its
+        admin is no longer an active admin), `auth.https-required` (403, public server over plain HTTP).
+      operationId: checkInvitation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationInfo"
+          description: The invitation works.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: Check an invitation link before showing the account form
+      tags:
+      - join
+  /api/v1/auth/join:
+    post:
+      description: |
+        Public. Uses the invitation up (it works once, also when sent twice at the same moment) and creates a
+        Member with an empty library, who is signed in at once: the response sets the session cookie
+        (CORE-USER-2). Nothing is used up when the answer is an error. Usernames cannot contain @; usernames and
+        email addresses are unique ignoring case, also against deleted accounts in their 30 days.
+
+        Error codes: `users.invitation-invalid` (404), `users.username-taken`, `users.email-taken`,
+        `users.username-and-email-taken` (409), `users.username-invalid`, `users.display-name-invalid`,
+        `users.email-invalid`, `users.password-invalid` (422), `auth.https-required` (403).
+      operationId: join
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinRequest"
+        required: true
+      responses:
+        "201":
+          description: The account exists and this browser is signed in (session cookie
+            set).
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: Create an account with an invitation link
+      tags:
+      - join
+  /api/v1/auth/devices:
+    get:
+      description: |
+        Every signed-in browser and every connected app or extension, the current browser first, then by last use.
+        No location (CORE-AUTH-8).
+      operationId: listDevices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Device"
+                type: array
+          description: The devices.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Where the signed-in user is signed in
+      tags:
+      - devices
+  /api/v1/auth/devices/{deviceId}:
+    delete:
+      description: Its access ends at once (CORE-AUTH-8). Error codes `auth.device-not-found`
+        (404).
+      operationId: signOutDevice
+      parameters:
+      - description: Id from the device list.
+        in: path
+        name: deviceId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: Signed out.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Sign out one device
+      tags:
+      - devices
+  /api/v1/auth/devices/sign-out-others:
+    post:
+      description: Their access ends at once (CORE-AUTH-8).
+      operationId: signOutOtherDevices
+      responses:
+        "204":
+          description: Signed out.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Sign out every device except this one
+      tags:
+      - devices
+  /api/v1/auth/session:
+    delete:
+      description: Ends the session of this browser at once and clears its cookie
+        (CORE-AUTH-3).
+      operationId: signOut
+      responses:
+        "204":
+          description: Signed out.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Sign out this browser
+      tags:
+      - auth
+    get:
+      description: |
+        Answers 401 when nobody is signed in. The web app calls it to decide between its signed-in pages and
+        the sign-in page. Using it counts as using Magnest, which keeps the browser signed in (CORE-AUTH-3).
+      operationId: getCurrentSession
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedInUser"
+          description: The signed-in user.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: The signed-in user of this browser
+      tags:
+      - auth
+  /api/v1/auth/session/notices/{noticeId}/seen:
+    post:
+      description: |
+        It is not returned again (shown once, CORE-AUTH-10). A notice that is unknown, someone else's or seen
+        already is ignored.
+      operationId: markNoticeSeen
+      parameters:
+      - description: Id from `SignedInUser.notices`.
+        in: path
+        name: noticeId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: Marked as seen.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: The signed-in user has read a notice
+      tags:
+      - auth
+  /api/v1/auth/connect/check:
+    post:
+      description: |
+        Public: the web app's connect page (`/connect?...`) calls it with the parameters the app put into the
+        address, before anyone may be signed in, to show which app asks and for what (CORE-AUTH-7). Nothing is
+        stored. The page never redirects to a redirect URI this call refused.
+
+        Error codes (400): `auth.client-unknown`, `auth.redirect-uri-invalid` (not allowed for this client),
+        `auth.pkce-required` (no code challenge, or a method other than `S256`), `auth.scope-invalid` (empty or
+        unknown scope), `auth.platform-unknown`, `auth.connect-request-invalid` (a parameter is missing or too long).
+      operationId: checkConnectRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectRequestInfo"
+          description: The request is valid.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: Check the request of an app or extension that wants to connect
+      tags:
+      - connect
+  /api/v1/auth/connect:
+    post:
+      description: |
+        Needs a signed-in browser (web session and CSRF token); app tokens cannot call it. Checks the request again
+        and creates a one-time code for the app, valid for 60 seconds. The web app then opens `redirectUrl`, which
+        carries `code` and the app's `state` unchanged (CORE-AUTH-7). Nothing is granted without this call.
+
+        Error codes: those of `checkConnectRequest` (400), `auth.https-required` (403, public server over plain HTTP).
+      operationId: approveConnectRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectApproval"
+          description: The code is created.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: The signed-in user confirms the connection
+      tags:
+      - connect
+  /api/v1/auth/token:
+    delete:
+      description: |
+        Only with an app token. Ends the token of this request at once; it disappears from Settings › Devices
+        (EXT-CONN-5).
+      operationId: revokeCurrentAppToken
+      responses:
+        "204":
+          description: Signed out.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: The app signs itself out
+      tags:
+      - app-token
+    get:
+      description: |
+        Only with an app token (`Authorization: Bearer`). The app shows "Connected as …" with it (CORE-AUTH-7).
+        Every request with a token answers `401 auth.token-invalid` when the token no longer works (signed out,
+        unused for 90 days, or the account was disabled or deleted, without saying which), `403 auth.scope-missing`
+        when the endpoint is not open to app tokens or needs a permission the token does not have, and
+        `403 auth.https-required` on a public server over plain HTTP.
+      operationId: getCurrentAppToken
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppTokenInfo"
+          description: The token's user and device.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Who the app's token belongs to
+      tags:
+      - app-token
+    post:
+      description: |
+        Public and without CSRF token: the app calls it itself, without cookies, with the code from the redirect and
+        the PKCE code verifier (RFC 7636, S256). The code works once and for 60 seconds. The answer carries the token
+        (shown only this once; send it as `Authorization: Bearer <token>`), the user, and the server's identity
+        key, which the app pins (EXT-CONN-4). Each success creates one device in Settings › Devices. The token
+        stops working when it is signed out, or after 90 days without use (CORE-AUTH-7).
+
+        Error codes: `auth.code-invalid` (400: unknown, used, expired, or another client, redirect URI or verifier;
+        a code used a second time also ends the token it gave the first time), `auth.too-many-attempts` (429),
+        `auth.https-required` (403, public server over plain HTTP).
+      operationId: createAppToken
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppTokenRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppTokenGrant"
+          description: "The token. `Cache-Control: no-store`."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      security: []
+      summary: Exchange the one-time code for the app's access token
+      tags:
+      - app-token
+  /api/v1/admin/invitations:
+    get:
+      description: |
+        Admins only (403 otherwise). Every open invitation of every admin: not used, not cancelled, not expired
+        (CORE-USER-3). Newest first (`createdAt` descending, then `id`). Loaded in parts, see
+        [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      operationId: listInvitations
+      parameters:
+      - description: "How many items to return at most, 1 to 100; 50 when left out.\
+          \ Any other value is answered with 400 `paging.limit-invalid`. A page can\
+          \ hold fewer items even when more follow only at the end of the list."
+        in: query
+        name: limit
+        required: false
+        schema:
+          format: int32
+          type: integer
+      - description: "Where to continue: the `nextCursor` of the previous page, sent\
+          \ back unchanged. Leave it out for the first page. Send the same filters\
+          \ as for the first page. A cursor that is malformed, older than the server's\
+          \ format, longer than 1024 characters, or was made for another list, sort\
+          \ or filter is answered with 400 `paging.cursor-invalid`; load the list\
+          \ from the start then."
+        in: query
+        name: after
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPage"
+          description: One part of the list.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Open invitation links
+      tags:
+      - invitations
+    post:
+      description: |
+        Admins only. A new link `/join/<token>` that works once and expires after 7 days, or earlier when the
+        admin who made it is disabled, deleted or loses the Admin role (CORE-USER-1). Magnest does not send it;
+        the admin copies it. The token is shown only in this answer (`Cache-Control: no-store`); the server keeps
+        only its hash.
+      operationId: createInvitation
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedLink"
+          description: "The link, to copy now."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Create an invitation link
+      tags:
+      - invitations
+  /api/v1/admin/invitations/{invitationId}:
+    delete:
+      description: |
+        Admins only; any admin may cancel any admin's invitation. The link stops working at once (CORE-USER-3).
+        Error code: `users.invitation-not-found` (404: unknown, used, cancelled or expired).
+      operationId: cancelInvitation
+      parameters:
+      - in: path
+        name: invitationId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: Cancelled.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Cancel an open invitation
+      tags:
+      - invitations
+  /api/v1/admin/users:
+    get:
+      description: |
+        Admins only. With `status=current` (the default): every account that is not deleted, active or disabled
+        (CORE-USER-4), sorted by display name (ignoring case), then `id`. With `status=deleted`: accounts deleted
+        in the last 30 days, which can still be restored (CORE-USER-10), newest deletion first, then `id`. Never
+        anything a user keeps: no titles, previews or other content. Loaded in parts, see
+        [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists);
+        a cursor works only with the same `status` and `q`.
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid`, `users.search-invalid` (400: `q` longer
+        than 100 characters).
+      operationId: listUsers
+      parameters:
+      - description: Which accounts; `current` when left out.
+        in: query
+        name: status
+        required: false
+        schema:
+          $ref: "#/components/schemas/UserListStatus"
+      - description: |
+          Search: part of the display name or the username, ignoring case. Spaces around it are ignored; empty
+          means everyone.
+        in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - description: "How many items to return at most, 1 to 100; 50 when left out.\
+          \ Any other value is answered with 400 `paging.limit-invalid`. A page can\
+          \ hold fewer items even when more follow only at the end of the list."
+        in: query
+        name: limit
+        required: false
+        schema:
+          format: int32
+          type: integer
+      - description: "Where to continue: the `nextCursor` of the previous page, sent\
+          \ back unchanged. Leave it out for the first page. Send the same filters\
+          \ as for the first page. A cursor that is malformed, older than the server's\
+          \ format, longer than 1024 characters, or was made for another list, sort\
+          \ or filter is answered with 400 `paging.cursor-invalid`; load the list\
+          \ from the start then."
+        in: query
+        name: after
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserPage"
+          description: One part of the list.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Users of the server
+      tags:
+      - users
+  /api/v1/admin/users/counts:
+    get:
+      description: Admins only. For the tabs of Admin › Users.
+      operationId: countUsers
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserCounts"
+          description: The counts.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: How many users there are
+      tags:
+      - users
+  /api/v1/admin/users/{userId}:
+    get:
+      description: |
+        Admins only. Error code: `users.user-not-found` (404).
+      operationId: getUser
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: The user.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "One user, for the actions panel"
+      tags:
+      - users
+  /api/v1/admin/users/{userId}/roles/admin:
+    delete:
+      description: |
+        Admins only (CORE-USER-5), also from yourself. Takes effect at once; the user's open invitations are
+        cancelled. Doing it again changes nothing.
+        Error codes: `users.last-admin` (409: the last active admin keeps the role, CORE-USER-6, also when two admins
+        act at the same moment), `users.user-not-found` (404).
+      operationId: revokeAdminRole
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: The user as it is now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Remove the Admin role
+      tags:
+      - users
+    put:
+      description: |
+        Admins only (CORE-USER-5). Takes effect at once. Doing it again changes nothing.
+        Error codes: `users.user-disabled` (422: only active users can become admins), `users.user-not-found` (404).
+      operationId: grantAdminRole
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: The user as it is now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Make a user an admin
+      tags:
+      - users
+  /api/v1/admin/users/{userId}/disable:
+    post:
+      description: |
+        Admins only (CORE-USER-9). The user is signed out everywhere at once and cannot sign in; content and shares
+        stay; roles are kept for when the account is enabled again; an admin's open invitations are cancelled.
+        Doing it again changes nothing.
+        Error codes: `users.not-yourself` (422), `users.last-admin` (409), `users.user-not-found` (404).
+      operationId: disableUser
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: The user as it is now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Disable an account
+      tags:
+      - users
+  /api/v1/admin/users/{userId}/enable:
+    post:
+      description: |
+        Admins only (CORE-USER-9). The user signs in again as before, with the same roles. Doing it again changes
+        nothing. Error code: `users.user-not-found` (404).
+      operationId: enableUser
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: The user as it is now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Enable a disabled account
+      tags:
+      - users
+  /api/v1/admin/users/{userId}/reset-link:
+    post:
+      description: |
+        Admins only (CORE-USER-7). A new link `/reset-password/<token>` that works once for 24 hours, as described
+        in CORE-AUTH-10; older open reset links of the user stop working. Magnest does not send it; the admin
+        copies it. The token is shown only in this answer (`Cache-Control: no-store`).
+        Error codes: `users.user-disabled` (422: enable the account first), `users.user-not-found` (404).
+      operationId: createUserResetLink
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedLink"
+          description: "The link, to copy now."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Create a password reset link for a user
+      tags:
+      - users
+  /api/v1/admin/users/{userId}/second-factor/turn-off:
+    post:
+      description: |
+        Admins only (CORE-USER-8), for a user who lost both the phone and the recovery codes. The app and the
+        recovery codes are removed; the password does not change. The user sees a notice after the next sign-in.
+        Error codes: `users.second-factor-off` (409: it is off already), `users.user-not-found` (404).
+      operationId: turnOffUserSecondFactor
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: The user as it is now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Turn off a user's lost second factor
+      tags:
+      - users
+  /api/v1/admin/users/{userId}/delete:
+    post:
+      description: |
+        Admins only (CORE-USER-10). The user is signed out everywhere at once and cannot sign in; their content
+        and shares disappear for everyone; copies that other people saved stay. An admin's open invitations are
+        cancelled. For 30 days an admin can restore the account, and its username and email address stay
+        reserved; then it is removed for good.
+        Error codes: `users.confirmation-mismatch` (422: `confirmUsername` is not the username), `users.not-yourself`
+        (422), `users.last-admin` (409), `users.user-not-found` (404, also when it is deleted already).
+      operationId: deleteUser
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteUserRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: "The user as it is now, with `deletion`."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "Delete an account, restorable for 30 days"
+      tags:
+      - users
+  /api/v1/admin/users/{userId}/restore:
+    post:
+      description: |
+        Admins only (CORE-USER-10), within 30 days of the deletion. The account comes back as it was, with its
+        content, shares and roles, active or disabled; invitations cancelled by the deletion stay cancelled.
+        Doing it again changes nothing. Error code: `users.user-not-found` (404: unknown, or deleted more than
+        30 days ago).
+      operationId: restoreUser
+      parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+          description: The user as it is now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Restore a deleted account
+      tags:
+      - users
+  /api/v1/users/me/profile:
+    get:
+      description: "Any signed-in user (CORE-USER-11). The username, display name\
+        \ and email address of your own account."
+      operationId: getProfile
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+          description: The profile.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: My profile
+      tags:
+      - profile
+    patch:
+      description: |
+        Any signed-in user, at any time (CORE-USER-11). The username cannot be changed.
+        Error code: `users.display-name-invalid` (422: empty or longer than 100 characters).
+      operationId: updateProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+          description: The profile as it is now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Change my display name
+      tags:
+      - profile
+  /api/v1/users/me/image-save-mode:
+    put:
+      description: |
+        Any signed-in user. The choice between saving images as they are and compressed, which the save popup
+        starts with next time (CORE-IMG-3). The web app sends it when the user saves with a changed choice.
+      operationId: changeImageSaveMode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageSaveModeChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+          description: The profile as it is now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Remember how I save images
+      tags:
+      - profile
+  /api/v1/users/me/image-settings:
+    get:
+      description: |
+        Any signed-in user (CORE-IMG-14). The longest side and quality used when an image is saved as compressed,
+        wherever it is saved, and whether an admin turned originals off (CORE-IMG-16). Since API 1.2.0.
+      operationId: getImageSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageSettings"
+          description: The settings.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: How my compressed images are made
+      tags:
+      - profile
+    put:
+      description: |
+        Any signed-in user, at any time (CORE-IMG-14). Applies to images saved from now on; images already saved
+        are not touched. Error code: `users.image-settings-invalid` (422: a side or quality that is not offered).
+        Since API 1.2.0.
+      operationId: changeImageSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageSettingsChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageSettings"
+          description: The settings as they are now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Change how my compressed images are made
+      tags:
+      - profile
+  /api/v1/admin/image-settings:
+    get:
+      description: "Admins only (CORE-IMG-15, 16). Since API 1.2.0."
+      operationId: getServerImageSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerImageSettings"
+          description: The settings.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: The server's settings for images
+      tags:
+      - server-settings
+    put:
+      description: |
+        Admins only. The size and quality apply to accounts created from now on; existing users keep theirs
+        (CORE-IMG-15). "Always compress images" applies to every user at once, admins included, and changes nothing
+        about images already saved (CORE-IMG-16). Error code: `users.image-settings-invalid` (422). Since API 1.2.0.
+      operationId: changeServerImageSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServerImageSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerImageSettings"
+          description: The settings as they are now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Change the server's settings for images
+      tags:
+      - server-settings
+  /api/v1/users/me/email:
+    put:
+      description: |
+        Any signed-in user (CORE-USER-11); always needs the current password. A wrong password counts like a wrong
+        sign-in of the account (CORE-AUTH-2). The email address is then a second way to sign in.
+        Error codes: `users.email-invalid` (422), `users.wrong-password` (422), `users.email-taken` (409: another
+        account has it, also one deleted in the last 30 days), `auth.too-many-attempts` (429, with `Retry-After` and
+        `retryAfterSeconds`).
+      operationId: changeEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailChange"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+          description: The profile as it is now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "Add, change or remove my email address"
+      tags:
+      - profile
+  /api/v1/images:
+    post:
+      description: |
+        One request per file; the body is the file itself. The server checks the content, not the name: JPEG,
+        PNG, GIF, WebP and AVIF are saved (CORE-IMG-4). The size limit (35 MB by default) is measured before
+        compression, the pixel limit (100 megapixels by default) is checked before the image is unpacked.
+
+        With `duplicates=hold` (the default), a file whose exact bytes the user already has in their library (not in
+        the trash) is not saved and not kept: the answer is 200 with `duplicateOf`. Send the same file again with
+        `duplicates=save` to save it anyway (CORE-IMG-7). Only the user's own library is compared.
+
+        Otherwise the image is saved (201 with `item`): as it is, or compressed to WebP (`mode=compressed`) with the
+        user's longest side and quality (CORE-IMG-14), metadata kept; animated images and images that would get
+        larger stay as they are (CORE-IMG-3). While an admin has turned originals off, `mode=original` is saved as
+        compressed too, never refused (CORE-IMG-16); `storedAs` in the answer says what happened. It goes into the collection `collectionId`, or into none (Unsorted).
+
+        Error codes: `storage.image-unsupported`, `storage.image-heic` (save it as JPEG first),
+        `storage.image-too-large`, `storage.image-too-many-pixels`, `storage.image-unreadable` (422),
+        `storage.disk-full` (409, CORE-IMG-12), `content.collection-not-found` (404), `content.file-name-invalid`
+        (400: longer than 255 characters), `content.source-url-invalid` (400), `content.idempotency-key-invalid`
+        (400), `content.upload-in-progress` (409, with `Retry-After`: the same `Idempotency-Key` is still being
+        saved by another request).
+
+        Apps and extensions (token permission `images:write`) send an `Idempotency-Key` with every image. For 90
+        days, a request with a key that already saved an image saves nothing and gets the first answer again (201,
+        header `Idempotent-Replayed: true`), also when the item has been moved to the trash or deleted since
+        (EXT-QUEUE-3). A `duplicateOf` answer and errors are not kept under the key, so "Save anyway" sends the same
+        key again with `duplicates=save`.
+      operationId: uploadImage
+      parameters:
+      - description: "Save the file as it is, or compressed (CORE-IMG-3); see above\
+          \ for originals turned off."
+        in: query
+        name: mode
+        required: true
+        schema:
+          $ref: "#/components/schemas/SaveMode"
+      - description: The user's collection to put the image into; left out for Unsorted.
+        in: query
+        name: collectionId
+        required: false
+        schema:
+          format: uuid
+          type: string
+      - description: What to do with a file the user already has; `hold` when left
+          out.
+        in: query
+        name: duplicates
+        required: false
+        schema:
+          $ref: "#/components/schemas/DuplicateHandling"
+      - description: |
+          The name of the file on the user's device, kept as a detail (CORE-IMG-10) and used for downloads
+          without a title. At most 255 characters; folders and control characters are removed.
+        in: query
+        name: fileName
+        required: false
+        schema:
+          type: string
+      - description: |
+          The address of the page the image was saved from, shown in its details (EXT-IMG-1). Only `http` and
+          `https`, at most 2048 characters; stored as sent and never opened by the server. Since API 1.1.0.
+        in: query
+        name: sourceUrl
+        required: false
+        schema:
+          type: string
+      - description: |
+          True for a screenshot taken by the extension; its details say "Screenshot" (CORE-ITEM-5, EXT-IMG-5).
+          It changes nothing about how the image is saved. Since API 1.1.0.
+        in: query
+        name: screenshot
+        required: false
+        schema:
+          type: boolean
+      - description: |
+          A UUID the client chose for this image; repeats with the same key never save it twice (see above).
+          Since API 1.1.0.
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              format: binary
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageUploadResult"
+          description: The image was saved.
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageUploadResult"
+          description: The user already has this file; nothing was saved.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Save one image
+      tags:
+      - images
+  /api/v1/images/limits:
+    get:
+      description: |
+        The limits the admin set in the settings file (CORE-IMG-4), so that the save popup can name files that are
+        too large before anything is uploaded (CORE-IMG-5). The server checks them again for every upload.
+      operationId: getImageLimits
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageLimits"
+          description: The limits as they are now.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: The limits for one image
+      tags:
+      - images
+  /api/v1/images/disk-space:
+    get:
+      description: |
+        Free disk space of the media files and, when the server can see it, of the database (CORE-IMG-11, 12). The
+        web app asks every minute and warns on every page: `low` is less than 10 GB or 10 % free (whichever is
+        smaller), `full` less than 1 GB, and then uploads are refused with `storage.disk-full`. Only admins get the
+        numbers. Measured on every request.
+      operationId: getDiskSpace
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiskSpace"
+          description: The state of the disk with the least room.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Whether there is room for new images
+      tags:
+      - images
+  /api/v1/library/items:
+    get:
+      description: |
+        Every image in the user's library that is not in the trash, whether or not it is in a collection
+        (CORE-LIB-1). Sorted by the date it was saved, newest first, then by `id`. Loaded in parts, see
+        [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      operationId: listLibrary
+      parameters:
+      - description: "How many items to return at most, 1 to 100; 50 when left out.\
+          \ Any other value is answered with 400 `paging.limit-invalid`. A page can\
+          \ hold fewer items even when more follow only at the end of the list."
+        in: query
+        name: limit
+        required: false
+        schema:
+          format: int32
+          type: integer
+      - description: "Where to continue: the `nextCursor` of the previous page, sent\
+          \ back unchanged. Leave it out for the first page. Send the same filters\
+          \ as for the first page. A cursor that is malformed, older than the server's\
+          \ format, longer than 1024 characters, or was made for another list, sort\
+          \ or filter is answered with 400 `paging.cursor-invalid`; load the list\
+          \ from the start then."
+        in: query
+        name: after
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GridImagePage"
+          description: One part of the list.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "All images of the user, newest first"
+      tags:
+      - library
+  /api/v1/library/unsorted/items:
+    get:
+      description: |
+        Every image of the user that is in no collection (collections in the trash do not count), CORE-COL-8.
+        Sorted like the library: date saved, newest first, then `id`. Loaded in parts.
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      operationId: listUnsorted
+      parameters:
+      - description: "How many items to return at most, 1 to 100; 50 when left out.\
+          \ Any other value is answered with 400 `paging.limit-invalid`. A page can\
+          \ hold fewer items even when more follow only at the end of the list."
+        in: query
+        name: limit
+        required: false
+        schema:
+          format: int32
+          type: integer
+      - description: "Where to continue: the `nextCursor` of the previous page, sent\
+          \ back unchanged. Leave it out for the first page. Send the same filters\
+          \ as for the first page. A cursor that is malformed, older than the server's\
+          \ format, longer than 1024 characters, or was made for another list, sort\
+          \ or filter is answered with 400 `paging.cursor-invalid`; load the list\
+          \ from the start then."
+        in: query
+        name: after
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GridImagePage"
+          description: One part of the list.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "Images in no collection, newest first"
+      tags:
+      - library
+  /api/v1/library/counts:
+    get:
+      description: "For the page titles of the library and Unsorted, and the Unsorted\
+        \ entry of the collections list."
+      operationId: countLibrary
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryCounts"
+          description: The counts.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: How many images the library and Unsorted hold
+      tags:
+      - library
+  /api/v1/collection-names:
+    get:
+      description: |
+        Every collection of the user that is not in the trash, with only its name, in one answer: for the save
+        popup of the browser extension, which searches it itself (EXT-IMG-2). Same order as `listCollections`: the
+        newest addition first, an empty collection by the date it was created, then by `id`. Unsorted is not in
+        it. Since API 1.1.0.
+      operationId: listCollectionNames
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/CollectionName"
+                type: array
+          description: The names.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: The names of all the user's collections
+      tags:
+      - collections
+  /api/v1/collections:
+    get:
+      description: |
+        Every collection of the user that is not in the trash (CORE-COL-1), the one with the newest addition first;
+        an empty collection counts by the date it was created. Then by `id`. Unsorted is not in this list (see
+        `countLibrary` and `listUnsorted`). Each entry has its number of images and up to six of its newest
+        images. Loaded in parts. Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      operationId: listCollections
+      parameters:
+      - description: "How many items to return at most, 1 to 100; 50 when left out.\
+          \ Any other value is answered with 400 `paging.limit-invalid`. A page can\
+          \ hold fewer items even when more follow only at the end of the list."
+        in: query
+        name: limit
+        required: false
+        schema:
+          format: int32
+          type: integer
+      - description: "Where to continue: the `nextCursor` of the previous page, sent\
+          \ back unchanged. Leave it out for the first page. Send the same filters\
+          \ as for the first page. A cursor that is malformed, older than the server's\
+          \ format, longer than 1024 characters, or was made for another list, sort\
+          \ or filter is answered with 400 `paging.cursor-invalid`; load the list\
+          \ from the start then."
+        in: query
+        name: after
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionPage"
+          description: One part of the list.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "The user's collections, with their newest images"
+      tags:
+      - collections
+    post:
+      description: |
+        A new, empty collection (CORE-COL-2). The name is required, at most 100 characters, spaces around it are
+        removed; the user cannot have two collections with the same name, ignoring upper and lower case and
+        collections in the trash; "Unsorted" and "Magpie" cannot be used (CORE-COL-3).
+        Error codes: `content.collection-name-invalid` (422: empty or too long),
+        `content.collection-name-reserved` (422), `content.collection-name-taken` (409),
+        `content.collection-description-invalid` (422: longer than 2000 characters).
+      operationId: createCollection
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionDetails"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Collection"
+          description: The new collection.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Create a collection
+      tags:
+      - collections
+  /api/v1/collections/{collectionId}:
+    delete:
+      description: |
+        CORE-COL-7. The images stay in the library and in their other collections. The collection disappears at
+        once and is removed for good after 30 days. Error code: `content.collection-not-found` (404).
+      operationId: trashCollection
+      parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: In the trash.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Move a collection to the trash
+      tags:
+      - collections
+    get:
+      description: "For the page of a collection (CORE-COL-4). Error code: `content.collection-not-found`\
+        \ (404)."
+      operationId: getCollection
+      parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Collection"
+          description: The collection.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: One collection
+      tags:
+      - collections
+    put:
+      description: |
+        CORE-COL-5. The rules for names apply; changing only upper and lower case is possible. Error codes: those
+        of `createCollection` and `content.collection-not-found` (404).
+      operationId: updateCollection
+      parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionDetails"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Collection"
+          description: The changed collection.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Rename a collection or change its description
+      tags:
+      - collections
+  /api/v1/collections/{collectionId}/items:
+    get:
+      description: |
+        CORE-COL-4: sorted by the date the image was added to the collection, newest first, then by `id`. Loaded in
+        parts. Error codes: `content.collection-not-found` (404), `paging.limit-invalid`, `paging.cursor-invalid`
+        (400).
+      operationId: listCollectionItems
+      parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: "How many items to return at most, 1 to 100; 50 when left out.\
+          \ Any other value is answered with 400 `paging.limit-invalid`. A page can\
+          \ hold fewer items even when more follow only at the end of the list."
+        in: query
+        name: limit
+        required: false
+        schema:
+          format: int32
+          type: integer
+      - description: "Where to continue: the `nextCursor` of the previous page, sent\
+          \ back unchanged. Leave it out for the first page. Send the same filters\
+          \ as for the first page. A cursor that is malformed, older than the server's\
+          \ format, longer than 1024 characters, or was made for another list, sort\
+          \ or filter is answered with 400 `paging.cursor-invalid`; load the list\
+          \ from the start then."
+        in: query
+        name: after
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GridImagePage"
+          description: One part of the list.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "Images of a collection, newest addition first"
+      tags:
+      - collections
+    post:
+      description: |
+        Adds the images to the collection (CORE-LIB-4, CORE-ITEM-4); images already in it stay where they are. It
+        never takes them out of other collections. `addedAt` puts an image back at its old place, for "Undo" after
+        removing it (CORE-COL-6); it cannot be in the future. At most 500 images at once. Error codes:
+        `content.collection-not-found`, `content.item-not-found` (404: an image that is not the user's or is in the
+        trash), `content.too-many-items` (422).
+      operationId: addToCollection
+      parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionAdditions"
+        required: true
+      responses:
+        "204":
+          description: In the collection.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Put images into a collection
+      tags:
+      - collections
+  /api/v1/collections/{collectionId}/items/removal:
+    post:
+      description: |
+        CORE-COL-6. The images stay in the library and in their other collections; one that is then in no
+        collection appears in Unsorted. Answers when each image had been added, so that "Undo" can put it back
+        with `addToCollection`. Images that are not in the collection are ignored. At most 500 at once.
+        Error codes: `content.collection-not-found` (404), `content.too-many-items` (422).
+      operationId: removeFromCollection
+      parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemIds"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionRemovals"
+          description: What was taken out.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Take images out of a collection
+      tags:
+      - collections
+  /api/v1/items/{itemId}:
+    get:
+      description: |
+        The image with its details and collections (CORE-ITEM-1, 4, 5). With `in`, also the previous and the next
+        image in that grid's order (CORE-ITEM-2): `library`, `unsorted`, or `collection` together with
+        `collectionId`. An image that does not exist, is in the trash or belongs to someone else is answered the
+        same way: `content.item-not-found` (404). `content.collection-not-found` (404) for an unknown
+        `collectionId`.
+      operationId: getItem
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: The grid the user came from; no neighbours when left out.
+        in: query
+        name: in
+        required: false
+        schema:
+          $ref: "#/components/schemas/GridContext"
+      - description: "The collection, when `in=collection`."
+        in: query
+        name: collectionId
+        required: false
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: The image.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "One image, for the item view"
+      tags:
+      - items
+  /api/v1/items/{itemId}/details:
+    put:
+      description: |
+        CORE-ITEM-3. Both are optional: empty or only spaces means none. Title at most 200 characters,
+        description at most 2000; spaces around them are removed. Error codes: `content.item-not-found` (404),
+        `content.title-invalid`, `content.description-invalid` (422).
+      operationId: updateItemDetails
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemDetailsUpdate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: The changed image.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Change the title and the description of an image
+      tags:
+      - items
+  /api/v1/items/trash:
+    post:
+      description: |
+        CORE-ITEM-7, CORE-LIB-3, 4. The images disappear from the library and all collections at once; they are
+        removed for good after the days set on the server (30 by default, CORE-TRASH-6). Images that are not the user's or are already in the trash are ignored.
+        At most 500 at once. Error code: `content.too-many-items` (422).
+      operationId: trashItems
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemIds"
+        required: true
+      responses:
+        "204":
+          description: In the trash.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Move images to the trash
+      tags:
+      - items
+  /api/v1/images/save-options:
+    get:
+      description: |
+        The limits for one image (CORE-IMG-4), the user's compression settings (CORE-IMG-14), whether originals
+        may be saved (CORE-IMG-16), the web app's last choice (CORE-IMG-3) and the room left on the disk
+        (CORE-IMG-11, 12). Apps and extensions may call it with a token (`images:write`); they keep their own last
+        choice. Since API 1.2.0.
+      operationId: getSaveOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaveOptions"
+          description: The options.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Everything a save popup needs
+      tags:
+      - images
+  /api/v1/items/{itemId}/keep-original:
+    put:
+      description: |
+        "Keep original" (CORE-COMP-2): hides the suggestion for this image for good; "Compress" stays in its menu.
+        `content.item-not-found` (404). Since API 1.2.0.
+      operationId: keepOriginal
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: Kept.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Keep this original and stop suggesting to compress it
+      tags:
+      - compression
+  /api/v1/items/{itemId}/compression:
+    post:
+      description: |
+        CORE-COMP-3. Converts the stored original to WebP with the user's current settings and points the image to
+        the new file; title, description, collections, source and date saved stay the same. The original file is
+        removed once nothing else uses it. If the result would not be smaller, nothing changes, the suggestion is
+        hidden ("Keep original") and the answer is `content.compression-not-smaller` (409). Other error codes:
+        `content.item-not-found` (404), `content.image-animated` (409), `content.image-already-compressed` (409),
+        `storage.image-unreadable` (422). Since API 1.2.0.
+      operationId: compressItem
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompressionResult"
+          description: Compressed.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Compress one saved image
+      tags:
+      - compression
+  /api/v1/items/compression-estimate:
+    post:
+      description: |
+        For the confirmations (CORE-COMP-3, 4): how many of the images are originals that would be compressed, how
+        many are skipped, about how much space it frees, and the settings used. Images that are not the user's or are
+        in the trash are not counted. At most 500 at once. Error code: `content.too-many-items` (422). Since API 1.2.0.
+      operationId: estimateCompression
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemIds"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompressionEstimate"
+          description: The estimate.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: What compressing these images would do
+      tags:
+      - compression
+  /api/v1/compression-runs:
+    get:
+      description: |
+        So that the web app can show the summary at the end, also after the tab was closed (at most 20, newest
+        first). Since API 1.2.0.
+      operationId: listOpenCompressionRuns
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompressionRunList"
+          description: The runs.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: My runs that are still going or whose summary I have not seen
+      tags:
+      - compression
+    post:
+      description: |
+        CORE-COMP-4. Takes the originals among the images (also those of 1 MB or less) and compresses them one after
+        the other in the background with the user's settings at the time each one is done; the run goes on after a
+        restart of the server. Already compressed and animated images, files that would not get smaller and images
+        moved to the trash meanwhile are skipped. Images that are not the user's are ignored. At most 500 at once.
+        Error code: `content.too-many-items` (422). Since API 1.2.0.
+      operationId: startCompressionRun
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemIds"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompressionRun"
+          description: The run has started.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Compress several images in the background
+      tags:
+      - compression
+  /api/v1/compression-runs/{runId}:
+    get:
+      description: "`content.compression-run-not-found` (404), also for runs of other\
+        \ users. Since API 1.2.0."
+      operationId: getCompressionRun
+      parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompressionRun"
+          description: The run.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: How a run is going
+      tags:
+      - compression
+  /api/v1/compression-runs/{runId}/seen:
+    post:
+      description: '`content.compression-run-not-found` (404). Since API 1.2.0.'
+      operationId: markCompressionRunSeen
+      parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: Noted.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: The summary of a finished run was shown
+      tags:
+      - compression
+  /api/v1/items/collection-count:
+    post:
+      description: |
+        For the question before moving selected images to the trash (CORE-LIB-4). Images that are not the user's
+        are not counted. At most 500 at once. Error code: `content.too-many-items` (422).
+      operationId: countItemsInCollections
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemIds"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsInCollections"
+          description: The count.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: How many of these images are in collections
+      tags:
+      - items
+  /api/v1/items/{itemId}/file:
+    get:
+      description: |
+        The file as it is stored, to show it large (CORE-ITEM-1). Never changes, so the browser may keep it
+        (`Cache-Control: private, max-age=31536000, immutable`). Error code: `content.item-not-found` (404).
+      operationId: getItemFile
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            image/*:
+              schema:
+                format: binary
+                type: string
+          description: The file.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: The stored file
+      tags:
+      - items
+  /api/v1/items/{itemId}/preview/{size}:
+    get:
+      description: |
+        WebP, 400 (`small`) or 1200 (`medium`) pixels wide, never enlarged, turned the right way up, the first
+        frame of an animated image (CORE-IMG-8). `animated`: a moving 400 px preview of an animated GIF or WebP
+        (CORE-IMG-9; 404 for other images). Cached like the file. Error codes: `content.item-not-found`,
+        `content.preview-not-found` (404).
+      operationId: getItemPreview
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - in: path
+        name: size
+        required: true
+        schema:
+          $ref: "#/components/schemas/PreviewSize"
+      responses:
+        "200":
+          content:
+            image/webp:
+              schema:
+                format: binary
+                type: string
+          description: The preview.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: A preview of the image
+      tags:
+      - items
+  /api/v1/items/{itemId}/download:
+    get:
+      description: |
+        CORE-ITEM-6. `original`: the file as it is stored; `jpeg` or `png`: converted (the first frame of an
+        animated image, which is why the web app offers only `original` for those). Sent as an attachment named
+        after the title, else the name it was uploaded with, else the date it was saved. Error code:
+        `content.item-not-found` (404).
+      operationId: downloadItem
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: '`original` when left out.'
+        in: query
+        name: format
+        required: false
+        schema:
+          $ref: "#/components/schemas/DownloadFormat"
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                format: binary
+                type: string
+          description: The file.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Download the image
+      tags:
+      - items
+  /api/v1/items/restore:
+    post:
+      description: |
+        "Undo" after moving images to the trash (CORE-TRASH-1): they are back in the library and in their collections,
+        exactly where they were. Images that are not the user's or not in the trash are ignored. At most 500 at once.
+        Error code: `content.too-many-items` (422).
+      operationId: restoreItems
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemIds"
+        required: true
+      responses:
+        "204":
+          description: Back from the trash.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Take images out of the trash again
+      tags:
+      - items
+  /api/v1/collections/{collectionId}/restore:
+    post:
+      description: |
+        "Undo" after moving a collection to the trash (CORE-TRASH-1, CORE-COL-7): it is back with its images. If the
+        user has meanwhile given its name to another collection, it gets the first free number, such as
+        "Autumn palette 2". Error code: `content.collection-not-found` (404: not the user's or not in the trash).
+      operationId: restoreCollection
+      parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Collection"
+          description: "The collection as it is now, possibly with a numbered name."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Take a collection out of the trash again
+      tags:
+      - collections
+  /api/v1/trash:
+    get:
+      description: |
+        For the trash page (CORE-TRASH-2, 6): the days this server keeps things in the trash, and how many of the
+        user's images and collections are in it.
+      operationId: getTrashSummary
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashSummary"
+          description: The summary.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "How long the trash keeps things, and what is in it"
+      tags:
+      - trash
+  /api/v1/trash/items:
+    get:
+      description: |
+        CORE-TRASH-2. Sorted by the time they were moved to the trash, newest first, then by `id`. Loaded in parts,
+        see [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
+        Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+      operationId: listTrashedImages
+      parameters:
+      - description: "How many items to return at most, 1 to 100; 50 when left out.\
+          \ Any other value is answered with 400 `paging.limit-invalid`. A page can\
+          \ hold fewer items even when more follow only at the end of the list."
+        in: query
+        name: limit
+        required: false
+        schema:
+          format: int32
+          type: integer
+      - description: "Where to continue: the `nextCursor` of the previous page, sent\
+          \ back unchanged. Leave it out for the first page. Send the same filters\
+          \ as for the first page. A cursor that is malformed, older than the server's\
+          \ format, longer than 1024 characters, or was made for another list, sort\
+          \ or filter is answered with 400 `paging.cursor-invalid`; load the list\
+          \ from the start then."
+        in: query
+        name: after
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashedImagePage"
+          description: One part of the list.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "The user's images in the trash, last deleted first"
+      tags:
+      - trash
+  /api/v1/trash/collections:
+    get:
+      description: |
+        CORE-TRASH-2. Sorted like the images. Loaded in parts. Error codes: `paging.limit-invalid`,
+        `paging.cursor-invalid` (400).
+      operationId: listTrashedCollections
+      parameters:
+      - description: "How many items to return at most, 1 to 100; 50 when left out.\
+          \ Any other value is answered with 400 `paging.limit-invalid`. A page can\
+          \ hold fewer items even when more follow only at the end of the list."
+        in: query
+        name: limit
+        required: false
+        schema:
+          format: int32
+          type: integer
+      - description: "Where to continue: the `nextCursor` of the previous page, sent\
+          \ back unchanged. Leave it out for the first page. Send the same filters\
+          \ as for the first page. A cursor that is malformed, older than the server's\
+          \ format, longer than 1024 characters, or was made for another list, sort\
+          \ or filter is answered with 400 `paging.cursor-invalid`; load the list\
+          \ from the start then."
+        in: query
+        name: after
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashedCollectionPage"
+          description: One part of the list.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "The user's collections in the trash, last deleted first"
+      tags:
+      - trash
+  /api/v1/trash/items/{itemId}:
+    get:
+      description: |
+        CORE-TRASH-2: the image with the dates and the collections it will return to. It cannot be changed or
+        downloaded while it is in the trash. An image that is not the user's or not in the trash:
+        `content.item-not-found` (404).
+      operationId: getTrashedImage
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashedImageDetail"
+          description: The image.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: "One image in the trash, to look at it"
+      tags:
+      - trash
+  /api/v1/trash/items/{itemId}/preview/{size}:
+    get:
+      description: |
+        The same previews as `/api/v1/items/{itemId}/preview/{size}`, for images in the trash (CORE-TRASH-2). The
+        file itself is not offered. Error codes: `content.item-not-found`, `content.preview-not-found` (404).
+      operationId: getTrashedImagePreview
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - in: path
+        name: size
+        required: true
+        schema:
+          $ref: "#/components/schemas/PreviewSize"
+      responses:
+        "200":
+          content:
+            image/webp:
+              schema:
+                format: binary
+                type: string
+          description: The preview.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: A preview of an image in the trash
+      tags:
+      - trash
+  /api/v1/trash/items/deletion:
+    post:
+      description: |
+        CORE-TRASH-4. Only the user's images that are in the trash; others are ignored. Their files are removed
+        unless another item still uses them. Works when the disk is full. At most 500 at once. Error code:
+        `content.too-many-items` (422).
+      operationId: deleteImagesForever
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemIds"
+        required: true
+      responses:
+        "204":
+          description: Deleted forever.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Delete images in the trash forever
+      tags:
+      - trash
+  /api/v1/trash/collections/{collectionId}:
+    delete:
+      description: |
+        CORE-TRASH-4. Its images are never deleted. A collection that is not the user's or not in the trash:
+        `content.collection-not-found` (404).
+      operationId: deleteCollectionForever
+      parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: Deleted forever.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Delete a collection in the trash forever
+      tags:
+      - trash
+  /api/v1/trash/emptying:
+    post:
+      description: CORE-TRASH-4. Images and collections. Works when the disk is full.
+      operationId: emptyTrash
+      responses:
+        "204":
+          description: The trash is empty.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Delete everything in the user's trash forever
+      tags:
+      - trash
+  /api/v1/admin/updates:
+    get:
+      description: |
+        Admins only. This server's version, the newest version offered (CORE-UPD-1) with the notes of every version
+        between (CORE-UPD-3), the daily check (CORE-UPD-2), whether the updater is installed (CORE-UPD-7) and the
+        update that runs or ran last (CORE-UPD-5, 6). Reads only what the server already knows: it never asks GitHub.
+        Since API 1.3.0.
+      operationId: getUpdates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Updates"
+          description: The state of updates.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Admin › Updates
+      tags:
+      - updates
+  /api/v1/admin/updates/settings:
+    put:
+      description: Admins only (CORE-UPD-2). Since API 1.3.0.
+      operationId: changeUpdateSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettings"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Updates"
+          description: The state of updates afterwards.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Turn the daily check on or off
+      tags:
+      - updates
+  /api/v1/admin/updates/checks:
+    post:
+      description: |
+        Admins only (CORE-UPD-2). Asks GitHub for the list of releases at once, also while the daily check is off.
+        When GitHub cannot be reached the answer is still 200, with `lastCheckFailed`. A development build (`dev`)
+        never checks. Since API 1.3.0.
+      operationId: checkForUpdates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Updates"
+          description: The state of updates after the check.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Check now
+      tags:
+      - updates
+  /api/v1/admin/updates/dismissals:
+    post:
+      description: |
+        Admins only (CORE-UPD-1). Hides the banner for this admin until a version newer than `version` is offered.
+        Admin › Updates still shows the update. Since API 1.3.0.
+      operationId: dismissUpdate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDismissal"
+        required: true
+      responses:
+        "204":
+          description: Hidden.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Later
+      tags:
+      - updates
+  /api/v1/admin/updates/runs:
+    post:
+      description: |
+        Admins only (CORE-UPD-4). Starts the update to `version`, which must be the version offered: a published
+        Magnest release newer than this one. The answer comes at once; the update goes on without the caller:
+        downloading while Magnest keeps running, the copy of the database and keys (during which changes are
+        refused with 503 `updates.update-in-progress`), then the updater restarts Magnest with the new version.
+        Follow it with `GET /api/v1/admin/updates`.
+
+        Error codes: `updates.not-offered` (422: not the version offered), `updates.updater-missing` (409: no
+        updater; update by hand), `updates.already-running` (409: one update at a time). Since API 1.3.0.
+      operationId: startUpdate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRequest"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateRun"
+          description: The update has started.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Update now
+      tags:
+      - updates
+  /api/v1/updates/state:
+    get:
+      description: |
+        Any signed-in user (CORE-UPD-5). The web app asks it from time to time: while it says `updating`, and while
+        the server cannot be reached after that, everyone sees "Magnest is being updated". Since API 1.3.0.
+      operationId: getUpdateState
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateState"
+          description: Whether an update runs.
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "An error, as problem details."
+      summary: Is Magnest being updated?
+      tags:
+      - update-state
 components:
+  parameters:
+    PageLimit:
+      description: "How many items to return at most, 1 to 100; 50 when left out.\
+        \ Any other value is answered with 400 `paging.limit-invalid`. A page can\
+        \ hold fewer items even when more follow only at the end of the list."
+      in: query
+      name: limit
+      required: false
+      schema:
+        format: int32
+        type: integer
+    PageAfter:
+      description: "Where to continue: the `nextCursor` of the previous page, sent\
+        \ back unchanged. Leave it out for the first page. Send the same filters as\
+        \ for the first page. A cursor that is malformed, older than the server's\
+        \ format, longer than 1024 characters, or was made for another list, sort\
+        \ or filter is answered with 400 `paging.cursor-invalid`; load the list from\
+        \ the start then."
+      in: query
+      name: after
+      required: false
+      schema:
+        type: string
+    UserIdPath:
+      in: path
+      name: userId
+      required: true
+      schema:
+        format: uuid
+        type: string
+    CollectionIdPath:
+      in: path
+      name: collectionId
+      required: true
+      schema:
+        format: uuid
+        type: string
+    ItemIdPath:
+      in: path
+      name: itemId
+      required: true
+      schema:
+        format: uuid
+        type: string
+    RunIdPath:
+      in: path
+      name: runId
+      required: true
+      schema:
+        format: uuid
+        type: string
   responses:
     Problem:
       content:
@@ -48,6 +3024,11 @@ components:
         apiVersion: 1.0.0
         serverVersion: 0.1.0
         installationType: home
+        setupOpen: true
+        httpsRequired: true
+        identity:
+          algorithm: ed25519
+          publicKey: publicKey
       properties:
         apiVersion:
           description: "Version of this API description (info.version), semantic versioning."
@@ -59,6 +3040,18 @@ components:
           type: string
         installationType:
           $ref: "#/components/schemas/InstallationType"
+        setupOpen:
+          description: |
+            True while the first admin has not been created. Apps say "Finish setting up your server first" instead
+            of opening the sign-in page (CORE-AUTH-7). Since API 1.1.0.
+          type: boolean
+        httpsRequired:
+          description: |
+            True when this is a public server and this request came over plain HTTP: signing in and connecting
+            apps would be refused, so apps suggest the `https://` address at once (CORE-AUTH-7). Since API 1.1.0.
+          type: boolean
+        identity:
+          $ref: "#/components/schemas/ServerIdentityKey"
       required:
       - apiVersion
       - installationType
@@ -95,9 +3088,2672 @@ components:
             \ this."
           example: users.username-taken
           type: string
+        retryAfterSeconds:
+          description: Only for status 429. Seconds to wait before trying again; the
+            same as the `Retry-After` header.
+          format: int32
+          type: integer
       required:
       - code
       - status
       - title
       - type
       type: object
+    IdentityProof:
+      example:
+        publicKey: publicKey
+        signature: signature
+      properties:
+        publicKey:
+          description: "The server's identity key, as in server info (base64url, 32\
+            \ bytes)."
+          type: string
+        signature:
+          description: |
+            Ed25519 signature, base64url without padding, of the UTF-8 bytes of `magnest-identity-v1` followed by a
+            line feed and the nonce exactly as sent. The key signs nothing else.
+          type: string
+      required:
+      - publicKey
+      - signature
+      type: object
+    IdentityProofRequest:
+      example:
+        nonce: nonce
+      properties:
+        nonce:
+          description: "A fresh random value from the app, 16 to 64 bytes, base64url\
+            \ without padding."
+          type: string
+      required:
+      - nonce
+      type: object
+    SetupStatus:
+      example:
+        open: true
+        setupCodeRequired: true
+        httpsRequired: true
+        secureConnection: true
+      properties:
+        open:
+          description: "True while no admin exists. Once false, it stays false, also\
+            \ after restarts."
+          type: boolean
+        setupCodeRequired:
+          description: True on a public server while setup is open. The code is printed
+            in the server log.
+          type: boolean
+        httpsRequired:
+          description: |
+            True when this server is public and the request did not arrive over HTTPS. Setup and signing in are
+            refused; the web app shows how to open the server over HTTPS.
+          type: boolean
+        secureConnection:
+          description: True when the request arrived over HTTPS (directly or through
+            a trusted reverse proxy).
+          type: boolean
+      required:
+      - httpsRequired
+      - open
+      - secureConnection
+      - setupCodeRequired
+      type: object
+    FirstAdminCreated:
+      example:
+        userId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        username: username
+        displayName: displayName
+      properties:
+        userId:
+          description: Id of the new admin.
+          format: uuid
+          type: string
+        username:
+          description: The username as stored.
+          type: string
+        displayName:
+          description: The display name as stored.
+          type: string
+      required:
+      - displayName
+      - userId
+      - username
+      type: object
+    CreateFirstAdminRequest:
+      example:
+        setupCode: 7K2D-9QXM-4HBR
+        username: robin
+        displayName: Robin
+        password: password
+        email: robin@example.com
+      properties:
+        setupCode:
+          description: "The one-time code from the server log. Required on public\
+            \ servers, ignored on home servers."
+          example: 7K2D-9QXM-4HBR
+          type: string
+        username:
+          description: "Used to sign in. 1 to 64 characters, no @ sign and no spaces.\
+            \ Case is ignored."
+          example: robin
+          type: string
+        displayName:
+          description: Shown to other people on this server. 1 to 100 characters.
+          example: Robin
+          type: string
+        password:
+          description: Must not be empty. No other rules; a second factor is recommended
+            instead.
+          format: password
+          type: string
+        email:
+          description: Optional. Works as login instead of the username.
+          example: robin@example.com
+          type: string
+      required:
+      - displayName
+      - password
+      - username
+      type: object
+    SignInResult:
+      example:
+        status: signed-in
+      properties:
+        status:
+          $ref: "#/components/schemas/SignInStatus"
+      required:
+      - status
+      type: object
+    SignInStatus:
+      description: |
+        `signed-in`: the session cookie is set. `second-factor-required`: the password was right, and the account
+        has a second factor; the code is asked for next (CORE-AUTH-5).
+      enum:
+      - signed-in
+      - second-factor-required
+      type: string
+    SignInRequest:
+      example:
+        login: robin
+        password: password
+      properties:
+        login:
+          description: Username or email address. Upper and lower case make no difference.
+          example: robin
+          type: string
+        password:
+          description: The account's password.
+          format: password
+          type: string
+      required:
+      - login
+      - password
+      type: object
+    CodeRequest:
+      example:
+        code: "123456"
+      properties:
+        code:
+          description: "A 6-digit code from the authenticator app, or a recovery code.\
+            \ Spaces and dashes are ignored."
+          example: "123456"
+          type: string
+      required:
+      - code
+      type: object
+    SecondFactorStatus:
+      example:
+        enabled: true
+        enabledAt: 2000-01-23T04:56:07.000+00:00
+        recoveryCodesLeft: 0
+      properties:
+        enabled:
+          description: True when the second factor is on.
+          type: boolean
+        enabledAt:
+          description: When it was turned on. Missing when it is off.
+          format: date-time
+          type: string
+        recoveryCodesLeft:
+          description: Unused recovery codes. 0 when the second factor is off.
+          format: int32
+          type: integer
+      required:
+      - enabled
+      - recoveryCodesLeft
+      type: object
+    SecondFactorSetup:
+      example:
+        secret: JBSWY3DPEHPK3PXP
+        otpauthUri: otpauthUri
+      properties:
+        secret:
+          description: "The key in Base32, for typing it into the app by hand."
+          example: JBSWY3DPEHPK3PXP
+          type: string
+        otpauthUri:
+          description: The `otpauth://totp/...` URI that the QR code shows.
+          type: string
+      required:
+      - otpauthUri
+      - secret
+      type: object
+    RecoveryCodes:
+      example:
+        codes:
+        - hvue-n8ws
+        - hvue-n8ws
+      properties:
+        codes:
+          description: The 10 recovery codes. They are shown only this once; the server
+            keeps only hashes.
+          items:
+            example: hvue-n8ws
+            type: string
+          type: array
+      required:
+      - codes
+      type: object
+    TurnOffSecondFactorRequest:
+      example:
+        password: password
+        code: code
+        recoveryCode: recoveryCode
+      properties:
+        password:
+          description: The account's password.
+          format: password
+          type: string
+        code:
+          description: A current code from the authenticator app. Either this or `recoveryCode`.
+          type: string
+        recoveryCode:
+          description: "A recovery code, for someone who lost the phone. Either this\
+            \ or `code`."
+          type: string
+      required:
+      - password
+      type: object
+    PasswordConfirmation:
+      example:
+        password: password
+      properties:
+        password:
+          description: The account's password.
+          format: password
+          type: string
+      required:
+      - password
+      type: object
+    ChangePasswordRequest:
+      example:
+        currentPassword: currentPassword
+        newPassword: newPassword
+      properties:
+        currentPassword:
+          description: The password now.
+          format: password
+          type: string
+        newPassword:
+          description: The new password. Must not be empty; no other rules.
+          format: password
+          type: string
+      required:
+      - currentPassword
+      - newPassword
+      type: object
+    ResetLinkInfo:
+      example:
+        username: username
+        secondFactorEnabled: true
+      properties:
+        username:
+          description: The account the link sets a new password for.
+          type: string
+        secondFactorEnabled:
+          description: True when the account's second factor is on; it stays on after
+            the reset.
+          type: boolean
+      required:
+      - secondFactorEnabled
+      - username
+      type: object
+    ResetLinkRequest:
+      example:
+        token: token
+      properties:
+        token:
+          description: The last part of the reset link.
+          type: string
+      required:
+      - token
+      type: object
+    ResetPasswordRequest:
+      example:
+        token: token
+        newPassword: newPassword
+      properties:
+        token:
+          description: The last part of the reset link.
+          type: string
+        newPassword:
+          description: Must not be empty; no other rules.
+          format: password
+          type: string
+      required:
+      - newPassword
+      - token
+      type: object
+    InvitationInfo:
+      example:
+        invitedBy: invitedBy
+      properties:
+        invitedBy:
+          description: Display name of the admin who made the invitation.
+          type: string
+      required:
+      - invitedBy
+      type: object
+    InvitationRequest:
+      example:
+        token: token
+      properties:
+        token:
+          description: The last part of the invitation link.
+          type: string
+      required:
+      - token
+      type: object
+    JoinRequest:
+      example:
+        token: token
+        username: username
+        displayName: displayName
+        password: password
+        email: email
+      properties:
+        token:
+          description: The last part of the invitation link.
+          type: string
+        username:
+          description: "Used to sign in; 1 to 64 characters, no @ and no spaces. Cannot\
+            \ be changed later."
+          type: string
+        displayName:
+          description: Shown to other people on this server; 1 to 100 characters.
+          type: string
+        password:
+          description: Not empty; no other rules (a second factor is recommended instead).
+          format: password
+          type: string
+        email:
+          description: Optional; works as a login instead of the username.
+          nullable: true
+          type: string
+      required:
+      - displayName
+      - password
+      - token
+      - username
+      type: object
+    Device:
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        kind: browser
+        appName: Magnest for Chrome
+        browserName: Firefox
+        osName: macOS
+        lastUsedAt: 2000-01-23T04:56:07.000+00:00
+        current: true
+      properties:
+        id:
+          description: Id for signing this device out.
+          format: uuid
+          type: string
+        kind:
+          description: |
+            `browser`: a signed-in browser (web session). `extension` and `app`: a connected browser extension or app
+            (access token, CORE-AUTH-7).
+          enum:
+          - browser
+          - extension
+          - app
+          type: string
+        appName:
+          description: "For `extension` and `app`, the app's name, e.g. `Magnest for\
+            \ Chrome`."
+          example: Magnest for Chrome
+          type: string
+        browserName:
+          description: "Browser as read from its User-Agent, e.g. `Firefox`. Missing\
+            \ when unknown."
+          example: Firefox
+          type: string
+        osName:
+          description: "Operating system as read from the User-Agent, e.g. `macOS`.\
+            \ Missing when unknown."
+          example: macOS
+          type: string
+        lastUsedAt:
+          description: "Last use, recorded at most once a minute."
+          format: date-time
+          type: string
+        current:
+          description: True for the browser that asks.
+          type: boolean
+      required:
+      - current
+      - id
+      - kind
+      - lastUsedAt
+      type: object
+    SignedInUser:
+      example:
+        userId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        username: username
+        displayName: displayName
+        roles:
+        - admin
+        - admin
+        secondFactorEnabled: true
+        notices:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          kind: password-reset
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          kind: password-reset
+        secureConnection: true
+      properties:
+        userId:
+          description: Id of the user.
+          format: uuid
+          type: string
+        username:
+          description: "Username, used to sign in."
+          type: string
+        displayName:
+          description: Name shown to other people.
+          type: string
+        roles:
+          description: Server roles. Every user is a member; some are also admins.
+          items:
+            $ref: "#/components/schemas/Role"
+          type: array
+        secondFactorEnabled:
+          description: True when the user's second factor is on. The web app recommends
+            it otherwise (CORE-AUTH-4).
+          type: boolean
+        notices:
+          description: |
+            Changes to the account the user has not seen yet. The web app shows them once, right after signing in,
+            then marks them seen (CORE-AUTH-10). Usually empty.
+          items:
+            $ref: "#/components/schemas/AccountNotice"
+          type: array
+        secureConnection:
+          description: |
+            True when this request arrived over HTTPS. On a home server over plain HTTP the web app shows admins a
+            hint that passwords are sent unencrypted (CORE-START-6).
+          type: boolean
+      required:
+      - displayName
+      - notices
+      - roles
+      - secondFactorEnabled
+      - secureConnection
+      - userId
+      - username
+      type: object
+    Role:
+      description: A server role.
+      enum:
+      - admin
+      - member
+      type: string
+    AccountNotice:
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        kind: password-reset
+      properties:
+        id:
+          format: uuid
+          type: string
+        kind:
+          description: |
+            `password-reset`: a new password was set with a reset link. `second-factor-off`: an admin turned the
+            second factor off.
+          enum:
+          - password-reset
+          - second-factor-off
+          type: string
+      required:
+      - id
+      - kind
+      type: object
+    ConnectRequestInfo:
+      example:
+        appName: Magnest for Chrome
+        appKind: extension
+        platform: chrome
+        scopes:
+        - collections:read
+        - collections:read
+        redirectUri: redirectUri
+        state: state
+      properties:
+        appName:
+          description: "The app's name, e.g. `Magnest for Chrome`."
+          example: Magnest for Chrome
+          type: string
+        appKind:
+          $ref: "#/components/schemas/AppKind"
+        platform:
+          description: "The platform as sent, lower case."
+          example: chrome
+          type: string
+        scopes:
+          description: "The permissions asked for, in a fixed order."
+          items:
+            $ref: "#/components/schemas/AppScope"
+          type: array
+        redirectUri:
+          description: The checked redirect URI. "Cancel" sends the browser there
+            with `error=access_denied` and `state`.
+          type: string
+        state:
+          description: "The app's state, unchanged."
+          type: string
+      required:
+      - appKind
+      - appName
+      - platform
+      - redirectUri
+      - scopes
+      - state
+      type: object
+    AppKind:
+      description: "`extension`: a browser extension. `app`: a mobile or desktop app."
+      enum:
+      - extension
+      - app
+      type: string
+    AppScope:
+      description: |
+        `collections:read`: see the user's collections. `images:write`: save images to the library, including
+        creating a collection from the save popup.
+      enum:
+      - collections:read
+      - images:write
+      type: string
+    ConnectRequest:
+      description: "The parameters an app puts into the address of the connect page,\
+        \ unchanged."
+      example:
+        clientId: magnest-browser-extension
+        redirectUri: redirectUri
+        codeChallenge: codeChallenge
+        codeChallengeMethod: S256
+        scope: collections:read images:write
+        state: state
+        platform: chrome
+      properties:
+        clientId:
+          description: "The app, e.g. `magnest-browser-extension`."
+          example: magnest-browser-extension
+          type: string
+        redirectUri:
+          description: "Where the browser goes back to with the code, e.g. `https://<extension-id>.chromiumapp.org/`."
+          type: string
+        codeChallenge:
+          description: Base64url SHA-256 of the app's code verifier (PKCE).
+          type: string
+        codeChallengeMethod:
+          description: Must be `S256`.
+          example: S256
+          type: string
+        scope:
+          description: "Permissions, separated by spaces. `collections:read` and `images:write`."
+          example: collections:read images:write
+          type: string
+        state:
+          description: "The app's own value, passed back unchanged. At most 512 characters."
+          type: string
+        platform:
+          description: "Where the app runs, e.g. `chrome` or `edge`. Names the app\
+            \ on the page and in Devices."
+          example: chrome
+          type: string
+      required:
+      - clientId
+      - codeChallenge
+      - codeChallengeMethod
+      - platform
+      - redirectUri
+      - scope
+      - state
+      type: object
+    ConnectApproval:
+      example:
+        redirectUrl: redirectUrl
+      properties:
+        redirectUrl:
+          description: The redirect URI with `code` and `state` added. The web app
+            opens it.
+          type: string
+      required:
+      - redirectUrl
+      type: object
+    AppTokenInfo:
+      example:
+        deviceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        appName: appName
+        scopes:
+        - collections:read
+        - collections:read
+        user:
+          userId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          username: username
+          displayName: displayName
+      properties:
+        deviceId:
+          description: Id of this connection in Settings › Devices.
+          format: uuid
+          type: string
+        appName:
+          description: "The app's name, e.g. `Magnest for Chrome`."
+          type: string
+        scopes:
+          items:
+            $ref: "#/components/schemas/AppScope"
+          type: array
+        user:
+          $ref: "#/components/schemas/AppTokenUser"
+      required:
+      - appName
+      - deviceId
+      - scopes
+      - user
+      type: object
+    AppTokenUser:
+      example:
+        userId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        username: username
+        displayName: displayName
+      properties:
+        userId:
+          format: uuid
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+      required:
+      - displayName
+      - userId
+      - username
+      type: object
+    AppTokenGrant:
+      example:
+        accessToken: accessToken
+        tokenType: Bearer
+        scopes:
+        - collections:read
+        - collections:read
+        deviceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        user:
+          userId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          username: username
+          displayName: displayName
+        serverIdentity:
+          algorithm: ed25519
+          publicKey: publicKey
+        apiVersion: 1.1.0
+      properties:
+        accessToken:
+          description: "The token, shown only this once. Send it as `Authorization:\
+            \ Bearer <token>`."
+          type: string
+        tokenType:
+          description: Always `Bearer`.
+          example: Bearer
+          type: string
+        scopes:
+          items:
+            $ref: "#/components/schemas/AppScope"
+          type: array
+        deviceId:
+          description: Id of this connection in Settings › Devices.
+          format: uuid
+          type: string
+        user:
+          $ref: "#/components/schemas/AppTokenUser"
+        serverIdentity:
+          $ref: "#/components/schemas/ServerIdentityKey"
+        apiVersion:
+          description: "Version of this API description, as in server info."
+          example: 1.1.0
+          type: string
+      required:
+      - accessToken
+      - apiVersion
+      - deviceId
+      - scopes
+      - serverIdentity
+      - tokenType
+      - user
+      type: object
+    ServerIdentityKey:
+      description: |
+        The server's identity (EXT-CONN-4). Apps pin it when they connect and, before they use an address, ask
+        `POST /api/v1/server/identity-proof` with a fresh random value and check the signature with this key.
+      example:
+        algorithm: ed25519
+        publicKey: publicKey
+      properties:
+        algorithm:
+          description: Always `ed25519`.
+          enum:
+          - ed25519
+          type: string
+        publicKey:
+          description: "The raw 32-byte public key, base64url without padding."
+          type: string
+      required:
+      - algorithm
+      - publicKey
+      type: object
+    AppTokenRequest:
+      example:
+        grantType: authorization_code
+        code: code
+        redirectUri: redirectUri
+        clientId: clientId
+        codeVerifier: codeVerifier
+      properties:
+        grantType:
+          description: Must be `authorization_code`.
+          example: authorization_code
+          type: string
+        code:
+          description: The code from the redirect.
+          type: string
+        redirectUri:
+          description: The same redirect URI as in the connect request.
+          type: string
+        clientId:
+          description: The same client as in the connect request.
+          type: string
+        codeVerifier:
+          description: "The PKCE code verifier, 43 to 128 characters (RFC 7636)."
+          type: string
+      required:
+      - clientId
+      - code
+      - codeVerifier
+      - grantType
+      - redirectUri
+      type: object
+    InvitationPage:
+      description: A part of the list of open invitations.
+      example:
+        items:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          linkStart: linkStart
+          createdAt: 2000-01-23T04:56:07.000+00:00
+          expiresAt: 2000-01-23T04:56:07.000+00:00
+          createdBy:
+            id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            displayName: displayName
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          linkStart: linkStart
+          createdAt: 2000-01-23T04:56:07.000+00:00
+          expiresAt: 2000-01-23T04:56:07.000+00:00
+          createdBy:
+            id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            displayName: displayName
+        nextCursor: nextCursor
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Invitation"
+          type: array
+        nextCursor:
+          description: "Opaque position after the last item of this page, for the\
+            \ `after` parameter of the next request. Left out (or `null`) when this\
+            \ page ends the list. Do not parse it or keep it for long: it is only\
+            \ valid together with the filters of this request."
+          nullable: true
+          type: string
+      required:
+      - items
+      type: object
+    Invitation:
+      description: An open invitation. The link itself is never shown again; `linkStart`
+        tells links apart.
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        linkStart: linkStart
+        createdAt: 2000-01-23T04:56:07.000+00:00
+        expiresAt: 2000-01-23T04:56:07.000+00:00
+        createdBy:
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          displayName: displayName
+      properties:
+        id:
+          format: uuid
+          type: string
+        linkStart:
+          description: "The first characters of the token, e.g. `k7Q2nB`, shown as\
+            \ `join/k7Q2nB…`."
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        createdBy:
+          $ref: "#/components/schemas/UserReference"
+      required:
+      - createdAt
+      - createdBy
+      - expiresAt
+      - id
+      - linkStart
+      type: object
+    UserReference:
+      description: |
+        Another user as shown in lists, without anything they keep. The name is the current display name, or the
+        one they had when they did it if their account was removed since.
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        displayName: displayName
+      properties:
+        id:
+          format: uuid
+          type: string
+        displayName:
+          type: string
+      required:
+      - displayName
+      - id
+      type: object
+    CreatedLink:
+      description: "A one-time link, shown only once."
+      example:
+        path: path
+        expiresAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        path:
+          description: "The part after the server address, e.g. `/join/<token>`. The\
+            \ web app puts its own address in front."
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+      required:
+      - expiresAt
+      - path
+      type: object
+    AdminUserPage:
+      description: A part of the list of users.
+      example:
+        items:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          username: username
+          displayName: displayName
+          roles:
+          - admin
+          - admin
+          status: active
+          joinedAt: 2000-01-23T04:56:07.000+00:00
+          lastUsedAt: 2000-01-23T04:56:07.000+00:00
+          storageBytes: 0
+          isYou: true
+          secondFactorSince: 2000-01-23T04:56:07.000+00:00
+          deletion:
+            deletedAt: 2000-01-23T04:56:07.000+00:00
+            deletedBy:
+              id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+              displayName: displayName
+            removedAt: 2000-01-23T04:56:07.000+00:00
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          username: username
+          displayName: displayName
+          roles:
+          - admin
+          - admin
+          status: active
+          joinedAt: 2000-01-23T04:56:07.000+00:00
+          lastUsedAt: 2000-01-23T04:56:07.000+00:00
+          storageBytes: 0
+          isYou: true
+          secondFactorSince: 2000-01-23T04:56:07.000+00:00
+          deletion:
+            deletedAt: 2000-01-23T04:56:07.000+00:00
+            deletedBy:
+              id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+              displayName: displayName
+            removedAt: 2000-01-23T04:56:07.000+00:00
+        nextCursor: nextCursor
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/AdminUser"
+          type: array
+        nextCursor:
+          description: "Opaque position after the last item of this page, for the\
+            \ `after` parameter of the next request. Left out (or `null`) when this\
+            \ page ends the list. Do not parse it or keep it for long: it is only\
+            \ valid together with the filters of this request."
+          nullable: true
+          type: string
+      required:
+      - items
+      type: object
+    AdminUser:
+      description: |
+        A user as admins see them (CORE-USER-4). Deliberately nothing about what they keep: no titles, previews or
+        other content, only how much storage it takes.
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        username: username
+        displayName: displayName
+        roles:
+        - admin
+        - admin
+        status: active
+        joinedAt: 2000-01-23T04:56:07.000+00:00
+        lastUsedAt: 2000-01-23T04:56:07.000+00:00
+        storageBytes: 0
+        isYou: true
+        secondFactorSince: 2000-01-23T04:56:07.000+00:00
+        deletion:
+          deletedAt: 2000-01-23T04:56:07.000+00:00
+          deletedBy:
+            id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            displayName: displayName
+          removedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          format: uuid
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+        roles:
+          description: Every user is a member; some are also admins. Kept while an
+            account is disabled.
+          items:
+            $ref: "#/components/schemas/Role"
+          type: array
+        status:
+          $ref: "#/components/schemas/UserStatus"
+        joinedAt:
+          format: date-time
+          type: string
+        lastUsedAt:
+          description: "When the user last used Magnest, at most a minute old; left\
+            \ out (or null) if never."
+          format: date-time
+          nullable: true
+          type: string
+        storageBytes:
+          description: |
+            Storage of everything in the user's library. A file counts for every user who has it, even though it
+            is stored once. 0 until content can be stored.
+          format: int64
+          type: integer
+        isYou:
+          description: This is the signed-in admin.
+          type: boolean
+        secondFactorSince:
+          description: When the user turned on the second factor; left out (or null)
+            while it is off (CORE-USER-8).
+          format: date-time
+          nullable: true
+          type: string
+        deletion:
+          $ref: "#/components/schemas/UserDeletion"
+      required:
+      - displayName
+      - id
+      - isYou
+      - joinedAt
+      - roles
+      - status
+      - storageBytes
+      - username
+      type: object
+    UserStatus:
+      enum:
+      - active
+      - disabled
+      - deleted
+      type: string
+    UserDeletion:
+      description: For a deleted account (status `deleted`) only (CORE-USER-10).
+      example:
+        deletedAt: 2000-01-23T04:56:07.000+00:00
+        deletedBy:
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          displayName: displayName
+        removedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        deletedAt:
+          format: date-time
+          type: string
+        deletedBy:
+          $ref: "#/components/schemas/UserReference"
+        removedAt:
+          description: "When the account and its content are removed for good, 30\
+            \ days after `deletedAt`."
+          format: date-time
+          type: string
+      required:
+      - deletedAt
+      - deletedBy
+      - removedAt
+      type: object
+    UserListStatus:
+      enum:
+      - current
+      - deleted
+      type: string
+    UserCounts:
+      example:
+        current: 0
+        deleted: 6
+      properties:
+        current:
+          description: Users that are not deleted (active or disabled).
+          type: integer
+        deleted:
+          description: Deleted users that can still be restored.
+          type: integer
+      required:
+      - current
+      - deleted
+      type: object
+    DeleteUserRequest:
+      example:
+        confirmUsername: confirmUsername
+      properties:
+        confirmUsername:
+          description: "The username, typed by the admin to confirm; compared ignoring\
+            \ case and surrounding spaces."
+          type: string
+      required:
+      - confirmUsername
+      type: object
+    Profile:
+      description: Your own account's details (CORE-USER-11).
+      example:
+        username: username
+        displayName: displayName
+        email: email
+        imageSaveMode: original
+      properties:
+        username:
+          description: Used to sign in; cannot be changed.
+          type: string
+        displayName:
+          type: string
+        email:
+          description: Left out (or null) when there is none.
+          nullable: true
+          type: string
+        imageSaveMode:
+          $ref: "#/components/schemas/SaveMode"
+      required:
+      - displayName
+      - imageSaveMode
+      - username
+      type: object
+    ProfileUpdate:
+      example:
+        displayName: displayName
+      properties:
+        displayName:
+          description: "1 to 100 characters, spaces around it are removed."
+          type: string
+      required:
+      - displayName
+      type: object
+    ImageSaveModeChange:
+      example:
+        imageSaveMode: original
+      properties:
+        imageSaveMode:
+          $ref: "#/components/schemas/SaveMode"
+      required:
+      - imageSaveMode
+      type: object
+    ImageSettings:
+      description: How the user's compressed images are made (CORE-IMG-14).
+      example:
+        maxSide: 1024
+        quality: 95
+        alwaysCompress: true
+      properties:
+        maxSide:
+          description: |
+            Longest side of a compressed image in pixels: 1024, 1080 or 1280. Smaller images are not enlarged; when the
+            long side is more than 3 times the short side, it applies to the short side.
+          example: 1024
+          format: int32
+          type: integer
+        quality:
+          description: "WebP quality of a compressed image in percent; 90, 95 or 100."
+          example: 95
+          format: int32
+          type: integer
+        alwaysCompress:
+          description: An admin turned originals off; every new image is compressed
+            (CORE-IMG-16). Read only.
+          type: boolean
+      required:
+      - alwaysCompress
+      - maxSide
+      - quality
+      type: object
+    CompressionMaxSide:
+      description: |
+        Longest side of a compressed image in pixels: 1024, 1080 or 1280. Smaller images are not enlarged; when the
+        long side is more than 3 times the short side, it applies to the short side.
+      example: 1024
+      format: int32
+      type: integer
+    CompressionQuality:
+      description: "WebP quality of a compressed image in percent; 90, 95 or 100."
+      example: 95
+      format: int32
+      type: integer
+    ImageSettingsChange:
+      example:
+        maxSide: 1024
+        quality: 95
+      properties:
+        maxSide:
+          description: |
+            Longest side of a compressed image in pixels: 1024, 1080 or 1280. Smaller images are not enlarged; when the
+            long side is more than 3 times the short side, it applies to the short side.
+          example: 1024
+          format: int32
+          type: integer
+        quality:
+          description: "WebP quality of a compressed image in percent; 90, 95 or 100."
+          example: 95
+          format: int32
+          type: integer
+      required:
+      - maxSide
+      - quality
+      type: object
+    ServerImageSettings:
+      description: "The server's settings for images (CORE-IMG-15, 16)."
+      example:
+        defaultMaxSide: 1024
+        defaultQuality: 95
+        alwaysCompress: true
+      properties:
+        defaultMaxSide:
+          description: |
+            Longest side of a compressed image in pixels: 1024, 1080 or 1280. Smaller images are not enlarged; when the
+            long side is more than 3 times the short side, it applies to the short side.
+          example: 1024
+          format: int32
+          type: integer
+        defaultQuality:
+          description: "WebP quality of a compressed image in percent; 90, 95 or 100."
+          example: 95
+          format: int32
+          type: integer
+        alwaysCompress:
+          description: Originals are turned off for everyone; every new image is compressed.
+          type: boolean
+      required:
+      - alwaysCompress
+      - defaultMaxSide
+      - defaultQuality
+      type: object
+    EmailChange:
+      example:
+        email: email
+        password: password
+      properties:
+        email:
+          description: "The new email address; null, left out or empty removes it."
+          nullable: true
+          type: string
+        password:
+          description: The current password.
+          type: string
+      required:
+      - password
+      type: object
+    ImageUploadResult:
+      description: "Exactly one of `item` (saved, 201) and `duplicateOf` (not saved,\
+        \ 200)."
+      example:
+        item:
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        duplicateOf:
+          itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          savedAt: 2000-01-23T04:56:07.000+00:00
+        storedAs: original
+      properties:
+        item:
+          $ref: "#/components/schemas/GridImage"
+        duplicateOf:
+          $ref: "#/components/schemas/DuplicateOf"
+        storedAs:
+          $ref: "#/components/schemas/StoredAs"
+      type: object
+    GridImage:
+      description: |
+        An image in a grid, with everything the grid needs before the preview arrives (CORE-IMG-8). Previews:
+        `/api/v1/items/{id}/preview/small` and `medium`; `animated` when `animated` is true and `animatedPreview`.
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        title: title
+        width: 0
+        height: 6
+        format: jpeg
+        animated: true
+        animatedPreview: true
+        savedAt: 2000-01-23T04:56:07.000+00:00
+        addedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          format: uuid
+          type: string
+        title:
+          description: "The title, if the user gave one; for the image's text alternative."
+          nullable: true
+          type: string
+        width:
+          description: Width in pixels as the image is shown (a turned camera photo
+            has width and height swapped).
+          format: int32
+          type: integer
+        height:
+          description: Height in pixels as the image is shown.
+          format: int32
+          type: integer
+        format:
+          $ref: "#/components/schemas/ImageFormat"
+        animated:
+          description: "An animated image (CORE-IMG-9): still in the grid, with a\
+            \ label, moving on hover."
+          type: boolean
+        animatedPreview:
+          description: There is a moving preview (animated GIF and WebP); other animations
+            move only in the item view.
+          type: boolean
+        savedAt:
+          format: date-time
+          type: string
+        addedAt:
+          description: "When it was added to the collection, in a collection's grid\
+            \ only."
+          format: date-time
+          nullable: true
+          type: string
+      required:
+      - animated
+      - animatedPreview
+      - format
+      - height
+      - id
+      - savedAt
+      - width
+      type: object
+    ImageFormat:
+      description: Format of the stored file.
+      enum:
+      - jpeg
+      - png
+      - gif
+      - webp
+      - avif
+      type: string
+    DuplicateOf:
+      description: The image the user already has with exactly the same file (CORE-IMG-7).
+      example:
+        itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        savedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        itemId:
+          format: uuid
+          type: string
+        savedAt:
+          format: date-time
+          type: string
+      required:
+      - itemId
+      - savedAt
+      type: object
+    StoredAs:
+      description: |
+        How a saved image is stored: `original` (the file as it was uploaded) or `compressed` (CORE-COMP-1).
+        Since API 1.2.0.
+      enum:
+      - original
+      - compressed
+      type: string
+    SaveMode:
+      description: "`original`: the file exactly as it is; `compressed`: WebP with\
+        \ the user's longest side and quality."
+      enum:
+      - original
+      - compressed
+      type: string
+    DuplicateHandling:
+      description: "`hold`: answer with the image the user already has; `save`: save\
+        \ it anyway."
+      enum:
+      - hold
+      - save
+      type: string
+    ImageLimits:
+      description: The limits for one image (CORE-IMG-4).
+      example:
+        maxFileSize: 0
+        maxPixels: 6
+      properties:
+        maxFileSize:
+          description: "Bytes, measured before compression."
+          format: int64
+          type: integer
+        maxPixels:
+          description: Pixels of one frame (width × height).
+          format: int64
+          type: integer
+      required:
+      - maxFileSize
+      - maxPixels
+      type: object
+    DiskSpace:
+      description: "Room for new images (CORE-IMG-11, 12)."
+      example:
+        state: ok
+        freeBytes: 0
+        totalBytes: 6
+      properties:
+        state:
+          $ref: "#/components/schemas/DiskState"
+        freeBytes:
+          description: Free bytes on the disk with the least room. Admins only.
+          format: int64
+          type: integer
+        totalBytes:
+          description: Size of that disk. Admins only.
+          format: int64
+          type: integer
+      required:
+      - state
+      type: object
+    DiskState:
+      description: "`ok`; `low`: users are warned; `full`: saving is off."
+      enum:
+      - ok
+      - low
+      - full
+      type: string
+    GridImagePage:
+      description: A part of a grid of images.
+      example:
+        items:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        nextCursor: nextCursor
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GridImage"
+          type: array
+        nextCursor:
+          description: "Opaque position after the last item of this page, for the\
+            \ `after` parameter of the next request. Left out (or `null`) when this\
+            \ page ends the list. Do not parse it or keep it for long: it is only\
+            \ valid together with the filters of this request."
+          nullable: true
+          type: string
+      required:
+      - items
+      type: object
+    LibraryCounts:
+      example:
+        images: 0
+        unsorted: 6
+      properties:
+        images:
+          description: "Images in the library, not in the trash."
+          format: int64
+          type: integer
+        unsorted:
+          description: "Of those, the images in no collection."
+          format: int64
+          type: integer
+      required:
+      - images
+      - unsorted
+      type: object
+    CollectionName:
+      description: "A collection with only its name, for the extension's save popup."
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        name: name
+      properties:
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
+      type: object
+    CollectionPage:
+      description: A part of the list of collections.
+      example:
+        items:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+          description: description
+          imageCount: 0
+          newestImages:
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          createdAt: 2000-01-23T04:56:07.000+00:00
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+          description: description
+          imageCount: 0
+          newestImages:
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          createdAt: 2000-01-23T04:56:07.000+00:00
+        nextCursor: nextCursor
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Collection"
+          type: array
+        nextCursor:
+          description: "Opaque position after the last item of this page, for the\
+            \ `after` parameter of the next request. Left out (or `null`) when this\
+            \ page ends the list. Do not parse it or keep it for long: it is only\
+            \ valid together with the filters of this request."
+          nullable: true
+          type: string
+      required:
+      - items
+      type: object
+    Collection:
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        name: name
+        description: description
+        imageCount: 0
+        newestImages:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        createdAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+        description:
+          nullable: true
+          type: string
+        imageCount:
+          description: "Images in the collection, not counting those in the trash."
+          format: int64
+          type: integer
+        newestImages:
+          description: "Up to six of the newest images, newest first, for the covers\
+            \ and entries (CORE-COL-1)."
+          items:
+            $ref: "#/components/schemas/GridImage"
+          type: array
+        createdAt:
+          format: date-time
+          type: string
+      required:
+      - createdAt
+      - id
+      - imageCount
+      - name
+      - newestImages
+      type: object
+    CollectionDetails:
+      example:
+        name: name
+        description: description
+      properties:
+        name:
+          description: 1 to 100 characters after removing spaces around it.
+          type: string
+        description:
+          description: "Optional, at most 2000 characters; empty means none."
+          nullable: true
+          type: string
+      required:
+      - name
+      type: object
+    CollectionAdditions:
+      example:
+        items:
+        - itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        - itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          addedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        items:
+          description: 1 to 500 images.
+          items:
+            $ref: "#/components/schemas/CollectionAddition"
+          type: array
+      required:
+      - items
+      type: object
+    CollectionAddition:
+      example:
+        itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        addedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        itemId:
+          format: uuid
+          type: string
+        addedAt:
+          description: "Only for \"Undo\": the time it had been added before (from\
+            \ `removeFromCollection`)."
+          format: date-time
+          nullable: true
+          type: string
+      required:
+      - itemId
+      type: object
+    CollectionRemovals:
+      example:
+        items:
+        - itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        - itemId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          addedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        items:
+          description: "The images that were in the collection, with the time each\
+            \ had been added."
+          items:
+            $ref: "#/components/schemas/CollectionAddition"
+          type: array
+      required:
+      - items
+      type: object
+    ItemIds:
+      example:
+        itemIds:
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+      properties:
+        itemIds:
+          description: 1 to 500 images.
+          items:
+            format: uuid
+            type: string
+          type: array
+      required:
+      - itemIds
+      type: object
+    ItemDetail:
+      description: One image with everything the item view shows (CORE-ITEM-1 to 5).
+      example:
+        image:
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        screenshot: true
+        storage:
+          storedAs: original
+          maxSide: 0
+          quality: 6
+          originalWidth: 1
+          originalHeight: 5
+          originalSize: 5
+          keepOriginal: true
+          canCompress: true
+          suggestCompress: true
+        description: description
+        size: 2
+        fileName: fileName
+        sourceUrl: sourceUrl
+        collections:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+        previousId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        nextId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+      properties:
+        image:
+          $ref: "#/components/schemas/GridImage"
+        screenshot:
+          description: True when the image was saved as a screenshot by the extension
+            (CORE-ITEM-5). Since API 1.1.0.
+          type: boolean
+        storage:
+          $ref: "#/components/schemas/ImageStorage"
+        description:
+          nullable: true
+          type: string
+        size:
+          description: Size of the stored file in bytes (a compressed image shows
+            the compressed file).
+          format: int64
+          type: integer
+        fileName:
+          description: The name the file was uploaded with.
+          nullable: true
+          type: string
+        sourceUrl:
+          description: "The page the image came from, if it was saved from one."
+          nullable: true
+          type: string
+        collections:
+          description: "The user's collections the image is in, by name."
+          items:
+            $ref: "#/components/schemas/CollectionRef"
+          type: array
+        previousId:
+          description: The image before this one in the grid of `in`; left out at
+            the start or without `in`.
+          format: uuid
+          nullable: true
+          type: string
+        nextId:
+          description: The image after this one in the grid of `in`; left out at the
+            end or without `in`.
+          format: uuid
+          nullable: true
+          type: string
+      required:
+      - collections
+      - image
+      - screenshot
+      - size
+      - storage
+      type: object
+    ImageStorage:
+      description: |
+        How the image is stored (CORE-COMP-1, 2, 3). For a compressed image, `maxSide` and `quality` are the settings
+        used, and `originalWidth`, `originalHeight` and `originalSize` describe the file before compressing; each is
+        left out when it is not known (images compressed before API 1.2.0 have no size from before).
+      example:
+        storedAs: original
+        maxSide: 0
+        quality: 6
+        originalWidth: 1
+        originalHeight: 5
+        originalSize: 5
+        keepOriginal: true
+        canCompress: true
+        suggestCompress: true
+      properties:
+        storedAs:
+          $ref: "#/components/schemas/StoredAs"
+        maxSide:
+          format: int32
+          nullable: true
+          type: integer
+        quality:
+          format: int32
+          nullable: true
+          type: integer
+        originalWidth:
+          format: int32
+          nullable: true
+          type: integer
+        originalHeight:
+          format: int32
+          nullable: true
+          type: integer
+        originalSize:
+          format: int64
+          nullable: true
+          type: integer
+        keepOriginal:
+          description: The user chose "Keep original".
+          type: boolean
+        canCompress:
+          description: "\"Compress\" is offered: an original that is not animated."
+          type: boolean
+        suggestCompress:
+          description: "Show the suggestion line (an original over 1 MB, not animated,\
+            \ not kept)."
+          type: boolean
+      required:
+      - canCompress
+      - keepOriginal
+      - storedAs
+      - suggestCompress
+      type: object
+    CollectionRef:
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        name: name
+      properties:
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
+      type: object
+    GridContext:
+      description: The grid an item was opened from.
+      enum:
+      - library
+      - unsorted
+      - collection
+      type: string
+    ItemDetailsUpdate:
+      description: Both fields are sent every time; empty or null means none.
+      example:
+        title: title
+        description: description
+      properties:
+        title:
+          description: At most 200 characters.
+          nullable: true
+          type: string
+        description:
+          description: At most 2000 characters.
+          nullable: true
+          type: string
+      type: object
+    SaveOptions:
+      description: "What a save popup needs (CORE-IMG-3, 4, 11, 12, 14, 16)."
+      example:
+        limits:
+          maxFileSize: 0
+          maxPixels: 6
+        compression:
+          maxSide: 0
+          quality: 6
+        originalsAllowed: true
+        lastSaveMode: original
+        diskSpace:
+          state: ok
+          freeBytes: 0
+          totalBytes: 6
+      properties:
+        limits:
+          $ref: "#/components/schemas/ImageLimits"
+        compression:
+          $ref: "#/components/schemas/CompressionSettings"
+        originalsAllowed:
+          description: False while an admin has turned originals off; the popup then
+            has no switch (CORE-IMG-16).
+          type: boolean
+        lastSaveMode:
+          $ref: "#/components/schemas/SaveMode"
+        diskSpace:
+          $ref: "#/components/schemas/DiskSpace"
+      required:
+      - compression
+      - diskSpace
+      - lastSaveMode
+      - limits
+      - originalsAllowed
+      type: object
+    CompressionSettings:
+      description: The user's settings for compressed images (CORE-IMG-14).
+      example:
+        maxSide: 0
+        quality: 6
+      properties:
+        maxSide:
+          description: "Longest side in pixels (1024, 1080 or 1280); the short side\
+            \ for very tall or wide images."
+          format: int32
+          type: integer
+        quality:
+          description: "WebP quality in percent (90, 95 or 100)."
+          format: int32
+          type: integer
+      required:
+      - maxSide
+      - quality
+      type: object
+    CompressionResult:
+      example:
+        item:
+          image:
+            id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          screenshot: true
+          storage:
+            storedAs: original
+            maxSide: 0
+            quality: 6
+            originalWidth: 1
+            originalHeight: 5
+            originalSize: 5
+            keepOriginal: true
+            canCompress: true
+            suggestCompress: true
+          description: description
+          size: 2
+          fileName: fileName
+          sourceUrl: sourceUrl
+          collections:
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            name: name
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            name: name
+          previousId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          nextId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        freedBytes: 0
+      properties:
+        item:
+          $ref: "#/components/schemas/ItemDetail"
+        freedBytes:
+          description: Space really freed; 0 while the original is still used by another
+            image.
+          format: int64
+          type: integer
+      required:
+      - freedBytes
+      - item
+      type: object
+    CompressionEstimate:
+      example:
+        toCompress: 0
+        alreadyCompressed: 6
+        animated: 1
+        estimatedFreedBytes: 5
+        sharedFiles: 5
+        compression:
+          maxSide: 0
+          quality: 6
+      properties:
+        toCompress:
+          description: Originals that would be compressed.
+          format: int32
+          type: integer
+        alreadyCompressed:
+          format: int32
+          type: integer
+        animated:
+          format: int32
+          type: integer
+        estimatedFreedBytes:
+          description: |
+            About how much space compressing frees, counting only files nothing else uses. Files that would not get
+            smaller are found only while compressing.
+          format: int64
+          type: integer
+        sharedFiles:
+          description: "Of `toCompress`, the images whose file is also used elsewhere,\
+            \ so that no space is freed yet."
+          format: int32
+          type: integer
+        compression:
+          $ref: "#/components/schemas/CompressionSettings"
+      required:
+      - alreadyCompressed
+      - animated
+      - compression
+      - estimatedFreedBytes
+      - sharedFiles
+      - toCompress
+      type: object
+    CompressionRunList:
+      example:
+        items:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          state: running
+          total: 0
+          compressed: 6
+          skipped: 1
+          failed: 5
+          freedBytes: 5
+          startedAt: 2000-01-23T04:56:07.000+00:00
+          finishedAt: 2000-01-23T04:56:07.000+00:00
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          state: running
+          total: 0
+          compressed: 6
+          skipped: 1
+          failed: 5
+          freedBytes: 5
+          startedAt: 2000-01-23T04:56:07.000+00:00
+          finishedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/CompressionRun"
+          type: array
+      required:
+      - items
+      type: object
+    CompressionRun:
+      description: Compressing several images in the background (CORE-COMP-4).
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        state: running
+        total: 0
+        compressed: 6
+        skipped: 1
+        failed: 5
+        freedBytes: 5
+        startedAt: 2000-01-23T04:56:07.000+00:00
+        finishedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          format: uuid
+          type: string
+        state:
+          description: "`running`, or `finished`."
+          enum:
+          - running
+          - finished
+          type: string
+        total:
+          description: "Images in the run, skipped ones included."
+          format: int32
+          type: integer
+        compressed:
+          format: int32
+          type: integer
+        skipped:
+          description: "Already compressed, animated, would not get smaller, or moved\
+            \ to the trash meanwhile."
+          format: int32
+          type: integer
+        failed:
+          description: Could not be read; they stay unchanged.
+          format: int32
+          type: integer
+        freedBytes:
+          description: Space really freed so far.
+          format: int64
+          type: integer
+        startedAt:
+          format: date-time
+          type: string
+        finishedAt:
+          format: date-time
+          nullable: true
+          type: string
+      required:
+      - compressed
+      - failed
+      - freedBytes
+      - id
+      - skipped
+      - startedAt
+      - state
+      - total
+      type: object
+    ItemsInCollections:
+      example:
+        count: 0
+      properties:
+        count:
+          description: How many of the images are in at least one collection.
+          format: int32
+          type: integer
+      required:
+      - count
+      type: object
+    PreviewSize:
+      enum:
+      - small
+      - medium
+      - animated
+      type: string
+    DownloadFormat:
+      enum:
+      - original
+      - jpeg
+      - png
+      type: string
+    TrashSummary:
+      example:
+        days: 0
+        images: 6
+        collections: 1
+      properties:
+        days:
+          description: How many days this server keeps things in the trash (2 to 90).
+          format: int32
+          type: integer
+        images:
+          description: The user's images in the trash.
+          format: int64
+          type: integer
+        collections:
+          description: The user's collections in the trash.
+          format: int64
+          type: integer
+      required:
+      - collections
+      - days
+      - images
+      type: object
+    TrashedImagePage:
+      description: A part of the images in the trash.
+      example:
+        items:
+        - image:
+            id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          deletedAt: 2000-01-23T04:56:07.000+00:00
+          purgeAt: 2000-01-23T04:56:07.000+00:00
+        - image:
+            id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          deletedAt: 2000-01-23T04:56:07.000+00:00
+          purgeAt: 2000-01-23T04:56:07.000+00:00
+        nextCursor: nextCursor
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/TrashedImage"
+          type: array
+        nextCursor:
+          description: "Opaque position after the last item of this page, for the\
+            \ `after` parameter of the next request. Left out (or `null`) when this\
+            \ page ends the list. Do not parse it or keep it for long: it is only\
+            \ valid together with the filters of this request."
+          nullable: true
+          type: string
+      required:
+      - items
+      type: object
+    TrashedImage:
+      description: |
+        An image in the trash. Previews: `/api/v1/trash/items/{id}/preview/small` and `medium`.
+      example:
+        image:
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        deletedAt: 2000-01-23T04:56:07.000+00:00
+        purgeAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        image:
+          $ref: "#/components/schemas/GridImage"
+        deletedAt:
+          description: When it was moved to the trash.
+          format: date-time
+          type: string
+        purgeAt:
+          description: When it is deleted for good. Fixed when it was moved to the
+            trash.
+          format: date-time
+          type: string
+      required:
+      - deletedAt
+      - image
+      - purgeAt
+      type: object
+    TrashedCollectionPage:
+      description: A part of the collections in the trash.
+      example:
+        items:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+          imageCount: 0
+          newestImages:
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          deletedAt: 2000-01-23T04:56:07.000+00:00
+          purgeAt: 2000-01-23T04:56:07.000+00:00
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+          imageCount: 0
+          newestImages:
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            title: title
+            width: 0
+            height: 6
+            format: jpeg
+            animated: true
+            animatedPreview: true
+            savedAt: 2000-01-23T04:56:07.000+00:00
+            addedAt: 2000-01-23T04:56:07.000+00:00
+          deletedAt: 2000-01-23T04:56:07.000+00:00
+          purgeAt: 2000-01-23T04:56:07.000+00:00
+        nextCursor: nextCursor
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/TrashedCollection"
+          type: array
+        nextCursor:
+          description: "Opaque position after the last item of this page, for the\
+            \ `after` parameter of the next request. Left out (or `null`) when this\
+            \ page ends the list. Do not parse it or keep it for long: it is only\
+            \ valid together with the filters of this request."
+          nullable: true
+          type: string
+      required:
+      - items
+      type: object
+    TrashedCollection:
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        name: name
+        imageCount: 0
+        newestImages:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        deletedAt: 2000-01-23T04:56:07.000+00:00
+        purgeAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+        imageCount:
+          description: "Images in the collection, not counting those in the trash."
+          format: int64
+          type: integer
+        newestImages:
+          description: "Up to six of its newest images outside the trash, newest first,\
+            \ for its cover."
+          items:
+            $ref: "#/components/schemas/GridImage"
+          type: array
+        deletedAt:
+          format: date-time
+          type: string
+        purgeAt:
+          format: date-time
+          type: string
+      required:
+      - deletedAt
+      - id
+      - imageCount
+      - name
+      - newestImages
+      - purgeAt
+      type: object
+    TrashedImageDetail:
+      description: "One image in the trash, for its page (CORE-TRASH-2)."
+      example:
+        image:
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          title: title
+          width: 0
+          height: 6
+          format: jpeg
+          animated: true
+          animatedPreview: true
+          savedAt: 2000-01-23T04:56:07.000+00:00
+          addedAt: 2000-01-23T04:56:07.000+00:00
+        size: 0
+        deletedAt: 2000-01-23T04:56:07.000+00:00
+        purgeAt: 2000-01-23T04:56:07.000+00:00
+        collections:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: name
+      properties:
+        image:
+          $ref: "#/components/schemas/GridImage"
+        size:
+          description: Size of the stored file in bytes.
+          format: int64
+          type: integer
+        deletedAt:
+          format: date-time
+          type: string
+        purgeAt:
+          format: date-time
+          type: string
+        collections:
+          description: "The collections it was in and returns to when restored (those\
+            \ outside the trash), by name."
+          items:
+            $ref: "#/components/schemas/CollectionRef"
+          type: array
+      required:
+      - collections
+      - deletedAt
+      - image
+      - purgeAt
+      - size
+      type: object
+    Updates:
+      example:
+        currentVersion: 0.1.0-alpha.2
+        checkEnabled: true
+        lastCheckedAt: 2000-01-23T04:56:07.000+00:00
+        lastCheckFailed: true
+        available:
+          version: 0.1.0-alpha.4
+          publishedAt: 2000-01-23T04:56:07.000+00:00
+          releases:
+          - version: version
+            publishedAt: 2000-01-23T04:56:07.000+00:00
+            alpha: true
+            apiVersion: apiVersion
+            adminNotes: adminNotes
+            sections:
+            - kind: new
+              items:
+              - items
+              - items
+            - kind: new
+              items:
+              - items
+              - items
+          - version: version
+            publishedAt: 2000-01-23T04:56:07.000+00:00
+            alpha: true
+            apiVersion: apiVersion
+            adminNotes: adminNotes
+            sections:
+            - kind: new
+              items:
+              - items
+              - items
+            - kind: new
+              items:
+              - items
+              - items
+        dismissed: true
+        updaterInstalled: true
+        run:
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          fromVersion: fromVersion
+          toVersion: toVersion
+          state: downloading
+          errorCode: errorCode
+          details:
+          - details
+          - details
+          startedAt: 2000-01-23T04:56:07.000+00:00
+          finishedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        currentVersion:
+          description: "This server's version, such as `0.1.0-alpha.2`, or `dev` for\
+            \ a development build."
+          example: 0.1.0-alpha.2
+          type: string
+        checkEnabled:
+          description: Whether the server checks for new versions once a day (CORE-UPD-2).
+            On by default.
+          type: boolean
+        lastCheckedAt:
+          description: "When the server last asked GitHub, successful or not. Absent\
+            \ before the first check."
+          format: date-time
+          type: string
+        lastCheckFailed:
+          description: True when GitHub could not be reached the last time. Shown
+            on Admin › Updates only.
+          type: boolean
+        available:
+          $ref: "#/components/schemas/AvailableUpdate"
+        dismissed:
+          description: "True when this admin chose \"Later\" for the version available,\
+            \ so the banner stays hidden."
+          type: boolean
+        updaterInstalled:
+          description: |
+            Whether the updater answers. Without it the web app shows the steps for updating by hand instead of
+            "Update now" (CORE-UPD-7).
+          type: boolean
+        run:
+          $ref: "#/components/schemas/UpdateRun"
+      required:
+      - checkEnabled
+      - currentVersion
+      - dismissed
+      - lastCheckFailed
+      - updaterInstalled
+      type: object
+    AvailableUpdate:
+      description: The newest version offered to this server (CORE-UPD-1). Absent
+        when the server is up to date.
+      example:
+        version: 0.1.0-alpha.4
+        publishedAt: 2000-01-23T04:56:07.000+00:00
+        releases:
+        - version: version
+          publishedAt: 2000-01-23T04:56:07.000+00:00
+          alpha: true
+          apiVersion: apiVersion
+          adminNotes: adminNotes
+          sections:
+          - kind: new
+            items:
+            - items
+            - items
+          - kind: new
+            items:
+            - items
+            - items
+        - version: version
+          publishedAt: 2000-01-23T04:56:07.000+00:00
+          alpha: true
+          apiVersion: apiVersion
+          adminNotes: adminNotes
+          sections:
+          - kind: new
+            items:
+            - items
+            - items
+          - kind: new
+            items:
+            - items
+            - items
+      properties:
+        version:
+          description: The version offered.
+          example: 0.1.0-alpha.4
+          type: string
+        publishedAt:
+          description: When it was published.
+          format: date-time
+          type: string
+        releases:
+          description: "Every version from the one after this server's up to the offered\
+            \ one, newest first (CORE-UPD-3)."
+          items:
+            $ref: "#/components/schemas/ReleaseNotes"
+          type: array
+      required:
+      - releases
+      - version
+      type: object
+    ReleaseNotes:
+      example:
+        version: version
+        publishedAt: 2000-01-23T04:56:07.000+00:00
+        alpha: true
+        apiVersion: apiVersion
+        adminNotes: adminNotes
+        sections:
+        - kind: new
+          items:
+          - items
+          - items
+        - kind: new
+          items:
+          - items
+          - items
+      properties:
+        version:
+          type: string
+        publishedAt:
+          format: date-time
+          type: string
+        alpha:
+          description: "An alpha, with images that could be lost."
+          type: boolean
+        apiVersion:
+          description: "The API version the release names, if any."
+          type: string
+        adminNotes:
+          description: "\"What admins have to do\", as plain text, when the release\
+            \ asks for more than the usual update."
+          type: string
+        sections:
+          description: "The changes, as plain text lines grouped as the release groups\
+            \ them."
+          items:
+            $ref: "#/components/schemas/ReleaseNotesSection"
+          type: array
+      required:
+      - alpha
+      - sections
+      - version
+      type: object
+    ReleaseNotesSection:
+      example:
+        kind: new
+        items:
+        - items
+        - items
+      properties:
+        kind:
+          description: "\"New\", \"Fixed\" or \"Other changes\"."
+          enum:
+          - new
+          - fixed
+          - other
+          type: string
+        items:
+          items:
+            type: string
+          type: array
+      required:
+      - items
+      - kind
+      type: object
+    UpdateRun:
+      description: "An update that runs, or the last one that ran."
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        fromVersion: fromVersion
+        toVersion: toVersion
+        state: downloading
+        errorCode: errorCode
+        details:
+        - details
+        - details
+        startedAt: 2000-01-23T04:56:07.000+00:00
+        finishedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          format: uuid
+          type: string
+        fromVersion:
+          description: The version before the update.
+          type: string
+        toVersion:
+          description: The version it updates to.
+          type: string
+        state:
+          description: |
+            `downloading` (Magnest keeps running), `copying` (the copy before the update; changes are refused),
+            `restarting` (the updater stops Magnest and starts the new version), `succeeded`, `failed`.
+          enum:
+          - downloading
+          - copying
+          - restarting
+          - succeeded
+          - failed
+          type: string
+        errorCode:
+          description: |
+            Why it failed: `updates.download-failed`, `backup.not-enough-space`, `backup.copy-failed`,
+            `updates.switch-refused`, `updates.updater-unreachable`, `updates.not-started` (the new version did not
+            start within 5 minutes; Magnest is back on `fromVersion` with the copy), `updates.interrupted`.
+          type: string
+        details:
+          description: "The last lines of the new version's log when it did not start,\
+            \ or the updater's reason."
+          items:
+            type: string
+          type: array
+        startedAt:
+          format: date-time
+          type: string
+        finishedAt:
+          format: date-time
+          type: string
+      required:
+      - fromVersion
+      - id
+      - startedAt
+      - state
+      - toVersion
+      type: object
+    UpdateSettings:
+      example:
+        checkEnabled: true
+      properties:
+        checkEnabled:
+          description: Check for new versions every day.
+          type: boolean
+      required:
+      - checkEnabled
+      type: object
+    UpdateDismissal:
+      example:
+        version: version
+      properties:
+        version:
+          description: The version the banner showed.
+          type: string
+      required:
+      - version
+      type: object
+    UpdateRequest:
+      example:
+        version: version
+      properties:
+        version:
+          description: "The version to update to, as offered in `available.version`."
+          type: string
+      required:
+      - version
+      type: object
+    UpdateState:
+      example:
+        updating: true
+      properties:
+        updating:
+          description: True from "Update now" until the update has finished.
+          type: boolean
+      required:
+      - updating
+      type: object
+    NextCursor:
+      description: "Opaque position after the last item of this page, for the `after`\
+        \ parameter of the next request. Left out (or `null`) when this page ends\
+        \ the list. Do not parse it or keep it for long: it is only valid together\
+        \ with the filters of this request."
+      nullable: true
+      type: string

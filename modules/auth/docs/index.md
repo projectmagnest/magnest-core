@@ -6,7 +6,8 @@ Status: **signing in, second factor, devices, password, reset links and app toke
 days idle), CSRF protection, "who am I", signing in with a password (CORE-AUTH-1), slowing down guessing
 (CORE-AUTH-2), signing out (CORE-AUTH-3), the second factor (CORE-AUTH-4, 5), recovery codes (CORE-AUTH-6), devices
 (CORE-AUTH-8), changing the password (CORE-AUTH-9), reset links (CORE-AUTH-10) and the admin command for a locked-out
-admin (CORE-AUTH-12, in `:app`) and connecting apps and browser extensions with tokens (CORE-AUTH-7) work. Reset links
+admin (CORE-AUTH-12, in `:app`) and connecting apps and browser extensions with tokens (CORE-AUTH-7), including the
+Android app with its wider permissions (CORE-AUTH-13), work. Reset links
 by email (CORE-AUTH-11) are not built yet.
 
 ## Responsibility
@@ -85,12 +86,14 @@ Security principal: `@AuthenticationPrincipal principal: MagnestPrincipal`; `isA
 
 | Level | Test | Covers |
 | --- | --- | --- |
-| Unit | `ConnectRequestTest`, `AppTokenUseCasesTest` (fakes in `AppTokenFakes.kt`) | Connect requests, redirect URIs, PKCE (RFC 7636 test values), token format, the whole flow, wrong and reused codes, disabled users, 429, HTTPS, 90 days, devices with tokens, signing out everywhere |
+| Unit | `ConnectRequestTest`, `AndroidConnectRequestTest`, `AppTokenUseCasesTest` (fakes in `AppTokenFakes.kt`) | Connect requests, redirect URIs, PKCE (RFC 7636 test values), token format, the whole flow, wrong and reused codes, disabled users, 429, HTTPS, 90 days, devices with tokens, signing out everywhere |
 | Unit | `SessionTokenTest`, `WebSessionTest`, `WebSessionUseCasesTest`, `SignInUseCaseTest`, `LoginKeyTest`, `CleanUpSignInDataUseCaseTest`, `TotpTest`, `TotpSecretTest`, `RecoveryCodeTest`, `BrowserNameTest`, `SecondFactorUseCasesTest`, `PasswordAndDevicesUseCasesTest`, `AccountRecoveryUseCasesTest` (fakes in `Fakes.kt`, `FakeAccountRecoveryFacade`) | Token format and hash, 30-day expiry, renewal, ending; sign-in answers, waits, keys, HTTPS rule, clean-up; RFC 6238 and 4648 test values, codes once, tolerance, recovery code format, browser names; turning on and off, code step, recovery codes, password change, devices |
 | Component | `AppTokenComponentTest` (`AppTokenTestEndpoints`, `FakeServerIdentity`) | Real security chain with tokens: check/approve, exchange without cookies, scopes and default deny, admin paths refused for an admin's token, no CSRF and no cookies for apps, header wins over the cookie, 401 per cause, devices, password change, disabled account, HTTPS |
+| Component | `AndroidAppTokenComponentTest` | CORE-AUTH-13: the Android app's check, return address and token; library read and write; admin, account and Devices closed also for an admin's token; the extension refused the Android app's permissions and address; codes bound to client and address; Devices name; signing itself out |
 | Component | `SessionControllerComponentTest`, `SignInComponentTest`, `SignInCleanupComponentTest`, `SecondFactorComponentTest`, `PasswordAndDevicesComponentTest`, `AccountRecoveryComponentTest` (`@AuthComponentTest`, `AuthTestClient`, `FakeUsersFacade`, `FakeAccountRecoveryFacade`, `FakeHttpsRequirement`, `FakeServerKeys`) | Real security chain: cookie sign-in, 401, CSRF cookie and header, one token per session (new at sign-in), sign out, expired and disabled users; sign-in endpoint with PostgreSQL incl. 429 + `Retry-After` and parallel guesses; clean-up; every second factor, password and device endpoint incl. cookie attributes, `no-store`, encrypted storage, codes once, another user's device |
 | Architecture | `ArchitectureTest` (impl and api) | Rules A1 to A11 |
 | Integration | `app`: `BrowserExtensionIntegrationTest` | The extension's journey against the contract: identity proof, connect, exchange, collection names, saving with a key, repeat, signing out from Devices |
+| Integration | `app`: `AndroidAppIntegrationTest` | The Android app's journey against the contract (browse, previews, files, edit, sort, compress, trash, restore, delete forever, sign out), two members' tokens kept apart, closed endpoints for an admin's token, the extension's two permissions, and the spec's "Apps: token permission" lines equal to the declared endpoints |
 | Integration | `app`: `FirstStartIntegrationTest`, `SignInIntegrationTest`, `PublicFirstStartIntegrationTest`, `SecondFactorIntegrationTest`, `AdminCommandIntegrationTest`, `UserManagementIntegrationTest` | Session from setup, "who am I", sign out; signing in with username/email, same answer for wrong logins, disabled account, count kept across a restart; HTTPS only on a public server; second factor with setup's real derived key, devices and password, against the contract; the admin command, its reset link and the notices; joining from an invitation |
 
 ## Endpoints

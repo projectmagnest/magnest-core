@@ -46,6 +46,15 @@ describe('ItemPage', () => {
     expect(screen.getByText(/JPEG/)).toBeInTheDocument();
   });
 
+  it('CORE-ITEM-5, MOB-IMG-4: a screenshot shared from a phone names the app it was taken in', async () => {
+    signedIn();
+    fakeContent({ images, details: { [second ?? '']: { screenshot: true, screenshotApp: 'Instagram' } } });
+    renderApp(item(second));
+
+    expect(await screen.findByText('Screenshot from Instagram')).toBeInTheDocument();
+    expect(screen.queryByText('Screenshot')).not.toBeInTheDocument();
+  });
+
   it('CORE-ITEM-5: other images are not marked', async () => {
     signedIn();
     fakeContent({ images });

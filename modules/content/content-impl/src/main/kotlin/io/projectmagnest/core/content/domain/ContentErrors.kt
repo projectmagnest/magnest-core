@@ -51,6 +51,10 @@ class FileNameInvalidException :
 class SourceUrlInvalidException :
     BadRequestException("content.source-url-invalid", "The page address must be an http or https address.")
 
+/** The name of the app a screenshot was taken in is longer than 100 characters (MOB-IMG-4). */
+class ScreenshotAppInvalidException :
+    BadRequestException("content.screenshot-app-invalid", "The app name of a screenshot has at most 100 characters.")
+
 /** The `Idempotency-Key` header is not a UUID. */
 class IdempotencyKeyInvalidException :
     BadRequestException("content.idempotency-key-invalid", "The Idempotency-Key must be a UUID.")
