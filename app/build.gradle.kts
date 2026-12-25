@@ -17,7 +17,7 @@ version =
         }
     }
 
-val contexts = listOf("setup", "users", "auth", "content", "canvas", "sharing", "storage")
+val contexts = listOf("setup", "users", "auth", "content", "canvas", "sharing", "storage", "backup", "updates")
 
 // The web app's production bundle, served from classpath:/static.
 val webApp = configurations.dependencyScope("webApp")
@@ -37,6 +37,8 @@ dependencies {
     testImplementation(libs.spring.boot.starter.test)
     // DatabaseUpdateIntegrationTest runs Flyway itself on test migrations.
     "integrationTestImplementation"(libs.flyway.core)
+    // PostgresToolsInContainer runs the copy before an update's PostgreSQL tools in the test database's container.
+    "integrationTestImplementation"(project(":modules:backup:backup-impl"))
 }
 
 tasks.processResources {
@@ -83,11 +85,12 @@ tasks.register<Exec>("dockerImageMultiArch") {
 }
 
 // Files attached to every release (CORE-REL-1): compose.yaml and .env.example with this version filled in, and the
-// API description. ./gradlew :app:releaseFiles -Pmagnest.version=0.1.0-alpha.1 -> app/build/release/. The Release
+// API description. .env.example is written as default.env.example, the name GitHub gives an asset that starts with a
+// dot, so that the release notes and the docs name the file the admin sees. ./gradlew :app:releaseFiles -Pmagnest.version=0.1.0-alpha.1 -> app/build/release/. The Release
 // workflow runs it; the placeholder MAGNEST_VERSION=dev must appear exactly once in each file.
 tasks.register("releaseFiles") {
     group = "release"
-    description = "Writes compose.yaml, .env.example and magnest-api.yaml for a release into build/release."
+    description = "Writes compose.yaml, default.env.example and magnest-api.yaml for a release into build/release."
     dependsOn(":api-spec:bundleOpenApi")
     val releaseVersion = version.toString()
     val docker = rootProject.layout.projectDirectory.dir("docker")
@@ -104,11 +107,11 @@ tasks.register("releaseFiles") {
                 .asFile
                 .apply { deleteRecursively() }
                 .apply { mkdirs() }
-        listOf("compose.yaml", ".env.example").forEach { name ->
+        mapOf("compose.yaml" to "compose.yaml", ".env.example" to "default.env.example").forEach { (name, asset) ->
             val text = docker.file(name).asFile.readText()
             val placeholder = "MAGNEST_VERSION=dev"
             require(text.split(placeholder).size == 2) { "docker/$name must contain $placeholder exactly once" }
-            target.resolve(name).writeText(text.replace(placeholder, "MAGNEST_VERSION=$releaseVersion"))
+            target.resolve(asset).writeText(text.replace(placeholder, "MAGNEST_VERSION=$releaseVersion"))
         }
         api.asFile.copyTo(target.resolve("magnest-api.yaml"))
     }

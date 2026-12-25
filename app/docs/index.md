@@ -8,8 +8,8 @@ the Docker image. It holds no business logic.
 | Path | Content |
 | --- | --- |
 | `MagnestApplication.kt` | `@SpringBootApplication(scanBasePackages = ["io.projectmagnest.core"])`; with `--magnest.command` it runs an [admin command](admin-command.md) instead of the server. |
-| `command/` | `AdminCommandLine`, `AdminCommandRunner`, `ResetAdminCommand`: see [admin command](admin-command.md). |
-| `database/` | How the database is updated on start: all or nothing, older versions refuse a newer database. See [database updates](database-updates.md). |
+| `command/` | `AdminCommandLine`, `AdminCommandRunner`, `ResetAdminCommand`, `CopyBeforeUpdateCommand`: see [admin command](admin-command.md). |
+| `database/` | How the database is updated on start: all or nothing, older versions refuse a newer database, a requested copy is restored first. See [database updates](database-updates.md). |
 | `SchedulingConfiguration.kt` | Switches on the contexts' daily jobs (not in command mode). |
 | `web/WebAppConfiguration.kt` | Serves the web app from `classpath:/static`; unknown paths outside `/api` and `/actuator` return `index.html`, so the web app handles its own routes. |
 | `src/main/resources/application.yml` | Configuration, see [configuration.md](configuration.md). |
@@ -26,7 +26,7 @@ the Docker image. It holds no business logic.
   [releasing](../../docker/docs/releasing.md).
 - `dockerImage` builds `ghcr.io/projectmagnest/magnest:<version>` with `docker/Dockerfile` for this machine;
   `dockerImageMultiArch` checks the build for `linux/amd64` and `linux/arm64`. See [docker](../../docker/docs/index.md).
-- `releaseFiles` writes the files of a release (`compose.yaml`, `.env.example` with the version, `magnest-api.yaml`)
+- `releaseFiles` writes the files of a release (`compose.yaml`, `default.env.example` from `docker/.env.example` with the version, `magnest-api.yaml`)
   to `build/release/`.
 
 ## Running locally

@@ -7,7 +7,7 @@ object MagnestArchitecture {
     const val OPENAPI = "$ROOT.openapi"
     const val PERSISTENCE = "$ROOT.persistence"
 
-    val CONTEXTS = listOf("setup", "users", "auth", "content", "canvas", "sharing", "storage")
+    val CONTEXTS = listOf("setup", "users", "auth", "content", "canvas", "sharing", "storage", "backup", "updates")
 
     fun contextPackage(context: String) = "$ROOT.$context"
 

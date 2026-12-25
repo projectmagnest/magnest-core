@@ -1,15 +1,43 @@
 #!/bin/sh
-# Server commands for admins, run inside the Magnest container (CORE-AUTH-12):
-#   docker compose exec magnest magnest-admin reset-admin <username> [--turn-off-second-factor]
-# Starts the server's jar once with --magnest.command=<command>: same settings and database as the running server,
-# but its web server is not started and nothing listens on a port. See app/docs/admin-command.md.
+# Server commands for admins, run inside the Magnest container:
+#   docker compose exec magnest magnest-admin reset-admin <username> [--turn-off-second-factor]   (CORE-AUTH-12)
+#   docker compose exec magnest magnest-admin copy-before-update                                  (CORE-UPD-8)
+#   docker compose exec magnest magnest-admin go-back <copy-id>
+# Most commands start the server's jar once with --magnest.command=<command>: same settings and database as the
+# running server, but its web server is not started and nothing listens on a port. go-back only writes the restore
+# request for the next start, without the server. See app/docs/admin-command.md.
 set -eu
+usage="Usage: magnest-admin reset-admin <username> [--turn-off-second-factor]
+       magnest-admin copy-before-update
+       magnest-admin go-back <copy-id>"
 if [ "$#" -eq 0 ]; then
-    echo "Usage: magnest-admin reset-admin <username> [--turn-off-second-factor]"
+    echo "$usage"
     exit 2
 fi
 command="$1"
 shift
+
+if [ "$command" = "go-back" ]; then
+    # The version that made the copy puts it back on its next start, before it touches the database (CORE-UPD-6).
+    copies="${MAGNEST_BACKUP_COPIES_DIR:-/var/lib/magnest/backups}"
+    if [ "$#" -ne 1 ] || ! printf '%s' "$1" | grep -Eq '^[0-9]{8}T[0-9]{6}Z_(dev|[0-9]+\.[0-9]+\.[0-9]+(-alpha\.[1-9][0-9]*)?)$'; then
+        echo "Usage: magnest-admin go-back <copy-id>. The copies:"
+        ls "$copies/before-update" 2>/dev/null | grep -v '^\.' || echo "(none)"
+        exit 2
+    fi
+    if [ ! -f "$copies/before-update/$1/manifest.json" ]; then
+        echo "There is no complete copy $1. The copies:"
+        ls "$copies/before-update" 2>/dev/null | grep -v '^\.' || echo "(none)"
+        exit 1
+    fi
+    version="${1#*_}"
+    printf '{"copyId":"%s","version":"%s"}\n' "$1" "$version" > "$copies/restore-request.json.tmp"
+    mv "$copies/restore-request.json.tmp" "$copies/restore-request.json"
+    echo "Magnest $version puts back the copy $1 on its next start."
+    echo "Now set MAGNEST_VERSION=$version in .env next to compose.yaml and run: docker compose up -d"
+    exit 0
+fi
+
 cd /opt/magnest
 exec java -XX:MaxRAMPercentage=25 -XX:TieredStopAtLevel=1 --enable-native-access=ALL-UNNAMED \
     org.springframework.boot.loader.launch.JarLauncher "--magnest.command=$command" "$@"

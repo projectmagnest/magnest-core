@@ -11,3 +11,5 @@ magnest:
   data-dir: ${MAGNEST_DATA_DIR:.local/data}
   storage:
     media-dir: ${MAGNEST_STORAGE_MEDIA_DIR:.local/media}
+  backup:
+    copies-dir: ${MAGNEST_BACKUP_COPIES_DIR:.local/backups}

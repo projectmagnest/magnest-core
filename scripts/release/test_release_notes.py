@@ -35,6 +35,16 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIn("Free 2 GB first.", notes("0.1.0", "true", "Free 2 GB first."))
         self.assertIn("set `MAGNEST_VERSION=0.1.0` in `.env`", notes("0.1.0", "true").replace("\n", " "))
 
+    def test_names_the_release_files_as_github_shows_them(self):
+        text = notes("0.1.0", "true").replace("\n", " ")
+        self.assertIn("`compose.yaml` and `default.env.example`", text)
+        self.assertIn("rename `default.env.example` to `.env`", text)
+        self.assertNotIn(" `.env.example`", text)
+
+    def test_update_by_hand_starts_with_the_copy(self):
+        text = notes("0.1.0", "true").replace("\n", " ")
+        self.assertIn("docker compose exec magnest magnest-admin copy-before-update", text)
+
     def test_ends_with_the_list_of_changes(self):
         self.assertTrue(notes("0.1.0", "true").endswith(GENERATED))
 

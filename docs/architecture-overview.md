@@ -33,6 +33,8 @@ flowchart TB
         canvasI[canvas-impl]
         sharingI[sharing-impl]
         storageI[storage-impl]
+        backupI[backup-impl]
+        updatesI[updates-impl]
     end
     subgraph api["contexts: -api"]
         setupA[setup-api]
@@ -42,6 +44,8 @@ flowchart TB
         canvasA[canvas-api]
         sharingA[sharing-api]
         storageA[storage-api]
+        backupA[backup-api]
+        updatesA[updates-api]
     end
     impl --> api
     impl --> spec[":api-spec (generated interfaces)"]
@@ -49,7 +53,11 @@ flowchart TB
     api --> common[":platform:common"]
     pweb --> common
     app --> webapp[":web (static bundle)"]
+    updatesI -. "HTTP, internal network" .-> updater[":updater (own image, Docker access)"]
 ```
+
+`:updater` is a separate program in its own image, the only container with Docker access; it shares no code with
+the server ([updater](updater/index.md)).
 
 | Context | Owns | PRD |
 | --- | --- | --- |
@@ -60,7 +68,8 @@ flowchart TB
 | canvas | Canvases and their layout | [web app](https://github.com/projectmagnest/magnest-prd/blob/main/concept/web-app.md) |
 | sharing | Audiences, shares, visibility | [sharing](https://github.com/projectmagnest/magnest-prd/blob/main/concept/sharing.md) |
 | storage | Stored files, storage layer (disk, later S3), image processing | [backend](https://github.com/projectmagnest/magnest-prd/blob/main/architecture/backend.md#image-files) |
-| backup | Planned after the first MVP slice | [backup](https://github.com/projectmagnest/magnest-prd/blob/main/architecture/backup.md) |
+| backup | The copy of the database and keys before every update, putting it back (nightly backups later) | [backup](https://github.com/projectmagnest/magnest-prd/blob/main/architecture/backup.md) |
+| updates | The daily check for new versions, the Update button, the run of an update with the updater | [updating](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/updating.md) |
 
 Calls between contexts so far (always through `-api` facades):
 
@@ -70,6 +79,9 @@ Calls between contexts so far (always through `-api` facades):
 | `setup-impl` | `auth-api` `WebSessionFacade` | Sign the first admin in. |
 | `auth-impl` | `users-api` `UsersFacade` | Find the user of a session. |
 | `auth-api` | `users-api` | `MagnestPrincipal` carries a `UserSummary`. |
+| `updates-impl` | `backup-api` `UpdateCopies` | Make the copy before an update. |
+| `updates-impl` | `users-api` `UsersFacade`, `AccountPrincipal` | Only admins; the admins for the run. |
+| `app` | `backup-api` `RestoreBeforeStart`, `UpdateCopies` | Restore before the database update; `copy-before-update`. |
 
 Facade calls run in the caller's transaction: setup creates the admin, closes setup and starts the session in one
 transaction, although the tables live in three schemas.

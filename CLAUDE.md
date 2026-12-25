@@ -11,9 +11,10 @@ REST, React 19 + TypeScript + Vite in `web/`. Gradle with convention plugins in 
 
 ## Layout
 
-- `modules/<context>/<context>-api|-impl`: bounded contexts (setup, users, auth, content, canvas, sharing, storage)
+- `modules/<context>/<context>-api|-impl`: bounded contexts (setup, users, auth, content, canvas, sharing, storage, backup, updates)
 - `platform/{common,web,architecture-rules,testing}`: shared kernel, Spring web infra, ArchUnit rules, test infra
 - `api-spec/`: the OpenAPI contract; `app/`: the runnable server; `web/`: the web app; `docker/`: image and compose
+- `updater/`: the separate program (own image, JDK only) that installs updates; the only one with Docker access
 - `docs/`: navigator with symlinks to every `<module>/docs/`
 
 ## Commands
@@ -23,6 +24,8 @@ REST, React 19 + TypeScript + Vite in `web/`. Gradle with convention plugins in 
 ./gradlew spotlessApply         # format Kotlin
 ./gradlew :web:e2eTest          # Playwright against the Docker image
 ./gradlew :app:dockerImage      # image ghcr.io/projectmagnest/magnest:dev (this machine only)
+./gradlew :updater:dockerImage  # image ghcr.io/projectmagnest/magnest-updater:dev
+python3 -I scripts/update-test/images.py && python3 -I scripts/update-test/scenarios.py   # real updates with Compose, ~1 h
 ./gradlew :app:localDbUp :app:bootRun -Pmagnest.profiles=local   # local server on :8080, see app/docs/running-locally.md
 ```
 
@@ -36,6 +39,8 @@ workflow, never by hand: see `docker/docs/releasing.md`.
 - One Postgres schema per context, no cross-schema foreign keys. Never edit a migration that may have run.
 - API-first: change `api-spec/src/main/openapi` before code; only add, never break (`checkOpenApiCompatibility`).
 - Every `/api` endpoint needs sign-in unless declared as a `PublicEndpoint` bean.
+- The updater accepts only fixed, checked requests from Magnest and installs only official images; never add a
+  route, a free-form value or a Compose command to it without updating `updater/docs/security.md`.
 - User-visible text only in `web/src/i18n/locales`; the server returns stable error codes.
 - Document every feature, rule and decision in the owning module's `docs/` in the same change.
 - Tests for every change at the right level; tag story tests with the PRD id (`@Tag("CORE-START-2")`).

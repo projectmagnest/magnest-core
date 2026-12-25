@@ -28,7 +28,13 @@ Start Magnest 0.1.0-alpha.3 or newer: set MAGNEST_VERSION=0.1.0-alpha.3 in .env,
 Going back to an older version is safe only by restoring a backup made before the update.
 ```
 
-The updater of 0.1.0-alpha.2 (CORE-UPD-6) can use the same rows to tell whether a new version changed the database.
+## Restoring a copy first
+
+Before Flyway, `DatabaseUpdate` calls backup-api `RestoreBeforeStart`: if the updater (or `magnest-admin go-back`)
+left a restore request for this version, the copy made before the update is put back first, in one transaction,
+and then Flyway finds nothing to do. That is how going back after a new version changed the database works
+(CORE-UPD-6). See [update copies](../../modules/backup/docs/update-copies.md#restoring-restorerequestedcopyusecase).
+Admin commands never restore.
 
 ## Tests
 
@@ -36,3 +42,4 @@ The updater of 0.1.0-alpha.2 (CORE-UPD-6) can use the same rows to tell whether 
 | --- | --- |
 | `DatabaseUpdateIntegrationTest` | rows carry the server's version; skipped versions; a failing update leaves the database as it was and names the working version; an older version refuses and names the newer one; an older version starts if the newer one changed nothing; the real server refuses to start on a database with an unknown newer migration. Uses small test migrations in `src/integrationTest/resources/db/release-test` in a schema of their own. |
 | `DatabaseUpdateFailureAnalyzerTest` | the log texts. |
+| `UpdateCopyIntegrationTest` | a start with a restore request restores the copy before Flyway, also after a newer version changed the database. |

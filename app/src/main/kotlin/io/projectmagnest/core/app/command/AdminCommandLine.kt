@@ -44,6 +44,7 @@ object AdminCommandLine {
 @ConditionalOnProperty(AdminCommandLine.PROPERTY)
 class AdminCommandRunner(
     private val resetAdmin: ResetAdminCommand,
+    private val copyBeforeUpdate: CopyBeforeUpdateCommand,
 ) : ApplicationRunner,
     ExitCodeGenerator {
     private var exitCode = 0
@@ -58,14 +59,23 @@ class AdminCommandRunner(
                     resetAdmin.run(commandArguments(args), out)
                 }
 
+                CopyBeforeUpdateCommand.NAME -> {
+                    copyBeforeUpdate.run(commandArguments(args), out)
+                }
+
                 else -> {
-                    out.println("Unknown command \"$name\". Commands: ${ResetAdminCommand.NAME}")
+                    out.println("Unknown command \"$name\". Commands: $COMMANDS")
                     ResetAdminCommand.WRONG_USAGE
                 }
             }
     }
 
     override fun getExitCode(): Int = exitCode
+
+    private companion object {
+        /** go-back is handled by the magnest-admin script itself, without starting the server. */
+        val COMMANDS = listOf(ResetAdminCommand.NAME, CopyBeforeUpdateCommand.NAME, "go-back").joinToString(", ")
+    }
 
     /** What the person typed after the command name; Spring settings (`--spring.x=...`, names with a dot) are not. */
     private fun commandArguments(args: ApplicationArguments): List<String> =

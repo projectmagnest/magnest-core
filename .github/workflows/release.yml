@@ -1,6 +1,6 @@
 # Makes a release of Magnest by hand: Actions > Release > Run workflow (PRD architecture/releases.md, CORE-REL-1..4).
-# Order: version -> checks -> image (pushed without a tag, smoke-tested per platform) -> release (draft, image tags,
-# publish, which creates the git tag last, then "latest" for stable versions). A failure before publishing leaves no
+# Order: version -> checks -> images (Magnest and the updater, pushed without a tag, smoke-tested per platform) ->
+# release (draft, image tags, publish, which creates the git tag last, then "latest" for stable versions). A failure before publishing leaves no
 # git tag and no public release; cleanup deletes the draft. What each failure leaves behind: docker/docs/releasing.md.
 name: Release
 
@@ -30,6 +30,9 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/projectmagnest/magnest
+  # The updater (CORE-UPD-4); its version is always the same as Magnest's. A new GHCR package must be made public
+  # once by hand (docker/docs/releasing.md).
+  UPDATER_IMAGE: ghcr.io/projectmagnest/magnest-updater
 
 jobs:
   version:
@@ -79,7 +82,7 @@ jobs:
       release-files: true
 
   image:
-    name: Image for amd64 and arm64
+    name: Images for amd64 and arm64
     needs: [version, checks]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -90,15 +93,16 @@ jobs:
       attestations: write # build attestation
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      updater-digest: ${{ steps.build-updater.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The tested jar
+      - name: The tested jar and the updater's libraries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-build
-          path: app/build
+          path: .
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64
@@ -140,9 +144,39 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+      - name: Build and push the updater without a tag
+        id: build-updater
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/updater.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            MAGNEST_VERSION=${{ needs.version.outputs.version }}
+            MAGNEST_REVISION=${{ github.sha }}
+          outputs: type=image,name=${{ env.UPDATER_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          provenance: mode=max
+          sbom: true
+      - name: Smoke test the updater on amd64
+        env:
+          REF: ${{ env.UPDATER_IMAGE }}@${{ steps.build-updater.outputs.digest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: scripts/release/smoke-test-updater.sh "$REF" linux/amd64 "$VERSION"
+      - name: Smoke test the updater on arm64 (emulated)
+        env:
+          REF: ${{ env.UPDATER_IMAGE }}@${{ steps.build-updater.outputs.digest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: scripts/release/smoke-test-updater.sh "$REF" linux/arm64 "$VERSION"
+      - name: Build attestation of the updater
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.UPDATER_IMAGE }}
+          subject-digest: ${{ steps.build-updater.outputs.digest }}
+          push-to-registry: true
       - name: No attestation while the repository is private
         if: ${{ github.event.repository.private }}
-        run: echo "::notice::The repository is private, so the image has no build attestation."
+        run: echo "::notice::The repository is private, so the images have no build attestation."
 
   release:
     name: GitHub release
@@ -159,6 +193,7 @@ jobs:
       STABLE: ${{ needs.version.outputs.stable }}
       PREVIOUS_TAG: ${{ needs.version.outputs.previous-tag }}
       DIGEST: ${{ needs.image.outputs.digest }}
+      UPDATER_DIGEST: ${{ needs.image.outputs.updater-digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,7 +202,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-build
-          path: app/build
+          path: .
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -203,10 +238,13 @@ jobs:
           flags=(--draft --target "$GITHUB_SHA" --title "Magnest $VERSION" --notes-file notes.md)
           if [ "$STABLE" = "true" ]; then flags+=(--latest); else flags+=(--prerelease --latest=false); fi
           gh release create "$TAG" "${flags[@]}" \
-            app/build/release/compose.yaml app/build/release/.env.example app/build/release/magnest-api.yaml
+            app/build/release/compose.yaml app/build/release/default.env.example app/build/release/magnest-api.yaml
 
-      - name: 2. Image tag with the exact version
-        run: docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$DIGEST"
+      # The updater first: a compose.yaml of this version needs both, and Magnest's tag is what admins wait for.
+      - name: 2. Image tags with the exact version
+        run: |
+          docker buildx imagetools create --tag "$UPDATER_IMAGE:$VERSION" "$UPDATER_IMAGE@$UPDATER_DIGEST"
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$DIGEST"
 
       - name: 3. Publish the release (creates the git tag)
         if: steps.state.outputs.published == 'false'
@@ -214,13 +252,16 @@ jobs:
 
       - name: 4. Stable versions are also "latest"
         if: needs.version.outputs.stable == 'true'
-        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+        run: |
+          docker buildx imagetools create --tag "$UPDATER_IMAGE:latest" "$UPDATER_IMAGE@$UPDATER_DIGEST"
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
 
       - name: Summary
         run: |
           {
             echo "Released [Magnest $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)"
             echo "Image: \`$IMAGE:$VERSION\` ($DIGEST)"
+            echo "Updater: \`$UPDATER_IMAGE:$VERSION\` ($UPDATER_DIGEST)"
           } >> "$GITHUB_STEP_SUMMARY"
 
   cleanup:

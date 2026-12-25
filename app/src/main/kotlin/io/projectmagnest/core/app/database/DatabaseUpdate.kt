@@ -1,5 +1,6 @@
 package io.projectmagnest.core.app.database
 
+import io.projectmagnest.core.backup.api.RestoreBeforeStart
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.FlywayException
 import org.flywaydb.core.api.MigrationInfo
@@ -15,11 +16,18 @@ import org.slf4j.LoggerFactory
  *
  * Which version applied a migration is read from Flyway's `installed_by` column, which every server fills with
  * `magnest <version>` (see [installedBy]). Rows from before that say only the database user.
+ *
+ * Before all this, a copy before an update is put back when the updater asked for it ([restore], CORE-UPD-6): it
+ * has to come first, because the newer version may have changed the database. Admin commands skip it
+ * ([restoreBeforeStart] false): they run next to a running server and never go back.
  */
 class DatabaseUpdate(
     val serverVersion: String,
+    private val restore: RestoreBeforeStart = RestoreBeforeStart { null },
+    private val restoreBeforeStart: Boolean = true,
 ) {
     fun run(flyway: Flyway) {
+        if (restoreBeforeStart) restore.restoreIfRequested()
         val info = flyway.info()
         val unknown = info.applied().filter { it.state in FUTURE_STATES }
         if (unknown.isNotEmpty()) {

@@ -5,7 +5,7 @@ openapi: 3.0.3
 info:
   title: Magnest API
   description: HTTP API of a Magnest server, used by the web app, the browser extension and the mobile apps.
-  version: 1.2.0
+  version: 1.3.0
 servers:
   - url: /
 tags:
@@ -47,6 +47,10 @@ tags:
     description: Compressing images that are already saved (CORE-COMP). Owned by the content context.
   - name: trash
     description: The user's trash (CORE-TRASH). Owned by the content context.
+  - name: updates
+    description: Admin › Updates, the check for new versions and the Update button (CORE-UPD). Owned by the updates context.
+  - name: update-state
+    description: Whether Magnest is being updated, for everyone's web app (CORE-UPD-5). Owned by the updates context.
 paths:
   /api/v1/server/info:
     $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1info'
@@ -200,3 +204,15 @@ paths:
     $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1collections~1{collectionId}'
   /api/v1/trash/emptying:
     $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1emptying'
+  /api/v1/admin/updates:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates'
+  /api/v1/admin/updates/settings:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates~1settings'
+  /api/v1/admin/updates/checks:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates~1checks'
+  /api/v1/admin/updates/dismissals:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates~1dismissals'
+  /api/v1/admin/updates/runs:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates~1runs'
+  /api/v1/updates/state:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1updates~1state'

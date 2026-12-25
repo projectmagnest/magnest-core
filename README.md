@@ -20,7 +20,7 @@ The Magnest server and web app. Magnest is a self-hosted system for collecting, 
 ./gradlew spotlessApply    # format Kotlin code
 ```
 
-Installing a published version: download `compose.yaml` and `.env.example` from a
+Installing a published version: download `compose.yaml` and `default.env.example` from a
 [release](https://github.com/projectmagnest/magnest-core/releases), see [docker](docker/docs/index.md#installing-a-release).
 Making a release: [releasing](docker/docs/releasing.md).
 

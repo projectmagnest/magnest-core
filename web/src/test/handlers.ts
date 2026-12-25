@@ -75,10 +75,25 @@ export function fakeServer({
     // The limits for one image, asked by every page of the app shell for the save popup.
     http.get('*/api/v1/images/limits', () => HttpResponse.json(imageLimits)),
     http.get('*/api/v1/images/disk-space', () => HttpResponse.json({ state: 'ok' })),
+    // No update runs, and for admins: up to date, with the updater (CORE-UPD).
+    http.get('*/api/v1/updates/state', () => HttpResponse.json({ updating: false })),
+    http.get('*/api/v1/admin/updates', () => HttpResponse.json(upToDate(info.serverVersion))),
     http.get('*/api/v1/auth/session', () =>
       user ? HttpResponse.json(user) : HttpResponse.json(problem(401, 'request.http-401'), { status: 401 }),
     ),
   );
+}
+
+/** Admin › Updates of a server on [currentVersion] that is up to date and has the updater. */
+export function upToDate(currentVersion: string): Schemas['Updates'] {
+  return {
+    currentVersion,
+    checkEnabled: true,
+    lastCheckedAt: '2027-01-20T06:12:00Z',
+    lastCheckFailed: false,
+    dismissed: false,
+    updaterInstalled: true,
+  };
 }
 
 export function problem(status: number, code: string, extra: Record<string, unknown> = {}) {

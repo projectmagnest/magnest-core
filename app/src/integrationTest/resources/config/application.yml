@@ -4,3 +4,5 @@ magnest:
   data-dir: ${java.io.tmpdir}/magnest-integration-test/data
   storage:
     media-dir: ${java.io.tmpdir}/magnest-integration-test/media
+  backup:
+    copies-dir: ${java.io.tmpdir}/magnest-integration-test/backups

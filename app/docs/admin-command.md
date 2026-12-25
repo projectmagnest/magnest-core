@@ -24,6 +24,8 @@ command prints "Every browser, app and extension of <username> is signed out."
 | 1 | No active admin with that username (ignoring case). The admins are listed. |
 | 2 | Wrong usage (no username, more than one, unknown option). Usage and admins are printed. |
 
+The other commands: [copy before update and go back](#copy-before-update-and-go-back).
+
 The output is English text for the admin's terminal, like the server log; it is not user interface, so it is not
 in the web app's locale files.
 
@@ -45,3 +47,27 @@ in the web app's locale files.
 Tests: `AdminCommandIntegrationTest` (output, link works over HTTP, second factor off or kept, only admins, wrong
 usage, command mode starts no web server and no jobs); the E2E test in `account.spec.ts` runs the real script with
 `docker compose exec`.
+
+## Copy before update and go back
+
+Story: [CORE-UPD-8](https://github.com/projectmagnest/magnest-prd/blob/main/features/core/updating.md#core-upd-8-copy-the-database-before-every-update),
+for updating by hand. The Update button makes the same copy by itself.
+
+```bash
+docker compose exec magnest magnest-admin copy-before-update
+docker compose exec magnest magnest-admin go-back <copy-id>
+```
+
+`copy-before-update` (`CopyBeforeUpdateCommand`, through backup-api `UpdateCopies`) copies the database and the data
+folder into the volume `magnest-backups` and prints the copy's id and the way back. Exit code 0: done; 1: the copy
+could not be made (not enough space with both numbers, or why), so do not update; 2: wrong usage. The running server
+is not stopped: changes made after the copy are not in it, so update right after.
+
+`go-back <copy-id>` is plain shell in `docker/magnest-admin` (no Java, works with a broken server too: `docker
+compose run --rm --no-deps --entrypoint magnest-admin magnest go-back <id>`). It checks the id's pattern and that the
+copy is complete, writes `restore-request.json`, and says which version to set in `.env`. That version puts the copy
+back at its next start ([update copies](../../modules/backup/docs/update-copies.md#restoring-restorerequestedcopyusecase)).
+Exit code 0: request written; 1: no complete copy with that id; 2: wrong usage (the copies are listed).
+
+Tests: `UpdateCopyIntegrationTest` (the command's output and copy, a restart with a restore request starts on the
+copy), `scripts/update-test`.

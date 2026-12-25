@@ -5,6 +5,9 @@ description: Scaffold a new bounded-context module in magnest-core (e.g. backup)
 
 # New bounded-context module
 
+Not for a separate program with its own image (like `:updater`): that is its own Gradle project with no Magnest
+modules, documented in `<project>/docs/` with a symlink `docs/<project>`.
+
 First confirm with the user that a new context is needed (the `code-organization` skill: data ownership decides;
 many features belong in an existing context). Use the lowercase context name `<ctx>` (one word, e.g. `backup`).
 
