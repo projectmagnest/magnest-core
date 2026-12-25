@@ -70,6 +70,9 @@ command. With a restore request:
   copy fails (the update is refused, nothing changed) or going back fails like any other error in the transaction,
   with PostgreSQL's reason (`canceling statement due to lock timeout`). On a normal start nothing else is connected,
   so this happens only when something else still uses the database.
+- The tools' input and outputs are read and written in threads of their own, never in Java's shared common pool:
+  those reads block for as long as a tool runs, and putting back needs four at once, more than the common pool has on a
+  machine with 4 CPUs (it then waited without end, which CI found).
 - Then the data folder is replaced from `data.zip` (unpacked next to it, then moved in), and the request is removed.
 - Then Flyway runs as on every start and finds nothing to do.
 
