@@ -6,7 +6,7 @@ description: How to write and run backend tests in magnest-core - unit (no Sprin
 # Backend testing
 
 Strategy and table of levels: `platform/testing/docs/test-levels.md`. Test infrastructure:
-`platform/testing/docs/index.md`. Docker must run for component and integration tests.
+`platform/testing/docs/index.md`. Docker must run for component and integration tests; the backup tests also need the `docker` command line (they use `docker exec`).
 
 ## Choose the level
 

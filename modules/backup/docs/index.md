@@ -55,3 +55,7 @@ their tables, so it does not break "one schema per context". Later the nightly b
 | Component | `UpdateCopiesComponentTest`: real `pg_dump`/`pg_restore` (PostgreSQL 18 in Testcontainers), a database a newer version changed is put back |
 | Integration | `app` `UpdateCopyIntegrationTest`: the command makes a copy; a restart with a restore request starts on the copy |
 | Compose | `scripts/update-test` ([README](../../../scripts/update-test/README.md)): a copy that does not fit, and going back after a version that changed the database |
+
+The component and integration tests run `pg_dump` and `pg_restore` inside the Testcontainers PostgreSQL with
+`docker exec`, so the machine (and the CI container) needs the Docker command line, not only a running Docker.
+Without it they fail at once with a message that says so.

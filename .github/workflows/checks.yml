@@ -30,11 +30,14 @@ jobs:
     steps:
       - name: Tools and the image library libvips
         # As in the Docker image: AVIF through dav1d, no HEVC decoder (--no-install-recommends leaves out
-        # libheif-plugin-libde265). libatomic1 for the Node that Gradle downloads.
+        # libheif-plugin-libde265). libatomic1 for the Node that Gradle downloads. docker-cli (only the client) for
+        # the tests of the copy before an update, which run pg_dump and pg_restore in the test database's container
+        # with docker exec (modules/backup/docs/index.md).
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates git python3 libatomic1 libvips42t64 libheif-plugin-dav1d
+            ca-certificates git python3 libatomic1 libvips42t64 libheif-plugin-dav1d docker-cli
+          docker version --format 'Docker client {{.Client.Version}}, server {{.Server.Version}}'
           dpkg -s libvips42t64 | grep Version
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
