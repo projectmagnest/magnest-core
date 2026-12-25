@@ -35,7 +35,7 @@ PRD: [updater architecture](https://github.com/projectmagnest/magnest-prd/blob/m
 | `idle` | Nothing to do. | `downloading` on `POST /v1/downloads` |
 | `downloading` | `.env` must name a release version older than the target. Pulls `magnest:<to>` and `magnest-updater:<to>` and checks both are official ([security](security.md#official-images-only)). | `downloaded`, or `failed` (`updater.pull-failed`, `updater.not-official`) |
 | `downloaded` | Waits for Magnest's copy. | `switching` on `POST /v1/switches` |
-| `switching` | Checks the copy (manifest, version, sizes, SHA-256), that `.env` still names the old version and that compose.yaml still runs the official image. Writes `MAGNEST_VERSION=<to>` into `.env` (nothing else changes). | `waiting` |
+| `switching` | Checks the copy (manifest, version, sizes, SHA-256), that `.env` still names the old version and that compose.yaml still runs the official image. Writes `<to>` as the value of `MAGNEST_VERSION` into `.env` ([nothing else changes](#the-version-in-env)). | `waiting` |
 | `waiting` | `compose up magnest`, then waits up to 5 minutes for the container to be healthy and to run `<to>`. | `succeeded`, or `rolling-back` with the problem and the last 100 log lines |
 | `succeeded` | Starts a one-off container that replaces the updater with its new version (`self-update`). | — |
 | `rolling-back` | Writes `MAGNEST_VERSION=<from>` back, leaves the restore request for the copy, `compose up magnest`, waits up to 5 minutes. If the old version still runs (Compose failed before replacing it), no restore request is written. | `rolled-back` or `not-back` |
@@ -43,8 +43,28 @@ PRD: [updater architecture](https://github.com/projectmagnest/magnest-prd/blob/m
 | `not-back` | The old version did not start either. Nothing is deleted: the copy is kept, the admin follows the steps on the page ([docker](../../docker/docs/updater.md#when-magnest-does-not-come-back)). | the next update |
 | `failed`, `interrupted` | Nothing was switched. | the next update |
 
-Volumes and media are never removed or changed: the updater only writes `.env` (one line), its own state, its key
+Volumes and media are never removed or changed: the updater only writes `.env` (one value), its own state, its key
 and the restore request.
+
+## The version in `.env`
+
+`EnvFile` reads the value of the last line `MAGNEST_VERSION=` the way Docker Compose does, so that the updater and
+Compose never see different versions:
+
+| Line | Value |
+| --- | --- |
+| `MAGNEST_VERSION=0.1.0   # installed in May` | `0.1.0`: a `#` with a space directly before it starts a comment |
+| `MAGNEST_VERSION="0.1.0" # note`, also with `'` or a tab before `#` | `0.1.0`: the value ends at the closing quote |
+| `MAGNEST_VERSION=0.1.0#note` | `0.1.0#note` |
+| `MAGNEST_VERSION=0.1.0<tab># note` | the whole text: without quotes, a tab does not start a comment |
+| `MAGNEST_VERSION="0.1.0` | none: the quote is not closed, Compose refuses the file |
+
+A value that is not exactly a release version is refused (`updater.not-a-release`). Writing replaces only the value:
+the comment, quotes, line ends and all other lines stay.
+
+Known limit: Compose also accepts `export MAGNEST_VERSION=…`, `MAGNEST_VERSION = …` and `MAGNEST_VERSION: …`. The
+updater does not read these forms; when the file has no other version line, it refuses the update. Variables inside
+the value are not supported either.
 
 ## Power loss and restarts
 
@@ -79,7 +99,7 @@ repository (`-Pmagnest.image-repository`, only for the update tests).
 ## Build and tests
 
 ```bash
-./gradlew :updater:check          # unit tests, detekt, Kover 80 %
+./gradlew :updater:check          # tests (Docker must run), detekt, Kover 80 %
 ./gradlew :updater:dockerImage    # ghcr.io/projectmagnest/magnest-updater:dev
 scripts/release/smoke-test-updater.sh ghcr.io/projectmagnest/magnest-updater:dev
 ```
@@ -90,4 +110,5 @@ scripts/release/smoke-test-updater.sh ghcr.io/projectmagnest/magnest-updater:dev
 | `ResumeTest` | the power-loss table |
 | `ApiTest` | the HTTP API over a real port: key, exact fields, sizes, methods, query strings |
 | `RulesTest`, `JsonTest`, `EnvFileTest`, `CopiesTest`, `CliDockerTest` | the parts, including the exact `docker` arguments |
+| `ComposeEnvTest` | the `.env` lines of `EnvFileTest` read by the real `docker compose config`, in the image `docker:cli` (needs Docker) |
 | `scripts/update-test` | real Compose: see its [README](../../scripts/update-test/README.md) |

@@ -48,7 +48,7 @@ an update needs, only from Magnest, never from outside, and install only officia
 - Compose is only ever asked to `up --detach --no-deps --pull never` one service. It never runs `down`, `rm`,
   `volume`, `prune` or anything that removes containers' data. Media and database volumes are not mounted in the
   updater at all.
-- Files it writes: one line of `.env` (`MAGNEST_VERSION`, owner and permissions kept), its state, its key, and
+- Files it writes: one value in `.env` (`MAGNEST_VERSION`; its comment, owner and permissions are kept), its state, its key, and
   `restore-request.json` in the backups volume. It reads the copy's manifest and files to check them.
 - The container: read-only root file system, `tmpfs /tmp`, all capabilities dropped but `CHOWN` and
   `DAC_OVERRIDE` (to keep the owner of `.env` and write into the backups volume), `no-new-privileges`, 256 MB.
