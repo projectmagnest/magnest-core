@@ -58,6 +58,10 @@ Reference: `web/docs/testing.md`. Levels overview: `platform/testing/docs/test-l
 - Authenticator codes: compute them in the test (`e2e/totp.ts`, `node:crypto`); a code works once,
   so use the next 30-second step (`totp(secret, 1)`) for a second sign-in in the same half minute. After a click
   that signs in, wait for the next page before `page.goto`, or the navigation races the cookie.
+- The E2E compose has no updater (it is under the profile `update-test` in `docker/compose.e2e.yaml`) and a dev
+  build never checks for versions: Admin › Updates shows the manual steps. The Update button, the overlay and
+  going back are covered by Vitest (`features/updates/Updating.test.tsx`) and by real updates in
+  `scripts/update-test` (`updater/docs`), not by Playwright.
 - Run everything: `./gradlew :web:e2eTest` (builds the image, starts compose on port 18080, runs, tears down).
 - Against a running, freshly installed home server: `MAGNEST_E2E_URL=http://localhost:8080 pnpm e2e` in `web/`
   (reset first: `./gradlew :app:localReset`).

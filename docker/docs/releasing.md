@@ -57,9 +57,9 @@ same commit (`github.sha`).
 | Job | Permissions | Does |
 | --- | --- | --- |
 | `version` | `contents: read` | refuses other branches, reads the `v*` tags, runs `next_version.py` |
-| `checks` | `contents: read` | `checks.yml` with the release version (both jobs must pass), uploads `magnest.jar`, `compose.yaml`, `.env.example`, `magnest-api.yaml` (`:app:releaseFiles`) |
-| `image` | `contents: read`, `packages: write`, `id-token: write`, `attestations: write` | builds the tested jar into the image for `linux/amd64` and `linux/arm64` (QEMU), pushes it **by digest only, without a tag**, starts it on both platforms with a throwaway PostgreSQL (`scripts/release/smoke-test.sh`: healthy, right `serverVersion`), adds the build attestation when the repository is public |
-| `release` | `contents: write`, `packages: write` | 1. draft release with notes (`scripts/release/release-notes.sh` + notes generated from merged pull requests since the previous tag) and the three files; alphas are pre-releases. 2. image tag `X.Y.Z…` on the digest. 3. publish the draft, which creates the git tag. 4. stable only: image tag `latest` |
+| `checks` | `contents: read` | `checks.yml` with the release version (both jobs must pass), uploads `magnest.jar`, `compose.yaml`, `default.env.example` (from `docker/.env.example`), `magnest-api.yaml` (`:app:releaseFiles`) |
+| `image` | `contents: read`, `packages: write`, `id-token: write`, `attestations: write` | builds the tested jar into the image for `linux/amd64` and `linux/arm64` (QEMU), and the tested updater libraries into `magnest-updater`; pushes both **by digest only, without a tag**, starts Magnest on both platforms with a throwaway PostgreSQL (`scripts/release/smoke-test.sh`: healthy, right `serverVersion`) and the updater (`scripts/release/smoke-test-updater.sh`: labels, healthy, a key, refuses requests without it, Compose present), adds the build attestations when the repository is public |
+| `release` | `contents: write`, `packages: write` | 1. draft release with notes (`scripts/release/release-notes.sh` + notes generated from merged pull requests since the previous tag) and the three files; alphas are pre-releases. 2. image tags `X.Y.Z…` on both digests (the updater first, so that a Magnest that can be installed always has its updater). 3. publish the draft, which creates the git tag. 4. stable only: image tags `latest` |
 | `cleanup` | `contents: write` | after a failure: deletes the draft, never a published release |
 
 `:app:releaseFiles -Pmagnest.version=X` writes `app/build/release/`: `docker/compose.yaml` and `docker/.env.example`
@@ -89,11 +89,13 @@ the last step but one.
 - **Package visibility.** The first push creates the package `ghcr.io/projectmagnest/magnest`, private like a
   package from a private repository. Make it public once (package settings › Change visibility), so that servers
   download it without an account (CORE-REL-1). Check that the package is linked to `magnest-core` and that the
-  repository has write access to it (package settings › Manage Actions access).
+  repository has write access to it (package settings › Manage Actions access). **The same once for
+  `ghcr.io/projectmagnest/magnest-updater`**, created by the first release with the updater (0.1.0-alpha.2): until
+  it is public, `docker compose pull` of that release fails for everyone.
 - **Labels** `feature`, `fix` and `skip-release-notes` for pull requests.
 - **Workflow permissions:** the default `GITHUB_TOKEN` permission can stay "read"; the jobs ask for more themselves.
-- While the repository is private the image has no build attestation (the step is skipped with a notice), and the
-  update check of 0.1.0-alpha.2 could not read the releases without a token.
+- While the repository is private the images have no build attestation (the step is skipped with a notice), and
+  the update check (CORE-UPD-1) cannot read the releases: it asks GitHub's API without a token.
 
 ## Checking locally
 
@@ -101,5 +103,8 @@ the last step but one.
 ./gradlew :app:dockerImageMultiArch                       # both platforms build (Docker Desktop has QEMU)
 ./gradlew :app:dockerImage :app:releaseFiles -Pmagnest.version=0.1.0-alpha.1
 scripts/release/smoke-test.sh ghcr.io/projectmagnest/magnest:0.1.0-alpha.1 linux/arm64 0.1.0-alpha.1
+./gradlew :updater:dockerImage -Pmagnest.version=0.1.0-alpha.1
+scripts/release/smoke-test-updater.sh ghcr.io/projectmagnest/magnest-updater:0.1.0-alpha.1 linux/arm64 0.1.0-alpha.1
+python3 -I scripts/update-test/images.py && python3 -I scripts/update-test/scenarios.py   # updates, ~40 min
 printf 'v0.1.0-alpha.1\n' | scripts/release/next_version.py --change minor --alpha true
 ```

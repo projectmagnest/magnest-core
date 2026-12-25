@@ -5,7 +5,7 @@ import { DEVICES_PATH, SECURITY_PATH, SIGN_IN_PATH, useSignedInUser, useSignOut 
 import { COLLECTIONS_PATH, CompressionRunNotices, LIBRARY_PATH } from '@/features/library';
 import { ADMIN_INVITATIONS_PATH, ADMIN_USERS_PATH, PROFILE_PATH } from '@/features/user-management';
 import { ADMIN_IMAGES_PATH, DiskSpaceBanner, IMAGE_SETTINGS_PATH, SavingProvider } from '@/features/saving-images';
-import { ADMIN_UPDATES_PATH } from '@/features/updates';
+import { ADMIN_UPDATES_PATH, UpdateBanner, UpdateOverlay } from '@/features/updates';
 import { Alert, Logo, ToastProvider } from '@/shared/ui';
 import { TRASH_PATH } from '@/features/trash';
 import { ChevronIcon, CollectionsIcon, LibraryIcon, MenuIcon, SignOutIcon, TrashIcon } from './icons';
@@ -42,8 +42,10 @@ export function AppShell() {
 
   return (
     <div className={styles['frame']}>
-      {/* Above everything, on every page (CORE-IMG-11, 12). */}
+      {/* Above everything, on every page (CORE-IMG-11, 12; CORE-UPD-1 for admins; CORE-UPD-5 for everyone). */}
       <DiskSpaceBanner />
+      <UpdateBanner />
+      <UpdateOverlay />
       <div className={styles['shell']}>
         <header className={styles['top']}>
           <button

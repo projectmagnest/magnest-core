@@ -24,6 +24,8 @@ This repository documents how they are built.
 | content | Server built: saving images, library, collections, item view, trash (CORE-IMG, LIB, COL, ITEM, TRASH-1 to 6); web app: library, collections, item view, saving images, disk warning and storage per user, trash | [modules/content](modules/content/index.md) |
 | canvas | Planned | [modules/canvas](modules/canvas/index.md) |
 | sharing | Planned; holds the trash rule for shared content (CORE-TRASH-7) | [modules/sharing](modules/sharing/index.md) |
+| backup | Built: the copy of the database and keys before every update and putting it back (CORE-UPD-8); nightly backups planned | [modules/backup](modules/backup/index.md) |
+| updates | Built: daily check, banner, Update button, updating and going back with the updater (CORE-UPD-1 to 8) | [modules/updates](modules/updates/index.md) |
 | storage | Media folder check on start; image files: receiving, libvips processing, previews, clean-up; free disk space (media and database disk) | [modules/storage](modules/storage/index.md) |
 
 ## Shared modules
@@ -43,7 +45,8 @@ This repository documents how they are built.
 | --- | --- |
 | `app`: the runnable server | [app](app/index.md), [configuration](app/configuration.md), [admin command](app/admin-command.md), [database updates](app/database-updates.md) |
 | `web`: React web app | [web](web/index.md), [structure](web/structure.md), [UI kit](web/ui-kit.md), [testing](web/testing.md) |
-| Docker image and Compose | [docker](docker/index.md) (installing a release, updating by hand), [releasing](docker/releasing.md) |
+| Docker image and Compose | [docker](docker/index.md) (installing a release, updating), [updater in Compose](docker/updater.md), [releasing](docker/releasing.md) |
+| `updater`: the program that updates Magnest | [updater](updater/index.md), [security](updater/security.md), [API](updater/api.md) |
 
 ## Writing documentation
 

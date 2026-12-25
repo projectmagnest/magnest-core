@@ -31,13 +31,15 @@ else
 fi
 cat << TEXT
 
-**Update by hand:** in the folder with \`compose.yaml\`, set \`MAGNEST_VERSION=$version\` in \`.env\`, then run
-\`docker compose pull\` and \`docker compose up -d\`. Magnest updates its database on the first start. Versions can be
-skipped.
+**Update by hand:** in the folder with \`compose.yaml\`, first make a copy of the database and settings to go back to
+(from 0.1.0-alpha.2 on): \`docker compose exec magnest magnest-admin copy-before-update\`. Then set
+\`MAGNEST_VERSION=$version\` in \`.env\` and run \`docker compose pull\` and \`docker compose up -d\`. Magnest updates
+its database on the first start. Versions can be skipped. With the updater, Admin › Updates does all this with one click.
 
-**Install:** download \`compose.yaml\` and \`.env.example\` below into an empty folder, rename \`.env.example\` to
-\`.env\`, set \`MAGNEST_INSTALLATION_TYPE\` (home or public) and run \`docker compose up -d\`. The image
-\`ghcr.io/projectmagnest/magnest:$version\` runs on Intel and AMD (64-bit) and on 64-bit ARM.
+**Install:** download \`compose.yaml\` and \`default.env.example\` below into an empty folder, rename
+\`default.env.example\` to \`.env\`, set \`MAGNEST_INSTALLATION_TYPE\` (home or public) and run \`docker compose up -d\`.
+The images \`ghcr.io/projectmagnest/magnest:$version\` and \`ghcr.io/projectmagnest/magnest-updater:$version\` run on
+Intel and AMD (64-bit) and on 64-bit ARM.
 
 TEXT
 cat "$generated"

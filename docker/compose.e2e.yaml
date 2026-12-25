@@ -5,3 +5,6 @@ services:
     volumes: !reset []
     tmpfs:
       - /var/lib/postgresql
+  # Updating is tested by scripts/update-test with its own images, not by the E2E tests.
+  updater:
+    profiles: ["update-test"]

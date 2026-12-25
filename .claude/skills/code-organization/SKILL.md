@@ -27,6 +27,7 @@ event. Never create a "shared" or "utils" context.
 | Spring web infrastructure for every module | `:platform:web` | `io.projectmagnest.core.web` |
 | jOOQ helpers for persistence adapters (keyset paging `KeysetListing`) | `:platform:persistence` | `io.projectmagnest.core.persistence` (only from `adapter.outbound.persistence`, A13) |
 | Test infrastructure | `:platform:testing` | `io.projectmagnest.core.testing` |
+| The updater (the only program with Docker access): its own image, JDK only, no Spring, no Magnest modules | `:updater` | `io.projectmagnest.updater` (see `updater/docs/security.md` before adding anything) |
 
 `-api` modules: plain Kotlin only (A10). Keep them small: an `-api` is a promise to other contexts.
 
@@ -80,6 +81,10 @@ allowed in `application`.
   context when the plain name is generic (`ContentUserEventsListener`).
 - Code that drives several contexts at once without belonging to any (e.g. the admin command) lives in `:app` and
   uses only `-api` facades.
+- A context may read or replace other contexts' schemas **only as a whole** with the PostgreSQL tools, never their
+  tables: backup's copy before an update (`pg_dump`/`pg_restore`). Anything finer goes through a facade.
+- Work that must stop all changes (an update's copy) asks the owning context for a filter or flag in its `-api`
+  (`updates-api` `UpdateInProgress`); other contexts do not check it themselves.
 - Gradle: `implementation(project(":modules:<other>:<other>-api"))` in your `-impl` build file. Never another `-impl`.
   When your own `-api` types expose another context's `-api` types, the `-api` build file uses
   `api(project(...))` (e.g. `auth-api` → `users-api` for `MagnestPrincipal.user: UserSummary`).

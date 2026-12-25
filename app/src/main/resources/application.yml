@@ -31,6 +31,14 @@ magnest:
   storage:
     # Media files (CORE-START-1). In Docker the folder from MAGNEST_MEDIA_DIR is mounted here.
     media-dir: ${MAGNEST_STORAGE_MEDIA_DIR:/var/lib/magnest/media}
+  backup:
+    # The copy before an update, the last 3 (CORE-UPD-8). In Docker the volume magnest-backups is mounted here.
+    copies-dir: ${MAGNEST_BACKUP_COPIES_DIR:/var/lib/magnest/backups}
+  updates:
+    # The updater on the internal network (CORE-UPD-4). Empty: no updater, the web app shows how to update by hand.
+    updater-url: ${MAGNEST_UPDATER_URL:}
+    # The key the updater creates, in the volume magnest-updater-key, mounted read-only.
+    updater-key-file: ${MAGNEST_UPDATER_KEY_FILE:/var/lib/magnest/updater/key}
 
 management:
   endpoints:

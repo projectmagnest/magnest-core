@@ -1,6 +1,6 @@
 # The one official way to run Magnest (architecture/installation.md in the PRD):
-# two containers, Magnest and PostgreSQL. Settings go into .env next to this file (see .env.example).
-# Every release attaches this file and .env.example with its version filled in (docker/docs/releasing.md).
+# Magnest, PostgreSQL and the updater (optional, see below). Settings go into .env next to this file (see .env.example).
+# Every release attaches this file and .env.example (as default.env.example) with its version filled in (docker/docs/releasing.md).
 name: magnest
 
 services:
@@ -35,6 +35,8 @@ services:
       MAGNEST_REPLACE_LOST_SECRET_KEY: ${MAGNEST_REPLACE_LOST_SECRET_KEY:-false}
       # The database's disk, mounted read-only below, so that its free space is watched too (CORE-IMG-11).
       MAGNEST_STORAGE_DATABASE_DIR: /var/lib/magnest/db-disk
+      # The updater (CORE-UPD-4). Without the service below, Magnest shows how to update by hand (CORE-UPD-7).
+      MAGNEST_UPDATER_URL: http://updater:8081
     ports:
       - "${MAGNEST_PORT:-8080}:8080"
     volumes:
@@ -45,9 +47,14 @@ services:
       # The database's volume, read-only: Magnest only measures its free space and cannot read the files
       # (they belong to the postgres user).
       - postgres-data:/var/lib/magnest/db-disk:ro
+      # The copy of the database and the server's files made before every update, the last 3 (CORE-UPD-8).
+      - magnest-backups:/var/lib/magnest/backups
+      # The key the updater made, read-only: Magnest sends it with every request to the updater.
+      - magnest-updater-key:/var/lib/magnest/updater:ro
     networks:
       - frontend
       - backend
+      - updater
 
   postgres:
     image: postgres:18-alpine
@@ -67,12 +74,50 @@ services:
     networks:
       - backend
 
+  # Updates Magnest when an admin clicks Update (CORE-UPD-4 to 6). The only container with access to Docker, which is as
+  # powerful as root on this machine: it accepts three fixed requests, only with the key, only on the internal network
+  # below, and runs only official Magnest images (docker/docs/updater.md). Delete this service to update by hand.
+  updater:
+    image: ghcr.io/projectmagnest/magnest-updater:${MAGNEST_VERSION}
+    restart: unless-stopped
+    # Magnest's container first, so that the new volume magnest-backups gets its owner from the Magnest image.
+    depends_on:
+      magnest:
+        condition: service_started
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # This folder: the updater changes only MAGNEST_VERSION in .env.
+      - .:/install
+      - magnest-backups:/var/lib/magnest/backups
+      - magnest-updater-key:/var/lib/magnest-updater/key
+      - magnest-updater-state:/var/lib/magnest-updater/state
+    # No published ports; only Magnest is on this network, and it has no way out.
+    networks:
+      - updater
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    # To write .env and the restore request into folders of other users, keeping their owners.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
 networks:
   frontend: {}
   backend:
+    internal: true
+  updater:
     internal: true
 
 volumes:
   magnest-data: {}
   magnest-media: {}
   postgres-data: {}
+  magnest-backups: {}
+  magnest-updater-key: {}
+  magnest-updater-state: {}

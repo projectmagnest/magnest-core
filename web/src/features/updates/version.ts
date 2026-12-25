@@ -7,5 +7,5 @@ export function versionKind(version: string): VersionKind {
   return 'dev';
 }
 
-/** The public list of Magnest releases, with notes, compose.yaml and .env.example. */
+/** The public list of Magnest releases, with notes, compose.yaml and default.env.example. */
 export const RELEASES_URL = 'https://github.com/projectmagnest/magnest-core/releases';

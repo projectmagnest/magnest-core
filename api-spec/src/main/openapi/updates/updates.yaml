@@ -1,0 +1,280 @@
+# Endpoints owned by the updates context: the check for new versions, Admin › Updates and the Update button
+# (CORE-UPD-1 to 8, PRD features/core/updating.md). Since API 1.3.0.
+openapi: 3.0.3
+info:
+  title: Magnest API - updates
+  version: 1.0.0
+paths:
+  /api/v1/admin/updates:
+    get:
+      operationId: getUpdates
+      tags: [updates]
+      summary: Admin › Updates
+      description: |
+        Admins only. This server's version, the newest version offered (CORE-UPD-1) with the notes of every version
+        between (CORE-UPD-3), the daily check (CORE-UPD-2), whether the updater is installed (CORE-UPD-7) and the
+        update that runs or ran last (CORE-UPD-5, 6). Reads only what the server already knows: it never asks GitHub.
+        Since API 1.3.0.
+      responses:
+        '200':
+          description: The state of updates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Updates'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/updates/settings:
+    put:
+      operationId: changeUpdateSettings
+      tags: [updates]
+      summary: Turn the daily check on or off
+      description: Admins only (CORE-UPD-2). Since API 1.3.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSettings'
+      responses:
+        '200':
+          description: The state of updates afterwards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Updates'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/updates/checks:
+    post:
+      operationId: checkForUpdates
+      tags: [updates]
+      summary: Check now
+      description: |
+        Admins only (CORE-UPD-2). Asks GitHub for the list of releases at once, also while the daily check is off.
+        When GitHub cannot be reached the answer is still 200, with `lastCheckFailed`. A development build (`dev`)
+        never checks. Since API 1.3.0.
+      responses:
+        '200':
+          description: The state of updates after the check.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Updates'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/updates/dismissals:
+    post:
+      operationId: dismissUpdate
+      tags: [updates]
+      summary: Later
+      description: |
+        Admins only (CORE-UPD-1). Hides the banner for this admin until a version newer than `version` is offered.
+        Admin › Updates still shows the update. Since API 1.3.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDismissal'
+      responses:
+        '204':
+          description: Hidden.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/admin/updates/runs:
+    post:
+      operationId: startUpdate
+      tags: [updates]
+      summary: Update now
+      description: |
+        Admins only (CORE-UPD-4). Starts the update to `version`, which must be the version offered: a published
+        Magnest release newer than this one. The answer comes at once; the update goes on without the caller:
+        downloading while Magnest keeps running, the copy of the database and keys (during which changes are
+        refused with 503 `updates.update-in-progress`), then the updater restarts Magnest with the new version.
+        Follow it with `GET /api/v1/admin/updates`.
+
+        Error codes: `updates.not-offered` (422: not the version offered), `updates.updater-missing` (409: no
+        updater; update by hand), `updates.already-running` (409: one update at a time). Since API 1.3.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRequest'
+      responses:
+        '202':
+          description: The update has started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateRun'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/updates/state:
+    get:
+      operationId: getUpdateState
+      tags: [update-state]
+      summary: Is Magnest being updated?
+      description: |
+        Any signed-in user (CORE-UPD-5). The web app asks it from time to time: while it says `updating`, and while
+        the server cannot be reached after that, everyone sees "Magnest is being updated". Since API 1.3.0.
+      responses:
+        '200':
+          description: Whether an update runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateState'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+components:
+  schemas:
+    Updates:
+      type: object
+      required: [currentVersion, checkEnabled, lastCheckFailed, updaterInstalled, dismissed]
+      properties:
+        currentVersion:
+          type: string
+          description: This server's version, such as `0.1.0-alpha.2`, or `dev` for a development build.
+          example: 0.1.0-alpha.2
+        checkEnabled:
+          type: boolean
+          description: Whether the server checks for new versions once a day (CORE-UPD-2). On by default.
+        lastCheckedAt:
+          type: string
+          format: date-time
+          description: When the server last asked GitHub, successful or not. Absent before the first check.
+        lastCheckFailed:
+          type: boolean
+          description: True when GitHub could not be reached the last time. Shown on Admin › Updates only.
+        available:
+          $ref: '#/components/schemas/AvailableUpdate'
+        dismissed:
+          type: boolean
+          description: True when this admin chose "Later" for the version available, so the banner stays hidden.
+        updaterInstalled:
+          type: boolean
+          description: |
+            Whether the updater answers. Without it the web app shows the steps for updating by hand instead of
+            "Update now" (CORE-UPD-7).
+        run:
+          $ref: '#/components/schemas/UpdateRun'
+    AvailableUpdate:
+      type: object
+      description: The newest version offered to this server (CORE-UPD-1). Absent when the server is up to date.
+      required: [version, releases]
+      properties:
+        version:
+          type: string
+          description: The version offered.
+          example: 0.1.0-alpha.4
+        publishedAt:
+          type: string
+          format: date-time
+          description: When it was published.
+        releases:
+          type: array
+          description: Every version from the one after this server's up to the offered one, newest first (CORE-UPD-3).
+          items:
+            $ref: '#/components/schemas/ReleaseNotes'
+    ReleaseNotes:
+      type: object
+      required: [version, alpha, sections]
+      properties:
+        version:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        alpha:
+          type: boolean
+          description: An alpha, with images that could be lost.
+        apiVersion:
+          type: string
+          description: The API version the release names, if any.
+        adminNotes:
+          type: string
+          description: '"What admins have to do", as plain text, when the release asks for more than the usual update.'
+        sections:
+          type: array
+          description: The changes, as plain text lines grouped as the release groups them.
+          items:
+            $ref: '#/components/schemas/ReleaseNotesSection'
+    ReleaseNotesSection:
+      type: object
+      required: [kind, items]
+      properties:
+        kind:
+          type: string
+          enum: [new, fixed, other]
+          description: '"New", "Fixed" or "Other changes".'
+        items:
+          type: array
+          items:
+            type: string
+    UpdateRun:
+      type: object
+      description: An update that runs, or the last one that ran.
+      required: [id, fromVersion, toVersion, state, startedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromVersion:
+          type: string
+          description: The version before the update.
+        toVersion:
+          type: string
+          description: The version it updates to.
+        state:
+          type: string
+          enum: [downloading, copying, restarting, succeeded, failed]
+          description: |
+            `downloading` (Magnest keeps running), `copying` (the copy before the update; changes are refused),
+            `restarting` (the updater stops Magnest and starts the new version), `succeeded`, `failed`.
+        errorCode:
+          type: string
+          description: |
+            Why it failed: `updates.download-failed`, `backup.not-enough-space`, `backup.copy-failed`,
+            `updates.switch-refused`, `updates.updater-unreachable`, `updates.not-started` (the new version did not
+            start within 5 minutes; Magnest is back on `fromVersion` with the copy), `updates.interrupted`.
+        details:
+          type: array
+          description: The last lines of the new version's log when it did not start, or the updater's reason.
+          items:
+            type: string
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+    UpdateSettings:
+      type: object
+      required: [checkEnabled]
+      properties:
+        checkEnabled:
+          type: boolean
+          description: Check for new versions every day.
+    UpdateDismissal:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: string
+          description: The version the banner showed.
+    UpdateRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: string
+          description: The version to update to, as offered in `available.version`.
+    UpdateState:
+      type: object
+      required: [updating]
+      properties:
+        updating:
+          type: boolean
+          description: True from "Update now" until the update has finished.

@@ -1,0 +1,2 @@
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+io.projectmagnest.core.backup.config.RestoreFailureAnalyzer

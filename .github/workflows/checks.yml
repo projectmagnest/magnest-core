@@ -88,7 +88,7 @@ jobs:
 
       - name: Release files
         if: inputs.release-files
-        run: ./gradlew :app:bootJar :app:releaseFiles -Pmagnest.version="$VERSION"
+        run: ./gradlew :app:bootJar :app:releaseFiles :updater:installDist -Pmagnest.version="$VERSION"
         env:
           VERSION: ${{ inputs.version }}
 
@@ -97,12 +97,12 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-build
-          include-hidden-files: true # .env.example
           if-no-files-found: error
           retention-days: 7
           path: |
             app/build/libs/magnest.jar
             app/build/release/
+            updater/build/install/magnest-updater/lib/
 
       - name: Upload test reports
         if: failure()
