@@ -65,6 +65,11 @@ command. With a restore request:
 - The database is replaced in **one transaction**: `psql` gets `BEGIN`, drops every schema the Magnest database user
   owns (and the tables in `public`), then the SQL from `pg_restore`, and `COMMIT` only after `pg_restore` ended
   without an error. A failure in between leaves the database as it was.
+- Neither the copy nor going back waits without end for a table lock another connection holds: `pg_dump` runs with
+  `--lock-wait-timeout` and the transaction that puts the copy back with `lock_timeout`, both **1 minute**. Then the
+  copy fails (the update is refused, nothing changed) or going back fails like any other error in the transaction,
+  with PostgreSQL's reason (`canceling statement due to lock timeout`). On a normal start nothing else is connected,
+  so this happens only when something else still uses the database.
 - Then the data folder is replaced from `data.zip` (unpacked next to it, then moved in), and the request is removed.
 - Then Flyway runs as on every start and finds nothing to do.
 

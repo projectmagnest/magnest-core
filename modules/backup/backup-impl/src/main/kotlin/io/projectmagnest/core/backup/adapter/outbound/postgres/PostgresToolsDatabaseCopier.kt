@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
@@ -17,6 +18,10 @@ import javax.sql.DataSource
  *   and restoring are therefore one transaction, committed only when the whole copy went through: if anything fails,
  *   the database stays as it was.
  *
+ * Both wait at most [lockWait] for a table lock that another connection holds (`--lock-wait-timeout`, `lock_timeout`)
+ * and then fail with PostgreSQL's reason, instead of waiting without end: the update is refused, or going back fails
+ * and is reported, both with the database unchanged.
+ *
  * The tools are started with fixed arguments, never through a shell. [commandPrefix] runs them elsewhere: tests use
  * `docker exec -i <container>` because the test machines have no PostgreSQL 18 tools.
  */
@@ -24,6 +29,7 @@ class PostgresToolsDatabaseCopier(
     dataSource: DataSource,
     private val connection: PostgresConnection,
     private val commandPrefix: List<String> = emptyList(),
+    private val lockWait: Duration = DEFAULT_LOCK_WAIT,
 ) : DatabaseCopier {
     private val jdbc = JdbcTemplate(dataSource)
 
@@ -43,7 +49,15 @@ class PostgresToolsDatabaseCopier(
     }
 
     override fun dump(target: OutputStream) {
-        val dump = start("pg_dump", "--format=custom", "--no-owner", "--no-privileges", dbname())
+        val dump =
+            start(
+                "pg_dump",
+                "--format=custom",
+                "--no-owner",
+                "--no-privileges",
+                "--lock-wait-timeout=${lockWait.toMillis()}ms",
+                dbname(),
+            )
         dump.outputStream.close()
         val errors = drain(dump.errorStream)
         try {
@@ -65,7 +79,7 @@ class PostgresToolsDatabaseCopier(
         val feed = CompletableFuture.runAsync { restore.outputStream.use { source.transferTo(it) } }
         try {
             psql.outputStream.use { input ->
-                input.write("BEGIN;\n$drops".toByteArray())
+                input.write("BEGIN;\nSET LOCAL lock_timeout = '${lockWait.toMillis()}ms';\n$drops".toByteArray())
                 restore.inputStream.use { it.transferTo(input) }
                 feed.join()
                 // COMMIT only after pg_restore has written the whole copy: when it fails, psql's input ends without
@@ -134,5 +148,6 @@ class PostgresToolsDatabaseCopier(
         const val MAX_ERROR_LENGTH = 2000
         const val TIMEOUT_MINUTES = 60L
         const val ERROR_WAIT_SECONDS = 10L
+        val DEFAULT_LOCK_WAIT: Duration = Duration.ofMinutes(1)
     }
 }

@@ -5,6 +5,7 @@ import io.kotest.matchers.string.shouldContain
 import io.projectmagnest.core.testing.PostgresTestcontainerConfiguration
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.SpringApplication
@@ -16,6 +17,7 @@ import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 import kotlin.io.path.name
 
@@ -29,6 +31,9 @@ import kotlin.io.path.name
     properties = ["magnest.installation-type=home"],
 )
 @Import(PostgresTestcontainerConfiguration::class)
+// pg_dump, pg_restore and psql run as separate processes: a test that waits on one fails after this time, with where
+// it waited, instead of holding up the build.
+@Timeout(value = 5, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class UpdateCopyIntegrationTest(
     @Autowired private val dataSource: DataSource,
     @Autowired private val postgres: PostgreSQLContainer,

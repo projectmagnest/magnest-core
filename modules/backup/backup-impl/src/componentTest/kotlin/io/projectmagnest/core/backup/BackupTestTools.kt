@@ -10,6 +10,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 import javax.sql.DataSource
 
 /**
@@ -29,6 +30,7 @@ class BackupTestTools {
         fun copierIn(
             postgres: PostgreSQLContainer,
             dataSource: DataSource,
+            lockWait: Duration = Duration.ofMinutes(1),
         ): DatabaseCopier {
             requireDockerCommand()
             return PostgresToolsDatabaseCopier(
@@ -41,6 +43,7 @@ class BackupTestTools {
                     postgres.password,
                 ),
                 listOf("docker", "exec", "-i", "-e", "PGPASSWORD", postgres.containerId),
+                lockWait,
             )
         }
     }

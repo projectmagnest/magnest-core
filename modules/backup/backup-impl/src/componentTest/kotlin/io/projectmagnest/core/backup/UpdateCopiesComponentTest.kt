@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import io.projectmagnest.core.backup.api.RestoreBeforeStart
 import io.projectmagnest.core.backup.api.UpdateCopies
 import io.projectmagnest.core.backup.application.port.DatabaseCopier
@@ -12,13 +13,19 @@ import io.projectmagnest.core.testing.ComponentTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.TestPropertySource
+import org.testcontainers.postgresql.PostgreSQLContainer
+import java.io.IOException
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
+import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
 /**
@@ -37,11 +44,14 @@ import javax.sql.DataSource
 )
 @Tag("CORE-UPD-6")
 @Tag("CORE-UPD-8")
+// The tools run as separate processes: a test that waits on one fails after this time, with where it waited.
+@Timeout(value = 5, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class UpdateCopiesComponentTest(
     @Autowired private val copies: UpdateCopies,
     @Autowired private val restore: RestoreBeforeStart,
     @Autowired private val database: DatabaseCopier,
-    @Autowired dataSource: DataSource,
+    @Autowired private val dataSource: DataSource,
+    @Autowired private val postgres: PostgreSQLContainer,
     @Value("\${magnest.backup.copies-dir}") private val copiesDir: Path,
     @Value("\${magnest.data-dir}") private val dataDir: Path,
 ) {
@@ -95,6 +105,29 @@ class UpdateCopiesComponentTest(
     }
 
     @Test
+    fun `going back does not wait without end for a table another connection holds, and changes nothing`() {
+        val copy = copies.make()
+        val dump = Files.readAllBytes(copiesDir.resolve("before-update").resolve(copy.id).resolve("database.dump"))
+        val shortWait = BackupTestTools.copierIn(postgres, dataSource, Duration.ofSeconds(2))
+
+        val failure =
+            whileLocked("ACCESS SHARE") { shouldThrow<IOException> { shortWait.replaceWith(dump.inputStream()) } }
+
+        failure.message shouldContain "lock timeout"
+        jdbc.queryForList("SELECT name FROM library.item ORDER BY id", String::class.java) shouldBe
+            listOf("sunset", "cat")
+    }
+
+    @Test
+    fun `the copy does not wait without end for a table another connection holds`() {
+        val shortWait = BackupTestTools.copierIn(postgres, dataSource, Duration.ofSeconds(2))
+
+        val failure = whileLocked("ACCESS EXCLUSIVE") { shouldThrow<IOException> { shortWait.dump(nowhere()) } }
+
+        failure.message shouldContain "LOCK TABLE"
+    }
+
+    @Test
     fun `refuses a request for a copy that is not there and keeps the request`() {
         Files.createDirectories(copiesDir)
         Files.writeString(
@@ -106,6 +139,23 @@ class UpdateCopiesComponentTest(
         Files.exists(copiesDir.resolve("restore-request.json")) shouldBe true
         Files.delete(copiesDir.resolve("restore-request.json"))
     }
+
+    /** Runs [block] while another connection holds a [mode] lock on `library.item` in an open transaction. */
+    private fun <T> whileLocked(
+        mode: String,
+        block: () -> T,
+    ): T =
+        dataSource.connection.use { other ->
+            other.autoCommit = false
+            other.createStatement().use { it.execute("LOCK TABLE library.item IN $mode MODE") }
+            try {
+                block()
+            } finally {
+                other.rollback()
+            }
+        }
+
+    private fun nowhere() = OutputStream.nullOutputStream()
 
     private fun columns(
         schema: String,
