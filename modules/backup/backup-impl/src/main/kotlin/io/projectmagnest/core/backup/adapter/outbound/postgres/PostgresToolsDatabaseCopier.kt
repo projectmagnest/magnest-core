@@ -5,7 +5,10 @@ import org.springframework.jdbc.core.JdbcTemplate
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.Duration
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
@@ -17,6 +20,15 @@ import javax.sql.DataSource
  *   and restoring are therefore one transaction, committed only when the whole copy went through: if anything fails,
  *   the database stays as it was.
  *
+ * Both wait at most [lockWait] for a table lock that another connection holds (`--lock-wait-timeout`, `lock_timeout`)
+ * and then fail with PostgreSQL's reason, instead of waiting without end: the update is refused, or going back fails
+ * and is reported, both with the database unchanged.
+ *
+ * Every stream of a running tool is read or written in a thread of its own ([streams]), never in the shared
+ * `ForkJoinPool.commonPool`: those reads block for as long as the tool runs, and putting back needs four at once, more
+ * than the common pool has threads on a machine with 4 CPUs. There the feed into `pg_restore` never started, and
+ * putting back waited without end.
+ *
  * The tools are started with fixed arguments, never through a shell. [commandPrefix] runs them elsewhere: tests use
  * `docker exec -i <container>` because the test machines have no PostgreSQL 18 tools.
  */
@@ -24,8 +36,17 @@ class PostgresToolsDatabaseCopier(
     dataSource: DataSource,
     private val connection: PostgresConnection,
     private val commandPrefix: List<String> = emptyList(),
+    private val lockWait: Duration = DEFAULT_LOCK_WAIT,
 ) : DatabaseCopier {
     private val jdbc = JdbcTemplate(dataSource)
+    private val streams: ExecutorService =
+        Executors.newThreadPerTaskExecutor(
+            Thread
+                .ofPlatform()
+                .daemon()
+                .name("postgres-tools-", 0)
+                .factory(),
+        )
 
     override fun sizeBytes(): Long =
         jdbc.queryForObject("SELECT pg_database_size(current_database())", Long::class.java) ?: 0
@@ -43,7 +64,15 @@ class PostgresToolsDatabaseCopier(
     }
 
     override fun dump(target: OutputStream) {
-        val dump = start("pg_dump", "--format=custom", "--no-owner", "--no-privileges", dbname())
+        val dump =
+            start(
+                "pg_dump",
+                "--format=custom",
+                "--no-owner",
+                "--no-privileges",
+                "--lock-wait-timeout=${lockWait.toMillis()}ms",
+                dbname(),
+            )
         dump.outputStream.close()
         val errors = drain(dump.errorStream)
         try {
@@ -62,10 +91,10 @@ class PostgresToolsDatabaseCopier(
         val psqlErrors = drain(psql.errorStream)
         val psqlOutput = drain(psql.inputStream)
         val restoreErrors = drain(restore.errorStream)
-        val feed = CompletableFuture.runAsync { restore.outputStream.use { source.transferTo(it) } }
+        val feed = CompletableFuture.runAsync({ restore.outputStream.use { source.transferTo(it) } }, streams)
         try {
             psql.outputStream.use { input ->
-                input.write("BEGIN;\n$drops".toByteArray())
+                input.write("BEGIN;\nSET LOCAL lock_timeout = '${lockWait.toMillis()}ms';\n$drops".toByteArray())
                 restore.inputStream.use { it.transferTo(input) }
                 feed.join()
                 // COMMIT only after pg_restore has written the whole copy: when it fails, psql's input ends without
@@ -115,7 +144,7 @@ class PostgresToolsDatabaseCopier(
             .start()
 
     private fun drain(stream: InputStream): CompletableFuture<String> =
-        CompletableFuture.supplyAsync { stream.use { String(it.readAllBytes()).takeLast(MAX_ERROR_LENGTH) } }
+        CompletableFuture.supplyAsync({ stream.use { String(it.readAllBytes()).takeLast(MAX_ERROR_LENGTH) } }, streams)
 
     private fun finish(
         process: Process,
@@ -134,5 +163,6 @@ class PostgresToolsDatabaseCopier(
         const val MAX_ERROR_LENGTH = 2000
         const val TIMEOUT_MINUTES = 60L
         const val ERROR_WAIT_SECONDS = 10L
+        val DEFAULT_LOCK_WAIT: Duration = Duration.ofMinutes(1)
     }
 }

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -62,6 +62,32 @@ describe('AccountNoticePage', () => {
 
     // then
     expect(router.state.location.pathname).toBe('/settings/security/second-factor');
+  });
+
+  it('CORE-AUTH-10, CORE-AUTH-12: the buttons work at once, also while the notices are still being marked seen', async () => {
+    // given: the server answers the "seen" requests only when the test lets it
+    fakeServer({ setup: completed, user: { ...admin, notices: [secondFactorOff, passwordReset] } });
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post('*/api/v1/auth/session/notices/:noticeId/seen', async () => {
+        await answered;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router } = renderApp('/');
+    expect(await screen.findByText('Your second factor was turned off')).toBeInTheDocument();
+
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Turn on the second factor' }));
+
+    // then: on to the page, not back to the notice
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/settings/security/second-factor');
+    });
+    answer();
   });
 
   it('CORE-AUTH-10: without notices there is nothing to show', async () => {

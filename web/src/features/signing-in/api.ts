@@ -2,6 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap, type Schemas } from '@/shared/api';
 
 export const signedInUserQueryKey = ['auth', 'session'] as const;
+/**
+ * While the notices are being marked seen, the server still sends them: `RequireSignedIn` lets the user go on in the
+ * meantime instead of leading back to the notice page. If marking fails, they are shown again.
+ */
+export const markNoticesSeenMutationKey = ['auth', 'notices', 'seen'] as const;
 
 /** The signed-in user of this browser, or `null` when nobody is signed in (GET /api/v1/auth/session answers 401). */
 export function useSignedInUser() {
@@ -195,6 +200,7 @@ export function useResetPassword() {
 export function useMarkNoticesSeen() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: markNoticesSeenMutationKey,
     mutationFn: async (noticeIds: string[]) => {
       for (const noticeId of noticeIds) {
         unwrap(await api.POST('/api/v1/auth/session/notices/{noticeId}/seen', { params: { path: { noticeId } } }));

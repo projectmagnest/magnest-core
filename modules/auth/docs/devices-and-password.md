@@ -73,6 +73,11 @@ code, adds the `second-factor-off` notice if it was on, and signs the user out o
 `POST /api/v1/auth/session/notices/{id}/seen` marks one seen. Because they come only with a signed-in session, they
 are never shown on the sign-in page.
 
+The web app's `/notice` page marks them seen as soon as it shows them. Until the server has answered, it still sends
+them, so `RequireSignedIn` does not lead back to `/notice` while that is going on (`markNoticesSeenMutationKey`): a
+button clicked at once ("Turn on the second factor", "Continue to Magnest") goes where it says. If marking fails, the
+notices come again.
+
 ## Web app
 
 `/settings/devices` (`DevicesPage`, in the side menu under Settings) and the Password card of `/settings/security`
