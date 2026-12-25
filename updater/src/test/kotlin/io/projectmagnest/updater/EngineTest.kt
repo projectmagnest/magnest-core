@@ -90,6 +90,35 @@ class EngineTest {
     }
 
     @Test
+    fun `an update starts when the version line has a comment, and keeps it`() {
+        commentOnVersion()
+
+        downloaded().switchTo(RUN, NEW, COPY).status shouldBe 202
+
+        engine.status().phase shouldBe Phase.SUCCEEDED
+        installation.envText() shouldBe "MAGNEST_VERSION=$NEW   # installed on 23 December\nOTHER=1\n"
+    }
+
+    @Test
+    @Tag("CORE-UPD-6")
+    fun `going back keeps the comment on the version line`() {
+        commentOnVersion()
+        docker.starts = { it == OLD }
+
+        downloaded().switchTo(RUN, NEW, COPY)
+
+        engine.status().phase shouldBe Phase.ROLLED_BACK
+        installation.envText() shouldBe "MAGNEST_VERSION=$OLD   # installed on 23 December\nOTHER=1\n"
+    }
+
+    private fun commentOnVersion() {
+        java.nio.file.Files.writeString(
+            installation.install.resolve(".env"),
+            "MAGNEST_VERSION=$OLD   # installed on 23 December\nOTHER=1\n",
+        )
+    }
+
+    @Test
     @Tag("security")
     fun `one update at a time`() {
         val engine =

@@ -93,7 +93,7 @@ class Install:
             )
         (self.dir / "compose.yaml").write_text(compose)
         (self.dir / ".env").write_text(
-            f"# Update test\nMAGNEST_VERSION={A}\nMAGNEST_INSTALLATION_TYPE=home\nMAGNEST_PORT={self.port}\n"
+            f"# Update test\nMAGNEST_VERSION={A}   # installed by the update test\nMAGNEST_INSTALLATION_TYPE=home\nMAGNEST_PORT={self.port}\n"
         )
         self.releases([])
         self.compose("up", "-d", "--quiet-pull")
@@ -121,7 +121,7 @@ class Install:
     def env_version(self) -> str:
         for line in (self.dir / ".env").read_text().splitlines():
             if line.startswith("MAGNEST_VERSION="):
-                return line.split("=", 1)[1]
+                return line.split("=", 1)[1].split(" #", 1)[0].strip()
         return ""
 
     def sql(self, query: str) -> str:

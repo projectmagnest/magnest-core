@@ -1,6 +1,7 @@
 package io.projectmagnest.updater
 
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainInOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -105,6 +106,59 @@ class EnvFileTest {
         java.nio.file.attribute.PosixFilePermissions
             .toString(Files.getPosixFilePermissions(file)) shouldBe "rw-------"
         shouldThrow<IllegalArgumentException> { EnvFile(file).setVersion("latest\nEVIL=1") }
+    }
+
+    @Test
+    fun `reads the value as Compose does`() {
+        EnvLines.ALL.forEach { (text, value) ->
+            Files.writeString(file, text)
+
+            withClue(text) { EnvFile(file).version() shouldBe value }
+        }
+    }
+
+    @Test
+    fun `what is not exactly a release version stays refused`() {
+        listOf("$OLD#c", "$OLD\t# c", "dev # c", "\"latest\" # c", "\"$OLD # c\"", "\"$OLD", " # c", "").forEach {
+            Files.writeString(file, "MAGNEST_VERSION=$it\n")
+
+            withClue(it) { Rules.isVersion(EnvFile(file).version()) shouldBe false }
+        }
+    }
+
+    @Test
+    fun `changes only the value, and back again`() {
+        listOf(
+            listOf("MAGNEST_VERSION=%s   # installed on 23 December", "OTHER=1 # one", "").joinToString("\n"),
+            "MAGNEST_VERSION=%s\t # c\n",
+            """MAGNEST_VERSION="%s" # "c"""" + "\n",
+            "MAGNEST_VERSION='%s' # it's new",
+            listOf("  MAGNEST_VERSION=  %s  ", "", "# end", "", "").joinToString("\n"),
+            listOf("# Windows", "MAGNEST_VERSION=%s # c", "OTHER=1", "").joinToString("\r\n"),
+            listOf("MAGNEST_VERSION=0.1.0-alpha.1 # not used", "MAGNEST_VERSION=%s # used", "").joinToString("\n"),
+        ).forEach { line ->
+            withClue(line) {
+                Files.writeString(file, line.format(OLD))
+                val env = EnvFile(file)
+
+                listOf(NEW, OLD).forEach {
+                    env.setVersion(it)
+                    Files.readString(file) shouldBe line.format(it)
+                    env.version() shouldBe it
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a value that is not a version is replaced completely`() {
+        listOf("", "\"$OLD", "$OLD\t# c").forEach {
+            Files.writeString(file, "MAGNEST_VERSION=$it\nOTHER=1\n")
+
+            EnvFile(file).setVersion(NEW)
+
+            Files.readString(file) shouldBe "MAGNEST_VERSION=$NEW\nOTHER=1\n"
+        }
     }
 }
 
