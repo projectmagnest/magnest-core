@@ -59,6 +59,7 @@ internal fun Collection.toApi() =
         description = description,
         sectionCount = sectionCount,
         imagesOutsideSections = imagesOutsideSections,
+        hidden = hidden,
     )
 
 internal fun Section.toApi() =

@@ -4,6 +4,7 @@ import io.projectmagnest.core.content.adapter.inbound.facade.ContentFileUsage
 import io.projectmagnest.core.content.adapter.inbound.facade.ContentStorageUsage
 import io.projectmagnest.core.content.application.port.CollectionNameList
 import io.projectmagnest.core.content.application.port.CollectionRepository
+import io.projectmagnest.core.content.application.port.CollectionVisibility
 import io.projectmagnest.core.content.application.port.DeletedSectionRepository
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.application.port.ItemRepository
@@ -18,7 +19,6 @@ import io.projectmagnest.core.content.application.usecase.ItemsUseCase
 import io.projectmagnest.core.content.application.usecase.LibraryUseCase
 import io.projectmagnest.core.content.application.usecase.ListCollectionNamesUseCase
 import io.projectmagnest.core.content.application.usecase.RoomForImagesUseCase
-import io.projectmagnest.core.content.application.usecase.SectionsUseCase
 import io.projectmagnest.core.content.application.usecase.UploadImageUseCase
 import io.projectmagnest.core.content.domain.TrashPeriod
 import io.projectmagnest.core.storage.api.DiskSpace
@@ -58,9 +58,10 @@ class ContentModuleConfiguration {
     fun collectionsUseCase(
         collections: CollectionRepository,
         listings: ItemListings,
+        visibility: CollectionVisibility,
         period: TrashPeriod,
         clock: Clock,
-    ) = CollectionsUseCase(collections, listings, period, clock)
+    ) = CollectionsUseCase(collections, listings, visibility, period, clock)
 
     @Bean
     fun itemsUseCase(
@@ -71,15 +72,6 @@ class ContentModuleConfiguration {
         period: TrashPeriod,
         clock: Clock,
     ) = ItemsUseCase(items, listings, collections, sections, period, clock)
-
-    @Bean
-    fun sectionsUseCase(
-        collections: CollectionRepository,
-        sections: SectionRepository,
-        deletedSections: DeletedSectionRepository,
-        listings: ItemListings,
-        clock: Clock,
-    ) = SectionsUseCase(collections, sections, deletedSections, listings, clock)
 
     @Bean
     fun itemFilesUseCase(

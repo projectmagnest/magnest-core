@@ -181,7 +181,8 @@ paths:
       summary: All images of the user, newest first
       description: |
         Every image in the user's library that is not in the trash, whether or not it is in a collection
-        (CORE-LIB-1). Sorted by the date it was saved, newest first, then by `id`. Loaded in parts, see
+        (CORE-LIB-1), except hidden images: those whose every collection outside the trash is hidden (CORE-HID-4,
+        since API 1.5.0). Sorted by the date it was saved, newest first, then by `id`. Loaded in parts, see
         [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
         Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
 
@@ -366,11 +367,20 @@ paths:
       summary: Move a collection to the trash
       description: |
         CORE-COL-7. The images stay in the library and in their other collections. The collection disappears at
-        once and is removed for good after 30 days. Error code: `content.collection-not-found` (404).
+        once and is removed for good after 30 days. With `withImages=true` the images that are in no other collection
+        outside the trash go to the trash with it (CORE-HID-6, since API 1.5.0); `restoreCollection` with
+        `withImages=true` brings them back. Error code: `content.collection-not-found` (404).
 
         Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
+        - name: withImages
+          in: query
+          required: false
+          description: Also move the images that are in no other collection to the trash. Since API 1.5.0.
+          schema:
+            type: boolean
+            default: false
       responses:
         '204':
           description: In the trash.
@@ -384,11 +394,20 @@ paths:
       description: |
         "Undo" after moving a collection to the trash (CORE-TRASH-1, CORE-COL-7): it is back with its images. If the
         user has meanwhile given its name to another collection, it gets the first free number, such as
-        "Autumn palette 2". Error code: `content.collection-not-found` (404: not the user's or not in the trash).
+        "Autumn palette 2". A hidden collection comes back hidden (CORE-HID-6). With `withImages=true` the images that
+        went to the trash together with it (`trashCollection` with `withImages=true`) come back too; others in the
+        trash stay there. Error code: `content.collection-not-found` (404: not the user's or not in the trash).
 
         Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
+        - name: withImages
+          in: query
+          required: false
+          description: Also restore the images that went to the trash with the collection. Since API 1.5.0.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: The collection as it is now, possibly with a numbered name.
@@ -396,6 +415,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Collection'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/hidden:
+    put:
+      operationId: hideCollection
+      tags: [hidden-collections]
+      summary: Hide a collection from the library
+      description: |
+        CORE-HID-1. Its images that are in no collection that is shown leave the library and its count; they stay in
+        the collection, in the user's storage and in the duplicate check. Answers how many images left the library,
+        for the message with "Undo" (`showCollection`). Hiding a hidden collection changes nothing and answers 0.
+        Error code: `content.collection-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (MOB-LIB-15).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '200':
+          description: Hidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryChange'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    delete:
+      operationId: showCollection
+      tags: [hidden-collections]
+      summary: Show a hidden collection in the library again
+      description: |
+        CORE-HID-2. Its images are back in the library at once, in their place by the date they were saved. Answers
+        how many came back. Showing a collection that is shown changes nothing and answers 0. Error code:
+        `content.collection-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (MOB-LIB-15).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '200':
+          description: Shown.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryChange'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/trash-check:
+    get:
+      operationId: checkCollectionTrash
+      tags: [hidden-collections]
+      summary: What moving a collection to the trash would do with its images
+      description: |
+        For the question before moving a hidden collection to the trash (CORE-HID-6): how many of its images are in
+        no other collection outside the trash, and so would go to Unsorted and appear in the library, or go to the
+        trash with `withImages=true`. Images in the trash are not counted. Error code:
+        `content.collection-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:read` (MOB-LIB-15).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionTrashCheck'
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/collections/{collectionId}/items:
@@ -1512,6 +1598,12 @@ components:
         savedAt:
           type: string
           format: date-time
+        collectionId:
+          type: string
+          format: uuid
+          description: |
+            Only when the image is hidden from the library (CORE-HID-5): the hidden collection it was added to last,
+            so that the link opens it there (`getItem` with `in=collection`). Since API 1.5.0.
     GridImagePage:
       type: object
       description: A part of a grid of images.
@@ -1568,7 +1660,7 @@ components:
         images:
           type: integer
           format: int64
-          description: Images in the library, not in the trash.
+          description: Images in the library, not in the trash and not hidden (CORE-HID-4, since API 1.5.0).
         unsorted:
           type: integer
           format: int64
@@ -1586,7 +1678,7 @@ components:
           $ref: '../common/paging.yaml#/components/schemas/NextCursor'
     Collection:
       type: object
-      required: [id, name, imageCount, newestImages, createdAt, sectionCount, imagesOutsideSections]
+      required: [id, name, imageCount, newestImages, createdAt, sectionCount, imagesOutsideSections, hidden]
       properties:
         id:
           type: string
@@ -1616,6 +1708,30 @@ components:
           type: integer
           format: int64
           description: Of `imageCount`, the images in no section ("Not in a section", CORE-SEC-2). Since API 1.5.0.
+        hidden:
+          type: boolean
+          description: Hidden from the library (CORE-HID-1, 3). Since API 1.5.0.
+    LibraryChange:
+      type: object
+      required: [images]
+      description: How many images left the library (hiding) or came back (showing), for the message. Since API 1.5.0.
+      properties:
+        images:
+          type: integer
+          format: int64
+    CollectionTrashCheck:
+      type: object
+      required: [imageCount, imagesInNoOtherCollection]
+      description: CORE-HID-6. Since API 1.5.0.
+      properties:
+        imageCount:
+          type: integer
+          format: int64
+          description: Images in the collection, not counting those in the trash.
+        imagesInNoOtherCollection:
+          type: integer
+          format: int64
+          description: Of those, the images in no other collection outside the trash.
     CollectionDetails:
       type: object
       required: [name]
@@ -1761,6 +1877,11 @@ components:
           format: uuid
         name:
           type: string
+        hidden:
+          type: boolean
+          description: |
+            Hidden from the library: the save popup shows the crossed-out eye and "Hidden" (CORE-HID-5). Left out
+            for collections that are shown. Since API 1.5.0.
     ItemDetailsUpdate:
       type: object
       description: Both fields are sent every time; empty or null means none.
@@ -1851,6 +1972,17 @@ components:
         purgeAt:
           type: string
           format: date-time
+        hidden:
+          type: boolean
+          description: |
+            It was hidden, and comes back hidden (CORE-HID-6). Left out for collections that were shown. Since API
+            1.5.0.
+        imagesTrashedWithIt:
+          type: integer
+          format: int64
+          description: |
+            Images that went to the trash together with it (`withImages=true`) and are still there: `restoreCollection`
+            with `withImages=true` brings them back. Left out when there are none. Since API 1.5.0.
     TrashedImageDetail:
       type: object
       description: One image in the trash, for its page (CORE-TRASH-2).

@@ -121,6 +121,7 @@ Open today (paths under `/api/v1`; auth's own in `AppTokenConfiguration`, the re
 | `GET /library/items`, `/library/unsorted/items`, `/library/counts` | `library:read` | MOB-LIB-2, 5, 7 |
 | `GET /collections`, `/collections/{id}`, `/collections/{id}/items` (also `?outsideSections=true`) | `library:read` | MOB-LIB-5, 6, 14 |
 | `GET /collections/{id}/sections/{sectionId}`, `/collections/{id}/sections/{sectionId}/items` | `library:read` | CORE-SEC-3; MOB-LIB-14 |
+| `GET /collections/{id}/trash-check` | `library:read` | CORE-HID-6; MOB-LIB-15 |
 | `GET /items/{id}`, `/items/{id}/file`, `/items/{id}/preview/{size}`, `/items/{id}/download` | `library:read` | MOB-LIB-7, 8, 10, 13; MOB-IMG-12 |
 | `POST /items/collection-count`, `/items/compression-estimate` (they only count) | `library:read` | MOB-LIB-4, 11 |
 | `GET /compression-runs`, `/compression-runs/{id}` | `library:read` | MOB-LIB-11 |
@@ -128,7 +129,8 @@ Open today (paths under `/api/v1`; auth's own in `AppTokenConfiguration`, the re
 | `PUT /items/{id}/details` | `library:write` | MOB-LIB-9 |
 | `POST /collections/{id}/items`, `/collections/{id}/items/removal` | `library:write` | MOB-LIB-4, 9 |
 | `POST /collections/{id}/sections`; `PUT`, `DELETE /collections/{id}/sections/{sectionId}`; `POST /collections/{id}/sections/{sectionId}/restore`, `/collections/{id}/item-sections` | `library:write` | CORE-SEC-4, 5, 6, 7, 8; MOB-LIB-14 |
-| `PUT`, `DELETE /collections/{id}`; `POST /collections/{id}/restore` | `library:write` | MOB-LIB-6, 12 |
+| `PUT`, `DELETE /collections/{id}` (also `?withImages=true`); `POST /collections/{id}/restore` (also `?withImages=true`) | `library:write` | MOB-LIB-6, 12; CORE-HID-6 |
+| `PUT`, `DELETE /collections/{id}/hidden` | `library:write` | CORE-HID-1, 2; MOB-LIB-15 |
 | `POST /items/trash`, `/items/restore` | `library:write` | MOB-LIB-4, 12 |
 | `PUT /items/{id}/keep-original`; `POST /items/{id}/compression`, `/compression-runs`, `/compression-runs/{id}/seen` | `library:write` | MOB-LIB-11 |
 | `POST /trash/items/deletion`, `/trash/emptying`; `DELETE /trash/collections/{id}` | `library:write` | MOB-LIB-12 |

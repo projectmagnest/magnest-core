@@ -93,7 +93,12 @@ class ImagesController(
             is UploadImageResult.HeldBack -> {
                 ResponseEntity.ok(
                     ImageUploadResult(
-                        duplicateOf = DuplicateOf(result.duplicate.itemId, result.duplicate.savedAt.toApi()),
+                        duplicateOf =
+                            DuplicateOf(
+                                result.duplicate.itemId,
+                                result.duplicate.savedAt.toApi(),
+                                collectionId = result.duplicate.hiddenIn,
+                            ),
                     ),
                 )
             }

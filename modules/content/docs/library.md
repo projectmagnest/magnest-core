@@ -11,14 +11,14 @@ part); the owner or the collection is part of each cursor's filters.
 
 | Grid | Endpoint | Order | Index |
 | --- | --- | --- | --- |
-| Library (CORE-LIB-1) | `GET /api/v1/library/items` | `created_at DESC, id DESC` | `item_library_idx` (partial, outside the trash) |
+| Library (CORE-LIB-1) | `GET /api/v1/library/items` | `created_at DESC, id DESC`, without hidden images ([the rule](hidden-collections.md#the-rule-adapteroutboundpersistencelibraryrule)) | `item_library_idx` (partial, outside the trash) |
 | Unsorted (CORE-COL-8) | `GET /api/v1/library/unsorted/items` | the same, only items in no collection outside the trash | the same + `collection_item_item_idx` |
 | A collection (CORE-COL-4) | `GET /api/v1/collections/{id}/items` | `added_at DESC, item_id DESC` | `collection_item_order_idx` |
 | A section, "Not in a section" (CORE-SEC-3, 2) | `GET …/sections/{sectionId}/items`, `…/items?outsideSections=true` | the same | `collection_item_section_idx` |
 | Sections (CORE-SEC-1) | `GET /api/v1/collections/{id}/sections` | `sort_at DESC, id DESC` ([sections](sections.md#order-of-the-sections-decision-q1-a-2026-12-27)) | `section_list_idx` |
 | Collections (CORE-COL-1) | `GET /api/v1/collections` | `sort_at DESC, id DESC` | `collection_list_idx` |
 
-Counts are their own small calls: `GET /api/v1/library/counts` (`images`, `unsorted`), `imageCount` per collection.
+Counts are their own small calls: `GET /api/v1/library/counts` (`images` without hidden images, `unsorted`), `imageCount` per collection.
 Items in the trash count nowhere. Each collection also brings up to six of its newest images (covers and entries);
 they are read for a whole page at once with one `LATERAL` query (jOOQ's `QUALIFY` is not in the free edition).
 Unsorted is not a row: the web app shows it first, with the counts.

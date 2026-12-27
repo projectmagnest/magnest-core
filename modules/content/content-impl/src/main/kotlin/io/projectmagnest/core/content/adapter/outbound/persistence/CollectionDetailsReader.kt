@@ -51,6 +51,7 @@ internal class CollectionDetailsReader(
                 newestImages = newest[row.id].orEmpty(),
                 sectionCount = sectionCounts[row.id] ?: 0,
                 imagesOutsideSections = counts[row.id]?.second ?: 0,
+                hidden = row.hiddenAt != null,
             )
         }
     }

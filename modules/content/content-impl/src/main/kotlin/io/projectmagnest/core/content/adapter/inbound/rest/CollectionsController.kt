@@ -35,7 +35,11 @@ class CollectionsController(
     }
 
     override fun listCollectionNames(): ResponseEntity<List<ApiCollectionName>> =
-        ResponseEntity.ok(collectionNames.execute(currentOwner()).map { ApiCollectionName(it.id, it.name) })
+        ResponseEntity.ok(
+            collectionNames.execute(currentOwner()).map {
+                ApiCollectionName(it.id, it.name, hidden = it.hidden.takeIf { hidden -> hidden })
+            },
+        )
 
     override fun createCollection(collectionDetails: CollectionDetails): ResponseEntity<ApiCollection> =
         ResponseEntity
@@ -51,13 +55,19 @@ class CollectionsController(
     ): ResponseEntity<ApiCollection> =
         ResponseEntity.ok(collections.update(currentOwner(), collectionId, collectionDetails.toCommand()).toApi())
 
-    override fun trashCollection(collectionId: UUID): ResponseEntity<Unit> {
-        collections.trash(currentOwner(), collectionId)
+    override fun trashCollection(
+        collectionId: UUID,
+        withImages: Boolean,
+    ): ResponseEntity<Unit> {
+        collections.trash(currentOwner(), collectionId, withImages)
         return ResponseEntity.noContent().build()
     }
 
-    override fun restoreCollection(collectionId: UUID): ResponseEntity<ApiCollection> =
-        ResponseEntity.ok(collections.restore(currentOwner(), collectionId).toApi())
+    override fun restoreCollection(
+        collectionId: UUID,
+        withImages: Boolean,
+    ): ResponseEntity<ApiCollection> =
+        ResponseEntity.ok(collections.restore(currentOwner(), collectionId, withImages).toApi())
 
     override fun listCollectionItems(
         collectionId: UUID,

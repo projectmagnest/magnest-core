@@ -14,10 +14,10 @@ class JooqCollectionNameList(
 ) : CollectionNameList {
     override fun listNames(owner: UUID): List<CollectionRef> =
         dsl
-            .select(COLLECTION.ID, COLLECTION.NAME)
+            .select(COLLECTION.ID, COLLECTION.NAME, COLLECTION.HIDDEN_AT)
             .from(COLLECTION)
             .where(COLLECTION.OWNER_ID.eq(owner))
             .and(COLLECTION.DELETED_AT.isNull)
             .orderBy(COLLECTION.SORT_AT.desc(), COLLECTION.ID.desc())
-            .fetch { CollectionRef(it.value1()!!, it.value2()!!) }
+            .fetch { CollectionRef(it.value1()!!, it.value2()!!, hidden = it.value3() != null) }
 }

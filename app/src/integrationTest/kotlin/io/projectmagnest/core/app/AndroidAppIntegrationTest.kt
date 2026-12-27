@@ -278,6 +278,45 @@ class AndroidAppIntegrationTest(
     }
 
     @Test
+    @Tag("MOB-LIB-15")
+    @Tag("CORE-HID-1")
+    @Tag("CORE-HID-6")
+    fun `the Android app hides a collection, and moves it to the trash with its images and back`() {
+        // given: an image only in "Memes" and one in no collection, through the app's token
+        val token = connect(robin, ANDROID_REQUEST).json("$.accessToken") as String
+        val memes = call(HttpMethod.POST, "/api/v1/collections", token, json = """{"name":"Memes"}""").json("$.id")
+        val meme = save(token, "mode=original&collectionId=$memes", Color.RED)
+        val loose = save(token, "mode=original", Color.BLUE)
+
+        // when: it is hidden
+        call(HttpMethod.PUT, "/api/v1/collections/$memes/hidden", token).run {
+            status shouldBe 200
+            shouldMatchContract("/api/v1/collections/$memes/hidden", Request.Method.PUT)
+            json("$.images") shouldBe 1
+        }
+
+        // then: the server leaves it out of the library, and says which collection is hidden
+        call(HttpMethod.GET, "/api/v1/library/items", token).json("$.items[*].id") shouldBe listOf(loose)
+        call(HttpMethod.GET, "/api/v1/library/counts", token).json("$.images") shouldBe 1
+        call(HttpMethod.GET, "/api/v1/collections/$memes", token).json("$.hidden") shouldBe true
+
+        // and: the question before the trash, the trash with its images, and "Undo"
+        call(HttpMethod.GET, "/api/v1/collections/$memes/trash-check", token).run {
+            shouldMatchContract("/api/v1/collections/$memes/trash-check", Request.Method.GET)
+            json("$.imagesInNoOtherCollection") shouldBe 1
+        }
+        call(HttpMethod.DELETE, "/api/v1/collections/$memes?withImages=true", token).status shouldBe 204
+        call(HttpMethod.GET, "/api/v1/trash/items", token).json("$.items[*].image.id") shouldBe listOf(meme)
+        call(HttpMethod.POST, "/api/v1/collections/$memes/restore?withImages=true", token).json("$.hidden") shouldBe
+            true
+        call(HttpMethod.GET, "/api/v1/trash/items", token).json("$.items[*].image.id") shouldBe emptyList<String>()
+        call(HttpMethod.DELETE, "/api/v1/collections/$memes/hidden", token).run {
+            status shouldBe 200
+            json("$.images") shouldBe 1
+        }
+    }
+
+    @Test
     fun `one member's Android token can neither read nor change another member's content`() {
         // given: Robin's image in a collection, one in the trash, and Mark's own token
         val robinToken = connect(robin, ANDROID_REQUEST).json("$.accessToken") as String

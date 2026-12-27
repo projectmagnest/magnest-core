@@ -3,6 +3,7 @@ package io.projectmagnest.core.content.application.usecase
 import io.projectmagnest.core.common.paging.Page
 import io.projectmagnest.core.common.paging.PageRequest
 import io.projectmagnest.core.content.application.port.CollectionRepository
+import io.projectmagnest.core.content.application.port.CollectionVisibility
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.domain.Collection
 import io.projectmagnest.core.content.domain.CollectionDescription
@@ -32,6 +33,7 @@ data class CollectionCommand(
 open class CollectionsUseCase(
     private val collections: CollectionRepository,
     private val listings: ItemListings,
+    private val visibility: CollectionVisibility,
     private val period: TrashPeriod,
     private val clock: Clock,
     private val newId: () -> UUID = UUID::randomUUID,
@@ -71,25 +73,35 @@ open class CollectionsUseCase(
         return get(owner, id)
     }
 
-    /** CORE-COL-7: the images stay in the library and in their other collections. */
+    /**
+     * CORE-COL-7: the images stay in the library and in their other collections. With [withImages] those in no other
+     * collection go to the trash with it, at the same moment (CORE-HID-6).
+     */
     @Transactional
     open fun trash(
         owner: UUID,
         id: UUID,
+        withImages: Boolean = false,
     ) {
-        if (!collections.trash(owner, id, period.movedAt(now()))) throw CollectionNotFoundException()
+        val dates = period.movedAt(now())
+        if (!collections.exists(owner, id)) throw CollectionNotFoundException()
+        if (withImages) visibility.trashImagesOnlyIn(owner, id, dates)
+        if (!collections.trash(owner, id, dates)) throw CollectionNotFoundException()
     }
 
     /**
      * "Undo" and restoring from the trash (CORE-TRASH-1, 3): back with its images (those deleted forever are gone),
-     * under a numbered name if its name was taken meanwhile.
+     * under a numbered name if its name was taken meanwhile, hidden if it was (CORE-HID-6). With [withImages] the
+     * images that went to the trash with it come back too.
      */
     @Transactional
     open fun restore(
         owner: UUID,
         id: UUID,
+        withImages: Boolean = false,
     ): Collection {
         val name = collections.trashedName(owner, id) ?: throw CollectionNotFoundException()
+        if (withImages) visibility.restoreImagesTrashedWith(owner, id)
         val free = CollectionName.of(name).firstFree(collections.liveNames(owner))
         if (!collections.restore(owner, id, free)) throw CollectionNotFoundException()
         return get(owner, id)

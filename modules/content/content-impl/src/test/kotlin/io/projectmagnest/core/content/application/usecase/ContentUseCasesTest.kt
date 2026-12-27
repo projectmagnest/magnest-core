@@ -11,6 +11,7 @@ import io.mockk.verifyOrder
 import io.projectmagnest.core.common.paging.Page
 import io.projectmagnest.core.common.paging.PageRequest
 import io.projectmagnest.core.content.application.port.CollectionRepository
+import io.projectmagnest.core.content.application.port.CollectionVisibility
 import io.projectmagnest.core.content.application.port.ContentCleanupRepository
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.application.port.ItemRepository
@@ -60,6 +61,7 @@ class ContentUseCasesTest {
     private val items = mockk<ItemRepository>(relaxed = true)
     private val listings = mockk<ItemListings>(relaxed = true)
     private val collections = mockk<CollectionRepository>(relaxed = true)
+    private val visibility = mockk<CollectionVisibility>(relaxed = true)
     private val uploads = mockk<ImageUploads>(relaxed = true)
     private val files = mockk<StoredFiles>(relaxed = true)
     private val received = ReceivedImage(UUID.randomUUID(), "ab", 5, ImageFormat.PNG, 10, 20, false)
@@ -136,7 +138,7 @@ class ContentUseCasesTest {
         every { collections.exists(owner, id) } returns true
         val times = slot<List<CollectionEntry>>()
         every { collections.addItems(owner, id, capture(times)) } returns true
-        val useCase = CollectionsUseCase(collections, listings, period, clock)
+        val useCase = CollectionsUseCase(collections, listings, visibility, period, clock)
 
         useCase.add(owner, id, listOf(CollectionEntry(a, earlier), CollectionEntry(b, now.plusSeconds(60))))
         times.captured shouldBe
@@ -157,7 +159,7 @@ class ContentUseCasesTest {
         every { collections.find(owner, id) } returns null
         every { collections.update(owner, id, any(), any()) } returns false
         every { collections.trash(owner, id, any()) } returns false
-        val useCase = CollectionsUseCase(collections, listings, period, clock)
+        val useCase = CollectionsUseCase(collections, listings, visibility, period, clock)
 
         shouldThrow<CollectionNotFoundException> { useCase.get(owner, id) }
         shouldThrow<CollectionNotFoundException> { useCase.update(owner, id, CollectionCommand("Skies", null)) }

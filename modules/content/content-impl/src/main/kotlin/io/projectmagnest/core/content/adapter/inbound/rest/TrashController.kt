@@ -53,6 +53,8 @@ class TrashController(
                     newestImages = it.newestImages.map { image -> image.toGridImage() },
                     deletedAt = it.dates.deletedAt.toApi(),
                     purgeAt = it.dates.purgeAt.toApi(),
+                    hidden = it.hidden.takeIf { hidden -> hidden },
+                    imagesTrashedWithIt = it.imagesTrashedWithIt.takeIf { count -> count > 0 },
                 )
             }
         return ResponseEntity.ok(TrashedCollectionPage(items, page.next?.value))

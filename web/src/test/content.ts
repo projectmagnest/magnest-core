@@ -29,6 +29,8 @@ interface FakeCollection {
   items: { itemId: string; addedAt: string; sectionId?: string | null }[];
   /** Its sections (CORE-SEC-1). */
   sections: FakeSection[];
+  /** Hidden from the library (CORE-HID-1). */
+  hidden?: boolean;
 }
 
 interface FakeSection {
@@ -220,6 +222,7 @@ export function fakeContent({
       createdAt: one.createdAt,
       sectionCount: one.sections.length,
       imagesOutsideSections: all.filter((entry) => !entry.sectionId).length,
+      hidden: one.hidden ?? false,
     };
   };
   /** Sections deleted, with the images that were in them, for "Undo" (CORE-SEC-8). */

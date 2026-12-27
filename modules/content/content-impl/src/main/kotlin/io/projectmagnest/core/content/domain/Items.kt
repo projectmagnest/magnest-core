@@ -79,6 +79,8 @@ data class ImageItem(
 data class Duplicate(
     val itemId: UUID,
     val savedAt: Instant,
+    /** When the image is hidden from the library: the hidden collection it was added to last (CORE-HID-5). */
+    val hiddenIn: UUID? = null,
 )
 
 /** A collection as lists and pages show it. */
@@ -93,6 +95,14 @@ data class Collection(
     val sectionCount: Long = 0,
     /** Of [imageCount], the images in no section (CORE-SEC-2). */
     val imagesOutsideSections: Long = imageCount,
+    /** Hidden from the library (CORE-HID-1). */
+    val hidden: Boolean = false,
+)
+
+/** What moving a collection to the trash would do with its images (CORE-HID-6). */
+data class CollectionTrashCheck(
+    val imageCount: Long,
+    val imagesInNoOtherCollection: Long,
 )
 
 /** A collection an item is in, for the item view (CORE-ITEM-4), with the image's section there (CORE-SEC-6). */
@@ -100,6 +110,8 @@ data class CollectionRef(
     val id: UUID,
     val name: String,
     val section: SectionRef? = null,
+    /** Hidden from the library (CORE-HID-5), for the save popups. */
+    val hidden: Boolean = false,
 )
 
 /**

@@ -26,6 +26,7 @@ import java.util.UUID
 
 /**
  * The grids of images. Library and Unsorted: index `item_library_idx`; a collection: `collection_item_order_idx`.
+ * The library leaves hidden images out with [LibraryRule].
  * Neighbours (CORE-ITEM-2) use the same order as the lists.
  */
 @Repository
@@ -51,7 +52,7 @@ class JooqItemListings(
     ): Page<ImageItem> =
         libraryList
             .fetch(request, mapOf("owner" to owner.toString())) { keyColumns ->
-                dsl.select(IMAGE_FIELDS + keyColumns).from(IMAGES).where(live(owner))
+                dsl.select(IMAGE_FIELDS + keyColumns).from(IMAGES).where(inLibrary(owner))
             }.map { it.toImage() }
 
     override fun unsorted(
@@ -106,7 +107,7 @@ class JooqItemListings(
 
     override fun counts(owner: UUID): LibraryCounts =
         dsl
-            .select(count(), count().filterWhere(inNoCollection()))
+            .select(count().filterWhere(LibraryRule.shownInLibrary(owner)), count().filterWhere(inNoCollection()))
             .from(ITEM)
             .where(live(owner))
             .fetchSingle { LibraryCounts(it.value1().toLong(), it.value2().toLong()) }
@@ -117,7 +118,7 @@ class JooqItemListings(
     ): Neighbours =
         when (grid) {
             Grid.Library -> {
-                around(IMAGES, live(item.owner), ITEM.CREATED_AT, ITEM.ID, item.savedAt.utc(), item.id)
+                around(IMAGES, inLibrary(item.owner), ITEM.CREATED_AT, ITEM.ID, item.savedAt.utc(), item.id)
             }
 
             Grid.Unsorted -> {
@@ -242,6 +243,9 @@ private fun sectionFilters(
 ) = mapOf("collection" to collectionId.toString(), "section" to sectionId.toString())
 
 private fun live(owner: UUID): Condition = ITEM.OWNER_ID.eq(owner).and(ITEM.DELETED_AT.isNull)
+
+/** The owner's images that the library shows: not in the trash and not hidden (CORE-HID-4). */
+private fun inLibrary(owner: UUID): Condition = live(owner).and(LibraryRule.shownInLibrary(owner))
 
 private fun inCollection(collectionId: UUID): Condition =
     COLLECTION_ITEM.COLLECTION_ID.eq(collectionId).and(ITEM.DELETED_AT.isNull)

@@ -137,14 +137,14 @@ class JooqItemRepository(
         files: Set<UUID>,
     ): Duplicate? =
         dsl
-            .select(ITEM.ID, ITEM.CREATED_AT)
+            .select(ITEM.ID, ITEM.CREATED_AT, LibraryRule.hiddenIn(owner))
             .from(IMAGES)
             .where(ITEM.OWNER_ID.eq(owner))
             .and(ITEM.DELETED_AT.isNull)
             .and(IMAGE_ITEM.FILE_ID.`in`(files))
             .orderBy(ITEM.CREATED_AT.desc(), ITEM.ID.desc())
             .limit(1)
-            .fetchOne { Duplicate(it.value1()!!, it.value2()!!.toInstant()) }
+            .fetchOne { Duplicate(it.value1()!!, it.value2()!!.toInstant(), it.value3()) }
 
     override fun updateDetails(
         owner: UUID,
