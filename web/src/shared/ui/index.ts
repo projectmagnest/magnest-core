@@ -4,6 +4,7 @@ export { AppPage } from './AppPage';
 export { AuthWindow } from './AuthWindow';
 export { BackLink } from './BackLink';
 export { Button } from './Button';
+export { buttonClassName } from './buttonClass';
 export { Card } from './Card';
 export { Checkbox } from './Checkbox';
 export { Dialog } from './Dialog';

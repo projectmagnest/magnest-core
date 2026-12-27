@@ -4,6 +4,9 @@ import { Link } from 'react-router';
 import {
   collectionPath,
   CompressDialog,
+  MoveToSectionDialog,
+  sectionPath,
+  useSectionMoves,
   DownloadChoices,
   ItemCollectionChoices,
   useImageActions,
@@ -75,17 +78,13 @@ export function ItemPanel({ item, onOverlay, onTrashed, onUndone }: ItemPanelPro
         {item.collections.length > 0 && (
           <ul className={styles['chips']}>
             {item.collections.map((collection) => (
-              <li key={collection.id} className={styles['chip']}>
-                <Link to={collectionPath(collection.id)}>{collection.name}</Link>
-                <button
-                  type="button"
-                  aria-label={t('itemView.removeFrom', { name: collection.name })}
-                  title={t('itemView.removeFrom', { name: collection.name })}
-                  onClick={() => void actions.removeFromCollection(collection, [image.id])}
-                >
-                  <CloseIcon size={14} />
-                </button>
-              </li>
+              <CollectionChip
+                key={collection.id}
+                collection={collection}
+                onRemove={() => void actions.removeFromCollection(collection, [image.id])}
+                itemId={image.id}
+                onOverlay={onOverlay}
+              />
             ))}
           </ul>
         )}
@@ -379,5 +378,76 @@ function Popover({ label, onClose, children }: { label: string; onClose: () => v
     <div ref={ref} role="dialog" aria-label={label} tabIndex={-1} className={styles['popover']}>
       {children}
     </div>
+  );
+}
+
+/**
+ * One collection of the image: "Autumn palette › Leaves" when it is in a section there, opening that section, else
+ * the collection (CORE-SEC-6). Its menu has "Move to section" when the collection has sections; × takes the image out
+ * of the collection (CORE-COL-6).
+ */
+function CollectionChip({
+  collection,
+  itemId,
+  onRemove,
+  onOverlay,
+}: {
+  collection: ItemDetail['collections'][number];
+  itemId: string;
+  onRemove: () => void;
+  onOverlay: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const moves = useSectionMoves(collection);
+  const [all, setAll] = useState(false);
+  const current = collection.section?.id ?? null;
+  const name = collection.section
+    ? t('itemView.inSection', { collection: collection.name, section: collection.section.name })
+    : collection.name;
+  const move = moves.menuItem(
+    () => [itemId],
+    current,
+    () => {
+      setAll(true);
+      onOverlay(true);
+    },
+  );
+  const closeAll = () => {
+    setAll(false);
+    onOverlay(false);
+  };
+
+  return (
+    <li className={styles['chip']}>
+      <Link to={collection.section ? sectionPath(collection.id, collection.section.id) : collectionPath(collection.id)}>
+        {name}
+      </Link>
+      {move && (
+        <Menu
+          label={t('sections.chipActions', { name })}
+          trigger={<MoreIcon />}
+          triggerClassName={styles['chipMore']}
+          items={[move]}
+        />
+      )}
+      <button
+        type="button"
+        aria-label={t('itemView.removeFrom', { name })}
+        title={t('itemView.removeFrom', { name })}
+        onClick={onRemove}
+      >
+        <CloseIcon size={14} />
+      </button>
+      {all && (
+        <MoveToSectionDialog
+          collection={collection}
+          current={current}
+          onChoose={(target) => {
+            void moves.moveTo([itemId], target).then(closeAll);
+          }}
+          onClose={closeAll}
+        />
+      )}
+    </li>
   );
 }

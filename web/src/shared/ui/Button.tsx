@@ -1,7 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import styles from './Button.module.css';
-
-type Variant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'danger-outline';
+import type { Variant } from './buttonClass';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;

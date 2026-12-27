@@ -2,10 +2,11 @@ import { ApiError, CONNECTION_LOST } from '@/shared/api';
 import type { SaveMode, UploadOptions, UploadResult } from './api';
 import { revoke } from './objectUrl';
 
-/** Where a group of files goes: a collection with its name, or Unsorted (no `collectionId`). */
+/** Where a group of files goes: a collection with its name, or Unsorted (no `collectionId`); maybe a section. */
 export interface Destination {
   collectionId?: string;
   name?: string;
+  sectionId?: string;
 }
 
 export type UploadStatus = 'waiting' | 'uploading' | 'saved' | 'duplicate' | 'failed';
@@ -158,6 +159,7 @@ export class UploadManager {
       const result = await this.send(upload.file, {
         mode: upload.mode,
         collectionId: upload.destination.collectionId,
+        sectionId: upload.destination.sectionId,
         saveDuplicate: upload.saveDuplicate,
         signal: controller.signal,
         onProgress: (sent) => {

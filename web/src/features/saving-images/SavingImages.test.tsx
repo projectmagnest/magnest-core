@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { collection, fakeContent } from '@/test/content';
+import { collection, fakeContent, withSections } from '@/test/content';
 import { imageLimits, problem, signedIn } from '@/test/handlers';
 import { renderApp } from '@/test/render';
 import { server } from '@/test/server';
@@ -310,5 +310,54 @@ describe('"Add images" buttons', () => {
 
     const popup = await screen.findByRole('dialog', { name: 'Save 1 image' });
     expect(within(popup).getByRole('radio', { name: 'Unsorted' })).toBeChecked();
+  });
+
+  it("CORE-SEC-9: from a section's page the popup selects its collection and section; another collection has none", async () => {
+    signedIn();
+    const autumn = withSections(collection(1, 'Autumn palette'), [{ name: 'Leaves' }, { name: 'Hills' }]);
+    const leaves = autumn.sections[0]?.id ?? '';
+    const fake = fakeContent({ collections: [collection(2, 'Night skies'), autumn] });
+    renderApp(`/collections/${autumn.id}/sections/${leaves}`);
+    await screen.findByRole('heading', { name: 'Leaves' });
+
+    const events = await choose([png('peaks.png')]);
+    const popup = await screen.findByRole('dialog', { name: 'Save 1 image' });
+    const section = await within(popup).findByLabelText('Section in Autumn palette');
+    expect(section).toHaveValue(leaves);
+    expect(
+      within(section)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['No section', 'Hills', 'Leaves']); // empty sections: the newest first
+    await events.click(within(popup).getByRole('radio', { name: /Night skies/ }));
+    expect(within(popup).queryByLabelText(/Section in/)).not.toBeInTheDocument();
+    await events.click(within(popup).getByRole('radio', { name: /Autumn palette/ }));
+    expect(await within(popup).findByLabelText('Section in Autumn palette')).toHaveValue(leaves);
+    await events.selectOptions(within(popup).getByLabelText('Section in Autumn palette'), 'Hills');
+    await events.click(within(popup).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(uploads(fake)).toHaveLength(1);
+    });
+    expect(uploads(fake)[0]?.query.get('collectionId')).toBe(autumn.id);
+    expect(uploads(fake)[0]?.query.get('sectionId')).toBe(autumn.sections[1]?.id);
+  });
+
+  it('CORE-SEC-9: in a collection with sections the choice starts with "No section"', async () => {
+    signedIn();
+    const autumn = withSections(collection(1, 'Autumn palette'), [{ name: 'Leaves' }]);
+    const fake = fakeContent({ collections: [autumn] });
+    renderApp(`/collections/${autumn.id}`);
+    await screen.findByRole('heading', { name: 'Autumn palette' });
+
+    const events = await choose([png('peaks.png')]);
+    const popup = await screen.findByRole('dialog', { name: 'Save 1 image' });
+    expect(await within(popup).findByLabelText('Section in Autumn palette')).toHaveValue('');
+    await events.click(within(popup).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(uploads(fake)).toHaveLength(1);
+    });
+    expect(uploads(fake)[0]?.query.get('sectionId')).toBeNull();
   });
 });

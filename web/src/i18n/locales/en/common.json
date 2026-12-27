@@ -572,7 +572,12 @@
     "notFoundText": "It does not exist, or it is not yours.",
     "loadFailed": "The collection could not be loaded.",
     "trashed": "\"{{name}}\" moved to the trash. Its images stay in your library.",
-    "restoredAs": "Restored as \"{{name}}\", because the name was taken."
+    "restoredAs": "Restored as \"{{name}}\", because the name was taken.",
+    "descriptionSections_one": "{{images}} · {{count, number}} section",
+    "descriptionSections_other": "{{images}} · {{count, number}} sections",
+    "images_one": "{{count, number}} image",
+    "images_other": "{{count, number}} images",
+    "newSection": "New section"
   },
   "unsorted": {
     "title": "Unsorted",
@@ -609,7 +614,8 @@
     "closeFullSize": "Close the full size",
     "notFound": "Image not found",
     "notFoundText": "It does not exist, or it is not yours.",
-    "loadFailed": "The image could not be loaded."
+    "loadFailed": "The image could not be loaded.",
+    "inSection": "{{collection}} › {{section}}"
   },
   "saving": {
     "addImages": "Add images",
@@ -951,5 +957,54 @@
       "updaterMissing": "The updater does not answer, so Magnest cannot update itself. Reload the page to see how to update by hand.",
       "alreadyRunning": "An update is already running."
     }
+  },
+  "sections": {
+    "heading": "Sections",
+    "showAll": "Show all {{count, number}} sections",
+    "showFewer": "Show fewer",
+    "images_one": "{{count, number}} image",
+    "images_other": "{{count, number}} images",
+    "cardActions": "Actions for the section {{name}}",
+    "rename": "Rename",
+    "delete": "Delete section",
+    "newSection": "New section",
+    "outside_one": "Not in a section · {{count, number}} image",
+    "outside_other": "Not in a section · {{count, number}} images",
+    "allSorted": "Every image of this collection is in a section.",
+    "loadFailed": "The sections could not be loaded.",
+    "back": "{{name}}",
+    "description_one": "{{count, number}} image · newest first",
+    "description_other": "{{count, number}} images · newest first",
+    "moreActions": "More actions for this section",
+    "empty": "Nothing here yet. Move images here from the collection, or add images.",
+    "notFound": "Section not found",
+    "notFoundText": "It was deleted, or it is not yours.",
+    "createTitle": "New section",
+    "createText": "Inside \"{{name}}\". Images can be moved into it afterwards.",
+    "create": "Create section",
+    "renameTitle": "Rename section",
+    "save": "Save",
+    "cancel": "Cancel",
+    "nameRequired": "Enter a name.",
+    "nameInvalid": "A name has at most 100 characters.",
+    "nameTaken": "This collection already has a section called \"{{name}}\".",
+    "deleted_one": "\"{{name}}\" deleted. Its {{count, number}} image is back under Not in a section.",
+    "deleted_other": "\"{{name}}\" deleted. Its {{count, number}} images are back under Not in a section.",
+    "deletedEmpty": "\"{{name}}\" deleted.",
+    "restoredAs": "Restored as \"{{name}}\", because the name was taken.",
+    "undoGone": "The section can no longer be put back. Its images are under Not in a section.",
+    "moveTo": "Move to section",
+    "moveTitle": "Move to section",
+    "moveSubtitle": "Sections of \"{{name}}\"",
+    "listLabel": "Sections of {{name}}",
+    "allInMenu": "All {{count, number}} sections…",
+    "none": "No section",
+    "now": "{{name}} (now)",
+    "movedTo_one": "Moved to \"{{name}}\".",
+    "movedTo_other": "{{count, number}} images moved to \"{{name}}\".",
+    "movedOut_one": "Moved to Not in a section.",
+    "movedOut_other": "{{count, number}} images moved to Not in a section.",
+    "chipActions": "Actions for {{name}}",
+    "saveLabel": "Section in {{name}}"
   }
 }

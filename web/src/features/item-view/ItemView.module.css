@@ -215,6 +215,11 @@
   color: var(--text);
 }
 
+.chip .chipMore {
+  width: 32px;
+  margin-left: var(--space-1);
+}
+
 .anchor {
   position: relative;
 }

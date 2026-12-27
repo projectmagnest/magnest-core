@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   collectionNameError,
@@ -6,6 +6,7 @@ import {
   useCollection,
   useCollections,
   useCreateCollection,
+  useSections,
   type SaveTarget,
 } from '@/features/library';
 import { useFormatBytes } from '@/shared/lib';
@@ -48,6 +49,8 @@ export function SaveDialog({ files, target, viewedId, onCancel, onSave }: SaveDi
   const create = useCreateCollection();
   const current = useCollection(target.collectionId ?? '', { enabled: target.collectionId !== undefined });
   const [chosen, setChosen] = useState<Choice>();
+  // The section chosen in the collection of [choice]; until then the target's section in the target's collection.
+  const [chosenSection, setChosenSection] = useState<{ collectionId: string; sectionId: string }>();
   const [newName, setNewName] = useState('');
   const [nameError, setNameError] = useState<string>();
 
@@ -59,11 +62,22 @@ export function SaveDialog({ files, target, viewedId, onCancel, onSave }: SaveDi
       ? { kind: 'collection', id: target.collectionId, name: currentName }
       : { kind: 'unsorted' });
 
+  const sectionId =
+    choice.kind !== 'collection'
+      ? ''
+      : chosenSection?.collectionId === choice.id
+        ? chosenSection.sectionId
+        : choice.id === target.collectionId
+          ? (target.sectionId ?? '')
+          : '';
+
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (accepted.length === 0) return;
     let destination: Destination = {};
-    if (choice.kind === 'collection') destination = { collectionId: choice.id, name: choice.name };
+    if (choice.kind === 'collection') {
+      destination = { collectionId: choice.id, name: choice.name, ...(sectionId ? { sectionId } : {}) };
+    }
     if (choice.kind === 'new') {
       if (!newName.trim()) {
         setNameError(t('collectionName.required'));
@@ -112,6 +126,15 @@ export function SaveDialog({ files, target, viewedId, onCancel, onSave }: SaveDi
           }}
           nameError={nameError}
         />
+        {choice.kind === 'collection' && (
+          <SectionChoice
+            collection={choice}
+            value={sectionId}
+            onChange={(next) => {
+              setChosenSection({ collectionId: choice.id, sectionId: next });
+            }}
+          />
+        )}
         {originalsAllowed ? (
           <div className={styles['mode']}>
             <SegmentedToggle
@@ -298,6 +321,51 @@ function CollectionList({
         </Button>
       )}
     </fieldset>
+  );
+}
+
+/**
+ * "Section in Autumn palette" under the collections when the chosen collection has sections, "No section" first
+ * (CORE-SEC-9). Sections are created in the collection, not here.
+ */
+function SectionChoice({
+  collection,
+  value,
+  onChange,
+}: {
+  collection: { id: string; name: string };
+  value: string;
+  onChange: (sectionId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const sections = useSections(collection.id);
+  const { hasMore, isLoadingMore, loadMoreFailed, loadMore } = sections;
+  // All of them, so that every section can be chosen (a collection has a few hundred at most).
+  useEffect(() => {
+    if (hasMore && !isLoadingMore && !loadMoreFailed) loadMore();
+  }, [hasMore, isLoadingMore, loadMoreFailed, loadMore]);
+
+  if (sections.items.length === 0) return null;
+  return (
+    <div className={styles['section']}>
+      <label htmlFor={id}>{t('sections.saveLabel', { name: collection.name })}</label>
+      <select
+        id={id}
+        className={styles['select']}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      >
+        <option value="">{t('sections.none')}</option>
+        {sections.items.map((section) => (
+          <option key={section.id} value={section.id}>
+            {section.name}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 

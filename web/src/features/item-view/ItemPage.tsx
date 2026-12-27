@@ -10,6 +10,7 @@ import {
   useCollection,
   useItem,
   useItemPrefetch,
+  useSection,
   type GridSource,
   type ItemDetail,
 } from '@/features/library';
@@ -64,15 +65,20 @@ function useBackToGrid(source: GridSource) {
 
 function GridLink({ source, onBack }: { source: GridSource; onBack: () => void }) {
   const { t } = useTranslation();
-  const collection = useCollection(source.kind === 'collection' ? source.collectionId : '', {
-    enabled: source.kind === 'collection',
+  const inCollection = source.kind === 'collection' || source.kind === 'outside-sections';
+  const collection = useCollection(inCollection ? source.collectionId : '', { enabled: inCollection });
+  const inSection = source.kind === 'section';
+  const section = useSection(inSection ? source.collectionId : '', inSection ? source.sectionId : '', {
+    enabled: inSection,
   });
   const label =
     source.kind === 'library'
       ? t('shell.library')
       : source.kind === 'unsorted'
         ? t('unsorted.title')
-        : (collection.data?.name ?? t('collection.back'));
+        : source.kind === 'section'
+          ? (section.data?.name ?? t('collection.back'))
+          : (collection.data?.name ?? t('collection.back'));
   return (
     <BackLink
       to={gridPath(source)}

@@ -1,8 +1,12 @@
 import { createContext } from 'react';
 
-/** Where new images go: a collection, or Unsorted when `collectionId` is left out (CORE-IMG-2). */
+/**
+ * Where new images go: a collection, or Unsorted when `collectionId` is left out (CORE-IMG-2), and a section of that
+ * collection (CORE-SEC-9).
+ */
 export interface SaveTarget {
   collectionId?: string;
+  sectionId?: string;
 }
 
 /**

@@ -50,6 +50,10 @@
   color: var(--danger);
 }
 
+.current {
+  color: var(--primary);
+}
+
 @media (max-width: 768px) {
   .list {
     position: fixed;

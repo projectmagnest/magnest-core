@@ -5,6 +5,7 @@ import { useMatch } from 'react-router';
 import {
   AddImagesContext,
   COLLECTION_PATH,
+  SECTION_PATH,
   contentQueryKey,
   type AddImages,
   type SaveTarget,
@@ -66,8 +67,13 @@ export function SavingProvider({ children }: { children: ReactNode }) {
 
   // The collection on screen is selected in the popup for dropped and pasted files.
   const collectionMatch = useMatch(COLLECTION_PATH);
-  const viewedId = collectionMatch?.params.collectionId;
-  const viewed: SaveTarget = viewedId && viewedId !== 'unsorted' ? { collectionId: viewedId } : {};
+  const sectionMatch = useMatch(SECTION_PATH);
+  const viewedId = collectionMatch?.params.collectionId ?? sectionMatch?.params.collectionId;
+  const viewedSectionId = sectionMatch?.params.sectionId;
+  const viewed: SaveTarget =
+    viewedId && viewedId !== 'unsorted'
+      ? { collectionId: viewedId, ...(viewedSectionId ? { sectionId: viewedSectionId } : {}) }
+      : {};
   const viewedRef = useRef(viewed);
   useEffect(() => {
     viewedRef.current = viewed;

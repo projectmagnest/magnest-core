@@ -1,0 +1,165 @@
+/* Sections of a collection (PRD design/screens/collections/collection-sections.html, section.html). */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 36px;
+}
+
+.heading {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line-height);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+}
+
+.cardLink,
+.newCard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.cardLink:hover {
+  text-decoration: none;
+  color: var(--text);
+  border-color: var(--border-control);
+}
+
+.cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.cover img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.cardName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cardCount {
+  color: var(--text-muted);
+  font-size: var(--type-body-sm-size);
+}
+
+.cardMore {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  opacity: 0;
+}
+
+.card:hover .cardMore,
+.card:focus-within .cardMore,
+.card:has([aria-expanded='true']) .cardMore {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .cardMore {
+    opacity: 1;
+  }
+}
+
+.cardMoreButton {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.newCard {
+  min-height: 180px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border-style: dashed;
+  border-color: var(--border-control);
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.newCard:hover {
+  border-color: var(--primary);
+}
+
+.plus {
+  font-size: var(--type-h2-size);
+  line-height: 1;
+}
+
+.outsideHeading {
+  margin: 0 0 var(--space-4);
+}
+
+.allSorted {
+  margin: 0;
+  padding: var(--space-8) var(--space-6);
+  border: 1px dashed var(--border-control);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}

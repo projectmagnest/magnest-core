@@ -9,9 +9,14 @@ export {
   useCollection,
   useCollections,
   useCreateCollection,
+  useCreateSection,
+  useDeleteSection,
   useItem,
   useItemPrefetch,
   useLibraryCounts,
+  useRenameSection,
+  useSection,
+  useSections,
   useTrashCollection,
   useUnsortedNewest,
   useUpdateCollection,
@@ -21,6 +26,7 @@ export {
   type GridImage,
   type GridSource,
   type ItemDetail,
+  type Section,
 } from './api';
 export { AddImagesButton } from './addImages';
 export { AddImagesContext, type AddImages, type SaveTarget } from './addImagesContext';
@@ -41,7 +47,11 @@ export {
   ITEM_PATH,
   itemPath,
   LIBRARY_PATH,
+  SECTION_PATH,
+  sectionPath,
   sourceFromQuery,
   UNSORTED_PATH,
 } from './paths';
 export { useImageActions } from './useImageActions';
+export { MoveToSectionDialog } from './MoveToSectionDialog';
+export { useSectionMoves, type SectionTarget } from './useSectionMoves';

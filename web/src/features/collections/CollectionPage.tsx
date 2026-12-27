@@ -13,9 +13,15 @@ import {
 import { ApiError } from '@/shared/api';
 import { Alert, AppPage, BackLink, Menu, MoreIcon, useToast } from '@/shared/ui';
 import { EditCollectionDialog } from './CollectionDialogs';
+import { SectionCards } from './SectionCards';
+import { NewSectionDialog } from './SectionDialogs';
 import styles from './Collections.module.css';
+import sectionStyles from './Sections.module.css';
 
-/** One collection: name, description, number of images and its grid, newest addition first (CORE-COL-4, 5, 6, 7). */
+/**
+ * One collection: name, description, number of images and its grid, newest addition first (CORE-COL-4, 5, 6, 7). With
+ * sections: their cards first, then only the images in no section (CORE-SEC-1, 2).
+ */
 export function CollectionPage() {
   const { t } = useTranslation();
   const { collectionId = '' } = useParams();
@@ -45,6 +51,11 @@ function CollectionView({ collection, back }: { collection: Collection; back: Re
   const trash = useTrashCollection();
   const undo = useUndo();
   const [editing, setEditing] = useState(false);
+  const [creatingSection, setCreatingSection] = useState(false);
+  const hasSections = collection.sectionCount > 0;
+  const newSection = () => {
+    setCreatingSection(true);
+  };
 
   function moveToTrash() {
     trash.mutate(collection.id, {
@@ -82,7 +93,14 @@ function CollectionView({ collection, back }: { collection: Collection; back: Re
       title={collection.name}
       description={
         <>
-          <p>{t('collection.description', { count: collection.imageCount })}</p>
+          <p>
+            {hasSections
+              ? t('collection.descriptionSections', {
+                  count: collection.sectionCount,
+                  images: t('collection.images', { count: collection.imageCount }),
+                })
+              : t('collection.description', { count: collection.imageCount })}
+          </p>
           {collection.description && <p className={styles['about']}>{collection.description}</p>}
         </>
       }
@@ -100,17 +118,48 @@ function CollectionView({ collection, back }: { collection: Collection; back: Re
                   setEditing(true);
                 },
               },
+              { label: t('collection.newSection'), onSelect: newSection },
               { label: t('collection.trash'), tone: 'danger', onSelect: moveToTrash },
             ]}
           />
         </>
       }
     >
-      <ImageGrid
-        source={{ kind: 'collection', collectionId: collection.id }}
-        collection={collection}
-        empty={<p className={styles['emptyGrid']}>{t('collection.empty')}</p>}
-      />
+      {hasSections ? (
+        <>
+          <SectionCards collection={collection} onNewSection={newSection} />
+          <section aria-labelledby="outside-sections">
+            <h2 id="outside-sections" className={[sectionStyles['heading'], sectionStyles['outsideHeading']].join(' ')}>
+              {t('sections.outside', { count: collection.imagesOutsideSections })}
+            </h2>
+            <ImageGrid
+              source={{ kind: 'outside-sections', collectionId: collection.id }}
+              collection={collection}
+              empty={
+                collection.imageCount === 0 ? (
+                  <p className={styles['emptyGrid']}>{t('collection.empty')}</p>
+                ) : (
+                  <p className={sectionStyles['allSorted']}>{t('sections.allSorted')}</p>
+                )
+              }
+            />
+          </section>
+        </>
+      ) : (
+        <ImageGrid
+          source={{ kind: 'collection', collectionId: collection.id }}
+          collection={collection}
+          empty={<p className={styles['emptyGrid']}>{t('collection.empty')}</p>}
+        />
+      )}
+      {creatingSection && (
+        <NewSectionDialog
+          collection={collection}
+          onClose={() => {
+            setCreatingSection(false);
+          }}
+        />
+      )}
       {editing && (
         <EditCollectionDialog
           collection={collection}
