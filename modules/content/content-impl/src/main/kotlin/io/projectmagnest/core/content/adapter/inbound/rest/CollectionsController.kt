@@ -61,16 +61,28 @@ class CollectionsController(
 
     override fun listCollectionItems(
         collectionId: UUID,
+        outsideSections: Boolean?,
         limit: Int?,
         after: String?,
     ): ResponseEntity<GridImagePage> =
-        ResponseEntity.ok(collections.items(currentOwner(), collectionId, PageRequest.of(limit, after)).toApi())
+        ResponseEntity.ok(
+            collections
+                .items(currentOwner(), collectionId, PageRequest.of(limit, after), outsideSections == true)
+                .toApi(),
+        )
 
     override fun addToCollection(
         collectionId: UUID,
         collectionAdditions: CollectionAdditions,
     ): ResponseEntity<Unit> {
-        val entries = collectionAdditions.items.map { CollectionEntry(it.itemId, it.addedAt?.toInstant()) }
+        val entries =
+            collectionAdditions.items.map {
+                CollectionEntry(
+                    it.itemId,
+                    it.addedAt?.toInstant(),
+                    it.sectionId,
+                )
+            }
         collections.add(currentOwner(), collectionId, entries)
         return ResponseEntity.noContent().build()
     }
@@ -81,7 +93,9 @@ class CollectionsController(
     ): ResponseEntity<CollectionRemovals> {
         val removed = collections.remove(currentOwner(), collectionId, itemIds.itemIds)
         return ResponseEntity.ok(
-            CollectionRemovals(items = removed.map { CollectionAddition(it.itemId, it.addedAt?.toApi()) }),
+            CollectionRemovals(
+                items = removed.map { CollectionAddition(it.itemId, it.addedAt?.toApi(), it.sectionId) },
+            ),
         )
     }
 

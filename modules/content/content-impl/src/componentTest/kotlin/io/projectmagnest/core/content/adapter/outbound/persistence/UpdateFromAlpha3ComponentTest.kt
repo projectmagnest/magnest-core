@@ -28,7 +28,9 @@ import kotlin.random.Random
  * that data meant before: library, counts, Unsorted, collections (order, counts, covers), collection grids, trash.
  */
 @ComponentTest
-@TestPropertySource(properties = ["spring.flyway.target=$ALPHA_3_LAST"])
+// The jobs that run after the start would read tables the old release does not have yet: as for a server command,
+// none are started (magnest.command).
+@TestPropertySource(properties = ["spring.flyway.target=$ALPHA_3_LAST", "magnest.command=update-test"])
 class UpdateFromAlpha3ComponentTest {
     @Autowired private lateinit var dsl: DSLContext
 

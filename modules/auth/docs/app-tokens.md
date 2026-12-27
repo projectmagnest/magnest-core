@@ -117,14 +117,17 @@ Open today (paths under `/api/v1`; auth's own in `AppTokenConfiguration`, the re
 | `POST /images`; `GET /images/limits`, `/images/save-options`, `/images/disk-space` | `images:write` | EXT-IMG; MOB-IMG-1–3, 9; MOB-LIB-3 |
 | `POST /collections` | `images:write` or `library:write` | EXT-IMG-2; MOB-IMG-2; MOB-LIB-6, 9 |
 | `GET /collection-names` | `collections:read` or `library:read` | EXT-IMG-2; MOB-IMG-2; MOB-LIB-9 |
+| `GET /collections/{id}/sections` | `collections:read` or `library:read` | CORE-SEC-1, 9; EXT-IMG-2; MOB-IMG-2; MOB-LIB-14 |
 | `GET /library/items`, `/library/unsorted/items`, `/library/counts` | `library:read` | MOB-LIB-2, 5, 7 |
-| `GET /collections`, `/collections/{id}`, `/collections/{id}/items` | `library:read` | MOB-LIB-5, 6 |
+| `GET /collections`, `/collections/{id}`, `/collections/{id}/items` (also `?outsideSections=true`) | `library:read` | MOB-LIB-5, 6, 14 |
+| `GET /collections/{id}/sections/{sectionId}`, `/collections/{id}/sections/{sectionId}/items` | `library:read` | CORE-SEC-3; MOB-LIB-14 |
 | `GET /items/{id}`, `/items/{id}/file`, `/items/{id}/preview/{size}`, `/items/{id}/download` | `library:read` | MOB-LIB-7, 8, 10, 13; MOB-IMG-12 |
 | `POST /items/collection-count`, `/items/compression-estimate` (they only count) | `library:read` | MOB-LIB-4, 11 |
 | `GET /compression-runs`, `/compression-runs/{id}` | `library:read` | MOB-LIB-11 |
 | `GET /trash`, `/trash/items`, `/trash/collections`, `/trash/items/{id}`, `/trash/items/{id}/preview/{size}` | `library:read` | MOB-LIB-12 |
 | `PUT /items/{id}/details` | `library:write` | MOB-LIB-9 |
 | `POST /collections/{id}/items`, `/collections/{id}/items/removal` | `library:write` | MOB-LIB-4, 9 |
+| `POST /collections/{id}/sections`; `PUT`, `DELETE /collections/{id}/sections/{sectionId}`; `POST /collections/{id}/sections/{sectionId}/restore`, `/collections/{id}/item-sections` | `library:write` | CORE-SEC-4, 5, 6, 7, 8; MOB-LIB-14 |
 | `PUT`, `DELETE /collections/{id}`; `POST /collections/{id}/restore` | `library:write` | MOB-LIB-6, 12 |
 | `POST /items/trash`, `/items/restore` | `library:write` | MOB-LIB-4, 12 |
 | `PUT /items/{id}/keep-original`; `POST /items/{id}/compression`, `/compression-runs`, `/compression-runs/{id}/seen` | `library:write` | MOB-LIB-11 |

@@ -3,6 +3,7 @@ package io.projectmagnest.core.content.application.usecase
 import io.projectmagnest.core.content.application.port.CollectionRepository
 import io.projectmagnest.core.content.application.port.ItemRepository
 import io.projectmagnest.core.content.application.port.SaveSettingsSource
+import io.projectmagnest.core.content.application.port.SectionRepository
 import io.projectmagnest.core.content.application.port.UploadClaim
 import io.projectmagnest.core.content.application.port.UploadRequestRepository
 import io.projectmagnest.core.content.domain.CollectionNotFoundException
@@ -14,6 +15,7 @@ import io.projectmagnest.core.content.domain.ImageItem
 import io.projectmagnest.core.content.domain.ImageKind
 import io.projectmagnest.core.content.domain.NewImage
 import io.projectmagnest.core.content.domain.ScreenshotApp
+import io.projectmagnest.core.content.domain.SectionNotFoundException
 import io.projectmagnest.core.content.domain.SourceUrl
 import io.projectmagnest.core.content.domain.UploadFileName
 import io.projectmagnest.core.content.domain.UploadInProgressException
@@ -47,6 +49,8 @@ data class UploadImageCommand(
     val idempotencyKey: String? = null,
     /** The app a screenshot was taken in, as the client sent it (MOB-IMG-4); kept only with [screenshot]. */
     val screenshotApp: String? = null,
+    /** A section of [collectionId] to save into (CORE-SEC-9). */
+    val sectionId: UUID? = null,
 )
 
 /** Saved, or held back because the user already has exactly this file. */
@@ -81,6 +85,7 @@ class UploadImageUseCase(
     private val files: StoredFiles,
     private val items: ItemRepository,
     private val collections: CollectionRepository,
+    private val sections: SectionRepository,
     private val requests: UploadRequestRepository,
     private val settings: SaveSettingsSource,
     private val clock: Clock,
@@ -144,9 +149,7 @@ class UploadImageUseCase(
         key: UUID?,
     ): UploadImageResult {
         val collectionId = command.collectionId
-        if (collectionId != null && !collections.exists(command.owner, collectionId)) {
-            throw CollectionNotFoundException()
-        }
+        checkTarget(command)
         val received = uploads.receive(command.input)
         val duplicate = if (command.saveDuplicates) null else duplicateOf(command.owner, received.sha256)
         if (duplicate != null) {
@@ -169,7 +172,7 @@ class UploadImageUseCase(
                 screenshotApp = command.screenshotApp,
                 idempotencyKey = key,
             )
-        if (!items.insertImage(image, collectionId)) throw CollectionNotFoundException()
+        if (!items.insertImage(image, collectionId, command.sectionId)) throw CollectionNotFoundException()
         return UploadImageResult.Saved(
             ImageItem(
                 image.id,
@@ -184,6 +187,18 @@ class UploadImageUseCase(
                 screenshotApp = image.screenshotApp,
             ),
         )
+    }
+
+    /** The collection and section to save into must be the owner's, before the file is stored. */
+    private fun checkTarget(command: UploadImageCommand) {
+        val collectionId = command.collectionId
+        if (collectionId != null && !collections.exists(command.owner, collectionId)) {
+            throw CollectionNotFoundException()
+        }
+        val sectionId = command.sectionId ?: return
+        if (collectionId == null || sections.existing(collectionId, setOf(sectionId)).isEmpty()) {
+            throw SectionNotFoundException()
+        }
     }
 
     private fun duplicateOf(

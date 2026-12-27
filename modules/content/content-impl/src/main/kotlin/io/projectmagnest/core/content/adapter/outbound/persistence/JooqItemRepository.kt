@@ -5,11 +5,14 @@ import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.r
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION_ITEM
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.IMAGE_ITEM
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.ITEM
+import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.SECTION
 import io.projectmagnest.core.content.application.port.ItemRepository
 import io.projectmagnest.core.content.domain.CollectionRef
 import io.projectmagnest.core.content.domain.Duplicate
 import io.projectmagnest.core.content.domain.ImageItem
 import io.projectmagnest.core.content.domain.NewImage
+import io.projectmagnest.core.content.domain.SectionNotFoundException
+import io.projectmagnest.core.content.domain.SectionRef
 import io.projectmagnest.core.content.domain.TrashDates
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.countDistinct
@@ -30,6 +33,7 @@ class JooqItemRepository(
     override fun insertImage(
         image: NewImage,
         collectionId: UUID?,
+        sectionId: UUID?,
     ): Boolean {
         // Locks the collection so that it cannot go to the trash between the check and the insert.
         val collectionFound =
@@ -42,9 +46,19 @@ class JooqItemRepository(
                     .and(COLLECTION.DELETED_AT.isNull)
                     .forUpdate()
                     .fetchOne() != null
+        if (collectionFound && collectionId != null && sectionId != null) {
+            // Locks the section so that it cannot be deleted between the check and the insert.
+            dsl
+                .select(SECTION.ID)
+                .from(SECTION)
+                .where(SECTION.ID.eq(sectionId))
+                .and(SECTION.COLLECTION_ID.eq(collectionId))
+                .forShare()
+                .fetchOne() ?: throw SectionNotFoundException()
+        }
         if (collectionFound) {
             insert(image)
-            collectionId?.let { addTo(it, image) }
+            collectionId?.let { addTo(it, sectionId, image) }
             dsl.completeUpload(image)
         }
         return collectionFound
@@ -87,6 +101,7 @@ class JooqItemRepository(
 
     private fun addTo(
         collectionId: UUID,
+        sectionId: UUID?,
         image: NewImage,
     ) {
         val savedAt = image.savedAt.utc()
@@ -95,7 +110,9 @@ class JooqItemRepository(
             .set(COLLECTION_ITEM.COLLECTION_ID, collectionId)
             .set(COLLECTION_ITEM.ITEM_ID, image.id)
             .set(COLLECTION_ITEM.ADDED_AT, savedAt)
+            .set(COLLECTION_ITEM.SECTION_ID, sectionId)
             .execute()
+        sectionId?.let { JooqSectionRepository(dsl).refreshOrder(setOf(it)) }
         dsl
             .update(COLLECTION)
             .set(COLLECTION.SORT_AT, greatest(COLLECTION.SORT_AT, `val`(savedAt)))
@@ -192,14 +209,18 @@ class JooqItemRepository(
 
     override fun collectionsOf(itemId: UUID): List<CollectionRef> =
         dsl
-            .select(COLLECTION.ID, COLLECTION.NAME)
+            .select(COLLECTION.ID, COLLECTION.NAME, SECTION.ID, SECTION.NAME)
             .from(COLLECTION_ITEM)
             .join(COLLECTION)
             .on(COLLECTION.ID.eq(COLLECTION_ITEM.COLLECTION_ID))
+            .leftJoin(SECTION)
+            .on(SECTION.ID.eq(COLLECTION_ITEM.SECTION_ID))
             .where(COLLECTION_ITEM.ITEM_ID.eq(itemId))
             .and(COLLECTION.DELETED_AT.isNull)
             .orderBy(lower(COLLECTION.NAME), COLLECTION.ID)
-            .fetch { CollectionRef(it.value1()!!, it.value2()!!) }
+            .fetch { row ->
+                CollectionRef(row.value1()!!, row.value2()!!, row.value3()?.let { SectionRef(it, row.value4()!!) })
+            }
 
     override fun filesInUse(files: Set<UUID>): Set<UUID> =
         if (files.isEmpty()) {

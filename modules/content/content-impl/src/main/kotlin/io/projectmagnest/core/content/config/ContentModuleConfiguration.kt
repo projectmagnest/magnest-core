@@ -4,9 +4,11 @@ import io.projectmagnest.core.content.adapter.inbound.facade.ContentFileUsage
 import io.projectmagnest.core.content.adapter.inbound.facade.ContentStorageUsage
 import io.projectmagnest.core.content.application.port.CollectionNameList
 import io.projectmagnest.core.content.application.port.CollectionRepository
+import io.projectmagnest.core.content.application.port.DeletedSectionRepository
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.application.port.ItemRepository
 import io.projectmagnest.core.content.application.port.SaveSettingsSource
+import io.projectmagnest.core.content.application.port.SectionRepository
 import io.projectmagnest.core.content.application.port.StorageUsageReader
 import io.projectmagnest.core.content.application.port.UploadRequestRepository
 import io.projectmagnest.core.content.application.usecase.CollectionsUseCase
@@ -16,6 +18,7 @@ import io.projectmagnest.core.content.application.usecase.ItemsUseCase
 import io.projectmagnest.core.content.application.usecase.LibraryUseCase
 import io.projectmagnest.core.content.application.usecase.ListCollectionNamesUseCase
 import io.projectmagnest.core.content.application.usecase.RoomForImagesUseCase
+import io.projectmagnest.core.content.application.usecase.SectionsUseCase
 import io.projectmagnest.core.content.application.usecase.UploadImageUseCase
 import io.projectmagnest.core.content.domain.TrashPeriod
 import io.projectmagnest.core.storage.api.DiskSpace
@@ -27,7 +30,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.time.Clock
 
-/** Wires the content context: images, the library, collections, the item view and the trash. */
+/** Wires the content context: images, the library, collections and their sections, the item view and the trash. */
 @Configuration(proxyBeanMethods = false)
 class ContentModuleConfiguration {
     @Bean
@@ -36,10 +39,11 @@ class ContentModuleConfiguration {
         files: StoredFiles,
         items: ItemRepository,
         collections: CollectionRepository,
+        sections: SectionRepository,
         requests: UploadRequestRepository,
         settings: SaveSettingsSource,
         clock: Clock,
-    ) = UploadImageUseCase(uploads, files, items, collections, requests, settings, clock)
+    ) = UploadImageUseCase(uploads, files, items, collections, sections, requests, settings, clock)
 
     @Bean
     fun listCollectionNamesUseCase(names: CollectionNameList) = ListCollectionNamesUseCase(names)
@@ -63,9 +67,19 @@ class ContentModuleConfiguration {
         items: ItemRepository,
         listings: ItemListings,
         collections: CollectionRepository,
+        sections: SectionRepository,
         period: TrashPeriod,
         clock: Clock,
-    ) = ItemsUseCase(items, listings, collections, period, clock)
+    ) = ItemsUseCase(items, listings, collections, sections, period, clock)
+
+    @Bean
+    fun sectionsUseCase(
+        collections: CollectionRepository,
+        sections: SectionRepository,
+        deletedSections: DeletedSectionRepository,
+        listings: ItemListings,
+        clock: Clock,
+    ) = SectionsUseCase(collections, sections, deletedSections, listings, clock)
 
     @Bean
     fun itemFilesUseCase(

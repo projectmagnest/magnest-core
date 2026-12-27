@@ -70,7 +70,7 @@ class ContentUseCasesTest {
     private fun upload(
         saveDuplicates: Boolean = false,
         collectionId: UUID? = null,
-    ) = UploadImageUseCase(uploads, files, items, collections, InMemoryUploadRequests(), {
+    ) = UploadImageUseCase(uploads, files, items, collections, mockk(relaxed = true), InMemoryUploadRequests(), {
         SaveSettings.DEFAULT
     }, clock).execute(
         UploadImageCommand(owner, "x".byteInputStream(), SaveMode.ORIGINAL, collectionId, saveDuplicates, " a.png "),
@@ -134,12 +134,13 @@ class ContentUseCasesTest {
         val (a, b) = UUID.randomUUID() to UUID.randomUUID()
         val earlier = Instant.parse("2026-11-01T08:00:00Z")
         every { collections.exists(owner, id) } returns true
-        val times = slot<Map<UUID, Instant>>()
+        val times = slot<List<CollectionEntry>>()
         every { collections.addItems(owner, id, capture(times)) } returns true
         val useCase = CollectionsUseCase(collections, listings, period, clock)
 
         useCase.add(owner, id, listOf(CollectionEntry(a, earlier), CollectionEntry(b, now.plusSeconds(60))))
-        times.captured shouldBe mapOf(a to earlier, b to Instant.parse("2026-12-01T10:00:00.123456Z"))
+        times.captured shouldBe
+            listOf(CollectionEntry(a, earlier), CollectionEntry(b, Instant.parse("2026-12-01T10:00:00.123456Z")))
 
         every { collections.addItems(owner, id, any()) } returns false
         shouldThrow<ItemNotFoundException> { useCase.add(owner, id, listOf(CollectionEntry(a, null))) }
@@ -178,7 +179,7 @@ class ContentUseCasesTest {
         every { items.collectionsOf(image.id) } returns listOf(CollectionRef(skies, "Skies"))
         every { listings.neighbours(image, Grid.Library) } returns Neighbours(null, UUID(0, 1))
         every { collections.exists(owner, skies) } returns false
-        val useCase = ItemsUseCase(items, listings, collections, period, clock)
+        val useCase = ItemsUseCase(items, listings, collections, mockk(relaxed = true), period, clock)
 
         useCase.get(owner, image.id, Grid.Library).neighbours.next shouldBe UUID(0, 1)
         useCase.get(owner, image.id, null).neighbours shouldBe Neighbours.NONE
@@ -252,7 +253,7 @@ class ContentUseCasesTest {
         every { cleanup.deleteItemsDue(now, 500) } returnsMany
             listOf(DeletedImages(500, setOf(f1)), DeletedImages(500, emptySet()), DeletedImages(3, setOf(f2)))
         every { cleanup.deleteCollectionsDue(now, 500) } returns 2
-        val useCase = PurgeContentUseCase(cleanup, release, InMemoryUploadRequests(), clock)
+        val useCase = PurgeContentUseCase(cleanup, release, InMemoryUploadRequests(), mockk(relaxed = true), clock)
 
         useCase.purgeTrash() shouldBe PurgeContentResult(1003, 2)
         verify(exactly = 1) { release.releaseIfUnused(listOf(StoredFileId(f1))) }

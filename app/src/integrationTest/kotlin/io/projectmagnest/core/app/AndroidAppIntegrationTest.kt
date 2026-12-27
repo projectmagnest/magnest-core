@@ -212,6 +212,72 @@ class AndroidAppIntegrationTest(
     }
 
     @Test
+    @Tag("MOB-LIB-14")
+    @Tag("CORE-SEC-9")
+    fun `the Android app sorts a collection into sections and saves straight into one`() {
+        // given: a collection with two images, through the app's token
+        val token = connect(robin, ANDROID_REQUEST).json("$.accessToken") as String
+        val collection =
+            call(HttpMethod.POST, "/api/v1/collections", token, json = """{"name":"Portraits"}""").json("$.id")
+        val section =
+            call(HttpMethod.POST, "/api/v1/collections/$collection/sections", token, json = """{"name":"Lighting"}""")
+                .run {
+                    status shouldBe 201
+                    shouldMatchContract("/api/v1/collections/$collection/sections", Request.Method.POST)
+                    json("$.id") as String
+                }
+        val first = save(token, "mode=original&collectionId=$collection", Color.RED)
+        val second = save(token, "mode=original&collectionId=$collection&sectionId=$section", Color.BLUE)
+
+        // when: the first one is moved into the section too, and back with "Undo"
+        call(
+            HttpMethod.POST,
+            "/api/v1/collections/$collection/item-sections",
+            token,
+            json = """{"items":[{"itemId":"$first","sectionId":"$section"}]}""",
+        ).run {
+            status shouldBe 200
+            shouldMatchContract("/api/v1/collections/$collection/item-sections", Request.Method.POST)
+        }
+
+        // then: cards, the section's grid, the rest and the item view's chip all agree
+        call(HttpMethod.GET, "/api/v1/collections/$collection/sections", token).run {
+            status shouldBe 200
+            shouldMatchContract("/api/v1/collections/$collection/sections", Request.Method.GET)
+            json("$.items[0].imageCount") shouldBe 2
+        }
+        call(HttpMethod.GET, "/api/v1/collections/$collection/sections/$section", token).status shouldBe 200
+        call(HttpMethod.GET, "/api/v1/collections/$collection/sections/$section/items", token)
+            .json("$.items[*].id") shouldBe listOf(second, first)
+        call(HttpMethod.GET, "/api/v1/collections/$collection/items?outsideSections=true", token)
+            .json("$.items[*].id") shouldBe emptyList<String>()
+        call(HttpMethod.GET, "/api/v1/collections/$collection/items", token).json("$.items[*].id") shouldBe
+            listOf(second, first)
+        call(HttpMethod.GET, "/api/v1/items/$first?in=section&collectionId=$collection&sectionId=$section", token)
+            .run {
+                shouldMatchContract("/api/v1/items/$first", Request.Method.GET)
+                json("$.collections[0].section.name") shouldBe "Lighting"
+                json("$.count") shouldBe 2
+            }
+
+        // and: rename, delete with "Undo"
+        call(
+            HttpMethod.PUT,
+            "/api/v1/collections/$collection/sections/$section",
+            token,
+            json = """{"name":"Light"}""",
+        ).status shouldBe 200
+        call(HttpMethod.DELETE, "/api/v1/collections/$collection/sections/$section", token).run {
+            status shouldBe 200
+            json("$.imagesMovedBack") shouldBe 2
+        }
+        call(HttpMethod.POST, "/api/v1/collections/$collection/sections/$section/restore", token).run {
+            status shouldBe 200
+            json("$.imageCount") shouldBe 2
+        }
+    }
+
+    @Test
     fun `one member's Android token can neither read nor change another member's content`() {
         // given: Robin's image in a collection, one in the trash, and Mark's own token
         val robinToken = connect(robin, ANDROID_REQUEST).json("$.accessToken") as String

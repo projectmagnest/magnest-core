@@ -1,7 +1,9 @@
 package io.projectmagnest.core.content.application.usecase
 
 import io.projectmagnest.core.content.application.port.ContentCleanupRepository
+import io.projectmagnest.core.content.application.port.DeletedSectionRepository
 import io.projectmagnest.core.content.application.port.UploadRequestRepository
+import io.projectmagnest.core.content.domain.SectionUndo
 import io.projectmagnest.core.storage.api.FileRelease
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -23,6 +25,7 @@ open class PurgeContentUseCase(
     private val cleanup: ContentCleanupRepository,
     private val release: FileRelease,
     private val uploadRequests: UploadRequestRepository,
+    private val deletedSections: DeletedSectionRepository,
     private val clock: Clock,
 ) {
     /** In batches, each its own transaction, so that a large trash never holds long locks. */
@@ -45,6 +48,10 @@ open class PurgeContentUseCase(
     /** Forgets `Idempotency-Key`s of uploads older than 90 days; answers how many (EXT-QUEUE-3). */
     open fun forgetOldUploadKeys(): Int =
         uploadRequests.deleteCreatedBefore(clock.instant().minus(UploadImageUseCase.KEY_RETENTION))
+
+    /** Forgets deleted sections that "Undo" can no longer put back (CORE-SEC-8); answers how many. */
+    @Transactional
+    open fun forgetDeletedSections(): Int = deletedSections.forgetDeletedUntil(SectionUndo.expiredAt(clock.instant()))
 
     /** In the transaction of the account's removal: if this fails, the account stays. */
     @Transactional

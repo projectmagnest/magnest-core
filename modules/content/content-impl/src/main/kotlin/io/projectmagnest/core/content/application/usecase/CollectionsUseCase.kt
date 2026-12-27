@@ -95,19 +95,22 @@ open class CollectionsUseCase(
         return get(owner, id)
     }
 
+    /** CORE-COL-4: every image; with [outsideSections] only those in no section (CORE-SEC-2). */
     @Transactional(readOnly = true)
     open fun items(
         owner: UUID,
         id: UUID,
         request: PageRequest,
+        outsideSections: Boolean = false,
     ): Page<ImageItem> {
         if (!collections.exists(owner, id)) throw CollectionNotFoundException()
-        return listings.collection(id, request)
+        return if (outsideSections) listings.outsideSections(id, request) else listings.collection(id, request)
     }
 
     /**
-     * Adds images; an [CollectionEntry.addedAt] puts one back at its old place ("Undo", CORE-COL-6), but never in the
-     * future. Images already in the collection keep their place.
+     * Adds images; an [CollectionEntry.addedAt] puts one back at its old place and [CollectionEntry.sectionId] into its
+     * old section ("Undo", CORE-COL-6), the time never in the future, a section that is gone ignored. Images already
+     * in the collection keep their place and section.
      */
     @Transactional
     open fun add(
@@ -118,13 +121,20 @@ open class CollectionsUseCase(
         val now = now()
         val chosen = ItemSelection.of(entries.map { it.itemId })
         if (!collections.exists(owner, id)) throw CollectionNotFoundException()
-        val times = entries.associate { it.itemId to minOf(it.addedAt?.truncatedTo(ChronoUnit.MICROS) ?: now, now) }
-        if (!collections.addItems(owner, id, chosen.associateWith { times.getValue(it) })) {
-            throw ItemNotFoundException()
-        }
+        val byItem = entries.associateBy { it.itemId }
+        val resolved =
+            chosen.map { itemId ->
+                val entry = byItem.getValue(itemId)
+                CollectionEntry(
+                    itemId,
+                    minOf(entry.addedAt?.truncatedTo(ChronoUnit.MICROS) ?: now, now),
+                    entry.sectionId,
+                )
+            }
+        if (!collections.addItems(owner, id, resolved)) throw ItemNotFoundException()
     }
 
-    /** CORE-COL-6: answers the images that were in the collection with their times, for "Undo". */
+    /** CORE-COL-6: answers the images that were in the collection with their times and sections, for "Undo". */
     @Transactional
     open fun remove(
         owner: UUID,

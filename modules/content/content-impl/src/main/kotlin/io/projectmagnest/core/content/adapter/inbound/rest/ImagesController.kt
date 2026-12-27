@@ -56,6 +56,7 @@ class ImagesController(
         mode: SaveMode,
         body: InputStreamResource,
         collectionId: UUID?,
+        sectionId: UUID?,
         duplicates: DuplicateHandling?,
         fileName: String?,
         sourceUrl: String?,
@@ -77,6 +78,7 @@ class ImagesController(
                         screenshot = screenshot == true,
                         screenshotApp = screenshotApp,
                         idempotencyKey = idempotencyKey,
+                        sectionId = sectionId,
                     ),
                 )
             }

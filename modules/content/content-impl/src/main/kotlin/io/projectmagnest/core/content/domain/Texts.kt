@@ -48,15 +48,7 @@ value class CollectionName private constructor(
      * This name, or the first numbered one ("Autumn palette 2", "… 3") that is not in [taken] (lower-case names of
      * the user's collections outside the trash), shortened so that the number fits (CORE-COL-7).
      */
-    fun firstFree(taken: Set<String>): CollectionName =
-        generateSequence(1) { it + 1 }
-            .map { if (it == 1) this else numbered(it) }
-            .first { it.value.lowercase() !in taken }
-
-    private fun numbered(number: Int): CollectionName {
-        val suffix = " $number"
-        return CollectionName(value.take(MAX_LENGTH - suffix.length).trimEnd() + suffix)
-    }
+    fun firstFree(taken: Set<String>): CollectionName = CollectionName(firstFreeName(value, taken, MAX_LENGTH))
 
     companion object {
         const val MAX_LENGTH = 100
@@ -69,6 +61,43 @@ value class CollectionName private constructor(
             if (name == null) throw CollectionNameInvalidException()
             if (name.lowercase() in RESERVED) throw CollectionNameReservedException()
             return CollectionName(name)
+        }
+    }
+}
+
+/**
+ * [value], or the first numbered name ("Autumn palette 2", "… 3") that is not in [taken] (lower-case names),
+ * shortened so that the number fits in [maxLength].
+ */
+private fun firstFreeName(
+    value: String,
+    taken: Set<String>,
+    maxLength: Int,
+): String =
+    generateSequence(1) { it + 1 }
+        .map { number ->
+            if (number == 1) {
+                value
+            } else {
+                val suffix = " $number"
+                value.take(maxLength - suffix.length).trimEnd() + suffix
+            }
+        }.first { it.lowercase() !in taken }
+
+/** A section's name (CORE-SEC-4): required, at most 100 characters, unique inside its collection ignoring case. */
+@JvmInline
+value class SectionName private constructor(
+    val value: String,
+) {
+    /** This name, or the first numbered one that is not in [taken] (lower-case names of the collection's sections). */
+    fun firstFree(taken: Set<String>): SectionName = SectionName(firstFreeName(value, taken, MAX_LENGTH))
+
+    companion object {
+        const val MAX_LENGTH = 100
+
+        fun of(value: String): SectionName {
+            val name = optionalText(value, MAX_LENGTH) { SectionNameInvalidException() }
+            return SectionName(name ?: throw SectionNameInvalidException())
         }
     }
 }

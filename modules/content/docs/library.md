@@ -14,6 +14,8 @@ part); the owner or the collection is part of each cursor's filters.
 | Library (CORE-LIB-1) | `GET /api/v1/library/items` | `created_at DESC, id DESC` | `item_library_idx` (partial, outside the trash) |
 | Unsorted (CORE-COL-8) | `GET /api/v1/library/unsorted/items` | the same, only items in no collection outside the trash | the same + `collection_item_item_idx` |
 | A collection (CORE-COL-4) | `GET /api/v1/collections/{id}/items` | `added_at DESC, item_id DESC` | `collection_item_order_idx` |
+| A section, "Not in a section" (CORE-SEC-3, 2) | `GET …/sections/{sectionId}/items`, `…/items?outsideSections=true` | the same | `collection_item_section_idx` |
+| Sections (CORE-SEC-1) | `GET /api/v1/collections/{id}/sections` | `sort_at DESC, id DESC` ([sections](sections.md#order-of-the-sections-decision-q1-a-2026-12-27)) | `section_list_idx` |
 | Collections (CORE-COL-1) | `GET /api/v1/collections` | `sort_at DESC, id DESC` | `collection_list_idx` |
 
 Counts are their own small calls: `GET /api/v1/library/counts` (`images`, `unsorted`), `imageCount` per collection.
@@ -32,8 +34,9 @@ Unsorted is not a row: the web app shows it first, with the counts.
 - Adding (`POST …/items {items: [{itemId, addedAt?}]}`, CORE-LIB-4, CORE-ITEM-4): 1 to 500 of the user's images
   outside the trash, else `content.item-not-found` and nothing is added. Images already in it keep their place
   (`ON CONFLICT DO NOTHING`). Never touches other collections.
-- Removing (`POST …/items/removal {itemIds}`, CORE-COL-6) answers the removed images with their `addedAt`; the web
-  app's "Undo" sends them back with `addedAt`, so they return to their place. Times in the future become now.
+- Removing (`POST …/items/removal {itemIds}`, CORE-COL-6) answers the removed images with their `addedAt` and
+  `sectionId`; the web app's "Undo" sends them back with both, so they return to their place and section (none if
+  the section is gone). Times in the future become now. Removing also takes the image out of its section there.
 - Trash (`DELETE /api/v1/collections/{id}`, CORE-COL-7): see [trash](trash.md). Its images stay; those in no other
   collection appear in Unsorted at once, because Unsorted ignores collections in the trash.
 
@@ -41,8 +44,10 @@ Unsorted is not a row: the web app shows it first, with the counts.
 
 - `GET /api/v1/items/{id}` (CORE-ITEM-1, 5): the image, description, file size, uploaded file name, source URL,
   whether it was saved as a screenshot (`screenshot`, by the extension or a phone) and the app it was taken in
-  (`screenshotApp`, MOB-IMG-4; the web app shows a "Screenshot" or "Screenshot from Instagram" tag next to the format) and the collections outside the trash that hold it, by name.
-- Neighbours (CORE-ITEM-2): with `in=library|unsorted|collection` (+ `collectionId`), `previousId` (the next newer
+  (`screenshotApp`, MOB-IMG-4; the web app shows a "Screenshot" or "Screenshot from Instagram" tag next to the format) and the collections outside the trash that hold it, by name, each with the image's section there
+  (CORE-SEC-6).
+- Neighbours (CORE-ITEM-2): with `in=library|unsorted|collection|section|outside-sections` (+ `collectionId`,
+  `sectionId`), `previousId` (the next newer
   one) and `nextId` (the next older one) in exactly the grid's order, by a row comparison on the same keys, and
   `position` (from 1) and `count` of that grid for "12 of 48" (MOB-LIB-7; one more query counting the newer images
   and the grid's size on the same keys). An item that is not in that grid has none of them.

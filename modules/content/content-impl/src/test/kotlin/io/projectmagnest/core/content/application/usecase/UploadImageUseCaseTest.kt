@@ -56,6 +56,7 @@ class UploadImageUseCaseTest {
             files,
             items,
             collections,
+            mockk(relaxed = true),
             requests,
             { settings },
             Clock.fixed(now, ZoneOffset.UTC),

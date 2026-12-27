@@ -29,7 +29,7 @@ paths:
 
         Error codes: `storage.image-unsupported`, `storage.image-heic` (save it as JPEG first),
         `storage.image-too-large`, `storage.image-too-many-pixels`, `storage.image-unreadable` (422),
-        `storage.disk-full` (409, CORE-IMG-12), `content.collection-not-found` (404), `content.file-name-invalid`
+        `storage.disk-full` (409, CORE-IMG-12), `content.collection-not-found`, `content.section-not-found` (404), `content.file-name-invalid`
         (400: longer than 255 characters), `content.source-url-invalid` (400), `content.idempotency-key-invalid`
         (400), `content.upload-in-progress` (409, with `Retry-After`: the same `Idempotency-Key` is still being
         saved by another request).
@@ -52,6 +52,15 @@ paths:
           in: query
           required: false
           description: The user's collection to put the image into; left out for Unsorted.
+          schema:
+            type: string
+            format: uuid
+        - name: sectionId
+          in: query
+          required: false
+          description: |
+            A section of `collectionId` to put the image into (CORE-SEC-9); left out for no section. A section that
+            is not one of that collection: `content.section-not-found` (404). Since API 1.5.0.
           schema:
             type: string
             format: uuid
@@ -395,13 +404,20 @@ paths:
       tags: [collections]
       summary: Images of a collection, newest addition first
       description: |
-        CORE-COL-4: sorted by the date the image was added to the collection, newest first, then by `id`. Loaded in
-        parts. Error codes: `content.collection-not-found` (404), `paging.limit-invalid`, `paging.cursor-invalid`
-        (400).
+        CORE-COL-4: sorted by the date the image was added to the collection, newest first, then by `id`. Every
+        image of the collection, also those in a section; with `outsideSections=true` only those in no section
+        (CORE-SEC-2, since API 1.5.0). Loaded in parts. Error codes: `content.collection-not-found` (404),
+        `paging.limit-invalid`, `paging.cursor-invalid` (400).
 
         Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
+        - name: outsideSections
+          in: query
+          required: false
+          description: Only the images in no section ("Not in a section", CORE-SEC-2). Since API 1.5.0.
+          schema:
+            type: boolean
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
       responses:
@@ -467,6 +483,212 @@ paths:
                 $ref: '#/components/schemas/CollectionRemovals'
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/sections:
+    get:
+      operationId: listSections
+      tags: [sections]
+      summary: The sections of a collection, as cards
+      description: |
+        CORE-SEC-1. Each section with its name, its number of images and its newest image (images in the trash do
+        not count). Sorted by the newest of its creation and of the times its images were added to the collection,
+        newest first, then by `id`. Moving images between sections never reorders the collections list. Loaded in
+        parts. Error codes: `content.collection-not-found` (404), `paging.limit-invalid`, `paging.cursor-invalid`
+        (400). Since API 1.5.0.
+
+        Apps: token permission `library:read` (CORE-AUTH-13), or `collections:read` (CORE-AUTH-7, the "Section"
+        choice of the save popup, CORE-SEC-9).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionPage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    post:
+      operationId: createSection
+      tags: [sections]
+      summary: Add a section to a collection
+      description: |
+        CORE-SEC-4: a new, empty section. The name is required, at most 100 characters, spaces around it are
+        removed, and the collection cannot have two sections with the same name, ignoring upper and lower case.
+        Error codes: `content.section-name-invalid` (422), `content.section-name-taken` (409),
+        `content.collection-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionDetails'
+      responses:
+        '201':
+          description: The new section.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Section'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/sections/{sectionId}:
+    get:
+      operationId: getSection
+      tags: [sections]
+      summary: One section, for its page
+      description: |
+        CORE-SEC-3. Error codes: `content.collection-not-found`, `content.section-not-found` (404: not a section of
+        this collection). Since API 1.5.0.
+
+        Apps: token permission `library:read` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+      responses:
+        '200':
+          description: The section.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Section'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    put:
+      operationId: renameSection
+      tags: [sections]
+      summary: Rename a section
+      description: |
+        CORE-SEC-7. The rules of `createSection` apply; changing only upper and lower case is possible. Error codes:
+        those of `createSection` and `content.section-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionDetails'
+      responses:
+        '200':
+          description: The renamed section.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Section'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    delete:
+      operationId: deleteSection
+      tags: [sections]
+      summary: Delete a section; its images stay in the collection
+      description: |
+        CORE-SEC-8. At once and not into the trash: its images stay in the collection, in no section. For one hour,
+        `restoreSection` puts it back ("Undo"). Error codes: `content.collection-not-found`,
+        `content.section-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionDeletion'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/sections/{sectionId}/restore:
+    post:
+      operationId: restoreSection
+      tags: [sections]
+      summary: Put a deleted section back ("Undo")
+      description: |
+        CORE-SEC-8: up to one hour after `deleteSection`, the section comes back with the same id, and its images
+        that are still in the collection and in no section go back into it. Images moved to another section in the
+        meantime stay there. If the collection has meanwhile got a section with the same name, it gets the first
+        free number, such as "Lighting 2". Error codes: `content.collection-not-found`, `content.section-not-found`
+        (404: never deleted, or more than an hour ago). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+      responses:
+        '200':
+          description: The section as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Section'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/sections/{sectionId}/items:
+    get:
+      operationId: listSectionItems
+      tags: [sections]
+      summary: Images of a section, newest addition first
+      description: |
+        CORE-SEC-3: sorted by the date the image was added to the collection, newest first, then by `id`. Loaded in
+        parts. Error codes: `content.collection-not-found`, `content.section-not-found` (404),
+        `paging.limit-invalid`, `paging.cursor-invalid` (400). Since API 1.5.0.
+
+        Apps: token permission `library:read` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GridImagePage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/item-sections:
+    post:
+      operationId: moveToSections
+      tags: [sections]
+      summary: Move images into a section, to another one or out of it
+      description: |
+        CORE-SEC-5, 6. Each image gets the section named with it, or no section when `sectionId` is left out; it
+        stays in the collection either way. Images that are not in the collection are skipped. Answers the section
+        each moved image was in before, so that "Undo" sends that back. At most 500 images at once. It never
+        reorders the collections list. Error codes: `content.collection-not-found`, `content.section-not-found`
+        (404: a section that is not one of this collection), `content.too-many-items` (422). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionPlacements'
+      responses:
+        '200':
+          description: Where the moved images were before.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionPlacements'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/items/{itemId}:
     get:
       operationId: getItem
@@ -476,9 +698,10 @@ paths:
         The image with its details and collections (CORE-ITEM-1, 4, 5). With `in`, also the previous and the next
         image in that grid's order (CORE-ITEM-2): `library`, `unsorted`, or `collection` together with
         `collectionId`, and (since API 1.4.0) its `position` in that grid and the grid's `count`, for "12 of 48"
-        (MOB-LIB-7). An image that does not exist, is in the trash or belongs to someone else is answered the
+        (MOB-LIB-7). Since API 1.5.0 also `section` with `collectionId` and `sectionId` (CORE-SEC-3), and
+        `outside-sections` with `collectionId`: the images of that collection in no section (CORE-SEC-2). An image that does not exist, is in the trash or belongs to someone else is answered the
         same way: `content.item-not-found` (404). `content.collection-not-found` (404) for an unknown
-        `collectionId`.
+        `collectionId`, `content.section-not-found` (404) for an unknown `sectionId`.
 
         Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
@@ -492,7 +715,14 @@ paths:
         - name: collectionId
           in: query
           required: false
-          description: The collection, when `in=collection`.
+          description: The collection, when `in` is `collection`, `section` or `outside-sections`.
+          schema:
+            type: string
+            format: uuid
+        - name: sectionId
+          in: query
+          required: false
+          description: The section of `collectionId`, when `in=section`. Since API 1.5.0.
           schema:
             type: string
             format: uuid
@@ -1036,6 +1266,13 @@ components:
       schema:
         type: string
         format: uuid
+    SectionIdPath:
+      name: sectionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     RunIdPath:
       name: runId
       in: path
@@ -1253,7 +1490,7 @@ components:
     GridContext:
       type: string
       description: The grid an item was opened from.
-      enum: [library, unsorted, collection]
+      enum: [library, unsorted, collection, section, outside-sections]
     ImageUploadResult:
       type: object
       description: Exactly one of `item` (saved, 201) and `duplicateOf` (not saved, 200).
@@ -1349,7 +1586,7 @@ components:
           $ref: '../common/paging.yaml#/components/schemas/NextCursor'
     Collection:
       type: object
-      required: [id, name, imageCount, newestImages, createdAt]
+      required: [id, name, imageCount, newestImages, createdAt, sectionCount, imagesOutsideSections]
       properties:
         id:
           type: string
@@ -1371,6 +1608,14 @@ components:
         createdAt:
           type: string
           format: date-time
+        sectionCount:
+          type: integer
+          format: int64
+          description: How many sections the collection has (CORE-SEC-1). Since API 1.5.0.
+        imagesOutsideSections:
+          type: integer
+          format: int64
+          description: Of `imageCount`, the images in no section ("Not in a section", CORE-SEC-2). Since API 1.5.0.
     CollectionDetails:
       type: object
       required: [name]
@@ -1403,13 +1648,20 @@ components:
           format: date-time
           nullable: true
           description: 'Only for "Undo": the time it had been added before (from `removeFromCollection`).'
+        sectionId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Only for "Undo": the section of this collection it was in (from `removeFromCollection`). If that section
+            is gone, the image is put back in no section. Since API 1.5.0.
     CollectionRemovals:
       type: object
       required: [items]
       properties:
         items:
           type: array
-          description: The images that were in the collection, with the time each had been added.
+          description: The images that were in the collection, with the time each had been added and its section.
           items:
             $ref: '#/components/schemas/CollectionAddition'
     ItemIds:
@@ -1497,6 +1749,8 @@ components:
           format: uuid
         name:
           type: string
+        section:
+          $ref: '#/components/schemas/SectionRef'
     CollectionName:
       type: object
       required: [id, name]
@@ -1619,3 +1873,82 @@ components:
           description: The collections it was in and returns to when restored (those outside the trash), by name.
           items:
             $ref: '#/components/schemas/CollectionRef'
+    SectionRef:
+      type: object
+      description: The section an image is in inside one collection (CORE-SEC-6); left out for no section. Since API 1.5.0.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SectionPage:
+      type: object
+      description: A part of the list of a collection's sections.
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Section'
+        nextCursor:
+          $ref: '../common/paging.yaml#/components/schemas/NextCursor'
+    Section:
+      type: object
+      description: A section of a collection (CORE-SEC-1). Since API 1.5.0.
+      required: [id, collectionId, name, imageCount, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        collectionId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        imageCount:
+          type: integer
+          format: int64
+          description: Images in the section, not counting those in the trash.
+        newestImage:
+          $ref: '#/components/schemas/GridImage'
+        createdAt:
+          type: string
+          format: date-time
+    SectionDetails:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 1 to 100 characters after removing spaces around it.
+    SectionDeletion:
+      type: object
+      required: [imagesMovedBack]
+      properties:
+        imagesMovedBack:
+          type: integer
+          format: int64
+          description: How many images (outside the trash) are now in no section, for the message (CORE-SEC-8).
+    SectionPlacements:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: 1 to 500 images, each with its section.
+          items:
+            $ref: '#/components/schemas/SectionPlacement'
+    SectionPlacement:
+      type: object
+      required: [itemId]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        sectionId:
+          type: string
+          format: uuid
+          nullable: true
+          description: A section of the collection; left out for no section.

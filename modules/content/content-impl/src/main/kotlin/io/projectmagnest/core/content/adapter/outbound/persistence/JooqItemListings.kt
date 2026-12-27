@@ -41,6 +41,10 @@ class JooqItemListings(
             SortKey.uuid("id", COLLECTION_ITEM.ITEM_ID).desc(),
         )
 
+    /** A section's grid and "Not in a section": index `collection_item_section_idx`. */
+    private val sectionList = KeysetListing("section-items", *newestAdditionFirst())
+    private val outsideSectionsList = KeysetListing("outside-sections", *newestAdditionFirst())
+
     override fun library(
         owner: UUID,
         request: PageRequest,
@@ -75,6 +79,31 @@ class JooqItemListings(
                     .where(inCollection(collectionId))
             }.map { it.toImage(withAddedAt = true) }
 
+    override fun section(
+        collectionId: UUID,
+        sectionId: UUID,
+        request: PageRequest,
+    ): Page<ImageItem> =
+        sectionList
+            .fetch(request, sectionFilters(collectionId, sectionId)) { keyColumns ->
+                dsl
+                    .select(IMAGE_FIELDS + COLLECTION_ITEM.ADDED_AT + keyColumns)
+                    .from(COLLECTION_IMAGES)
+                    .where(inSection(collectionId, sectionId))
+            }.map { it.toImage(withAddedAt = true) }
+
+    override fun outsideSections(
+        collectionId: UUID,
+        request: PageRequest,
+    ): Page<ImageItem> =
+        outsideSectionsList
+            .fetch(request, mapOf("collection" to collectionId.toString())) { keyColumns ->
+                dsl
+                    .select(IMAGE_FIELDS + COLLECTION_ITEM.ADDED_AT + keyColumns)
+                    .from(COLLECTION_IMAGES)
+                    .where(outsideSectionsOf(collectionId))
+            }.map { it.toImage(withAddedAt = true) }
+
     override fun counts(owner: UUID): LibraryCounts =
         dsl
             .select(count(), count().filterWhere(inNoCollection()))
@@ -101,30 +130,34 @@ class JooqItemListings(
             }
 
             is Grid.InCollection -> {
-                aroundInCollection(grid.collectionId, item.id)
+                aroundInCollection(grid.collectionId, inCollection(grid.collectionId), item.id)
+            }
+
+            is Grid.InSection -> {
+                aroundInCollection(grid.collectionId, inSection(grid.collectionId, grid.sectionId), item.id)
+            }
+
+            is Grid.OutsideSections -> {
+                aroundInCollection(grid.collectionId, outsideSectionsOf(grid.collectionId), item.id)
             }
         }
 
+    /** Around [itemId] among the rows of [collectionId] that meet [grid]; none if the item is not one of them. */
     private fun aroundInCollection(
         collectionId: UUID,
+        grid: Condition,
         itemId: UUID,
     ): Neighbours {
         val addedAt =
             dsl
                 .select(COLLECTION_ITEM.ADDED_AT)
-                .from(COLLECTION_ITEM)
-                .where(COLLECTION_ITEM.COLLECTION_ID.eq(collectionId))
+                .from(COLLECTION_IMAGES)
+                .where(grid)
+                .and(COLLECTION_ITEM.COLLECTION_ID.eq(collectionId))
                 .and(COLLECTION_ITEM.ITEM_ID.eq(itemId))
                 .fetchOne(COLLECTION_ITEM.ADDED_AT)
         return addedAt?.let {
-            around(
-                COLLECTION_IMAGES,
-                inCollection(collectionId),
-                COLLECTION_ITEM.ADDED_AT,
-                COLLECTION_ITEM.ITEM_ID,
-                it,
-                itemId,
-            )
+            around(COLLECTION_IMAGES, grid, COLLECTION_ITEM.ADDED_AT, COLLECTION_ITEM.ITEM_ID, it, itemId)
         } ?: Neighbours.NONE
     }
 
@@ -177,16 +210,17 @@ class JooqItemListings(
                 .and(inNoCollection()),
         )
 
-    private fun live(owner: UUID): Condition = ITEM.OWNER_ID.eq(owner).and(ITEM.DELETED_AT.isNull)
-
-    private fun inCollection(collectionId: UUID): Condition =
-        COLLECTION_ITEM.COLLECTION_ID.eq(collectionId).and(ITEM.DELETED_AT.isNull)
-
     private companion object {
         fun newestFirst() =
             arrayOf(
                 SortKey.timestamp("saved-at", ITEM.CREATED_AT).desc(),
                 SortKey.uuid("id", ITEM.ID).desc(),
+            )
+
+        fun newestAdditionFirst() =
+            arrayOf(
+                SortKey.timestamp("added-at", COLLECTION_ITEM.ADDED_AT).desc(),
+                SortKey.uuid("id", COLLECTION_ITEM.ITEM_ID).desc(),
             )
 
         /** No collection outside the trash holds the item (CORE-COL-7, 8). */
@@ -201,3 +235,21 @@ class JooqItemListings(
             )
     }
 }
+
+private fun sectionFilters(
+    collectionId: UUID,
+    sectionId: UUID,
+) = mapOf("collection" to collectionId.toString(), "section" to sectionId.toString())
+
+private fun live(owner: UUID): Condition = ITEM.OWNER_ID.eq(owner).and(ITEM.DELETED_AT.isNull)
+
+private fun inCollection(collectionId: UUID): Condition =
+    COLLECTION_ITEM.COLLECTION_ID.eq(collectionId).and(ITEM.DELETED_AT.isNull)
+
+private fun inSection(
+    collectionId: UUID,
+    sectionId: UUID,
+): Condition = inCollection(collectionId).and(COLLECTION_ITEM.SECTION_ID.eq(sectionId))
+
+private fun outsideSectionsOf(collectionId: UUID): Condition =
+    inCollection(collectionId).and(COLLECTION_ITEM.SECTION_ID.isNull)

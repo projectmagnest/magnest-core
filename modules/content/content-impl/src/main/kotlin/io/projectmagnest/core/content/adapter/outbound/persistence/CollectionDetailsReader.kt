@@ -4,6 +4,7 @@ import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.r
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION_ITEM
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.ITEM
+import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.SECTION
 import io.projectmagnest.core.content.domain.Collection
 import io.projectmagnest.core.content.domain.ImageItem
 import org.jooq.DSLContext
@@ -11,7 +12,10 @@ import org.jooq.impl.DSL.count
 import org.jooq.impl.DSL.lateral
 import java.util.UUID
 
-/** Completes collection rows with their image counts and newest images, one query each for a whole page. */
+/**
+ * Completes collection rows with their image counts, section counts and newest images, one query each for a whole
+ * page.
+ */
 internal class CollectionDetailsReader(
     private val dsl: DSLContext,
 ) {
@@ -21,13 +25,20 @@ internal class CollectionDetailsReader(
         val ids = rows.map { it.id }
         val counts =
             dsl
-                .select(COLLECTION_ITEM.COLLECTION_ID, count())
+                .select(COLLECTION_ITEM.COLLECTION_ID, count(), count().filterWhere(COLLECTION_ITEM.SECTION_ID.isNull))
                 .from(COLLECTION_ITEM)
                 .join(ITEM)
                 .on(ITEM.ID.eq(COLLECTION_ITEM.ITEM_ID))
                 .where(COLLECTION_ITEM.COLLECTION_ID.`in`(ids))
                 .and(ITEM.DELETED_AT.isNull)
                 .groupBy(COLLECTION_ITEM.COLLECTION_ID)
+                .fetchMap({ it.value1()!! }, { it.value2().toLong() to it.value3().toLong() })
+        val sectionCounts =
+            dsl
+                .select(SECTION.COLLECTION_ID, count())
+                .from(SECTION)
+                .where(SECTION.COLLECTION_ID.`in`(ids))
+                .groupBy(SECTION.COLLECTION_ID)
                 .fetchMap({ it.value1()!! }, { it.value2().toLong() })
         val newest = newestImages(ids)
         return rows.map { row ->
@@ -36,8 +47,10 @@ internal class CollectionDetailsReader(
                 name = row.name,
                 description = row.description,
                 createdAt = row.createdAt.toInstant(),
-                imageCount = counts[row.id] ?: 0,
+                imageCount = counts[row.id]?.first ?: 0,
                 newestImages = newest[row.id].orEmpty(),
+                sectionCount = sectionCounts[row.id] ?: 0,
+                imagesOutsideSections = counts[row.id]?.second ?: 0,
             )
         }
     }
