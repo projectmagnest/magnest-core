@@ -58,13 +58,13 @@ export default defineConfig({
     // Library, collections, the item view and the trash; every test signs in a new member of its own.
     {
       name: 'library-desktop',
-      testMatch: /(library|trash|sections|hidden)\.spec\.ts/,
+      testMatch: /(library|trash|sections|hidden|content-flow)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['first-start'],
     },
     {
       name: 'library-phone',
-      testMatch: /(library|trash|sections|hidden)\.spec\.ts/,
+      testMatch: /(library|trash|sections|hidden|content-flow)\.spec\.ts/,
       use: { ...devices['Pixel 7'] },
       dependencies: ['first-start'],
     },
