@@ -15,4 +15,6 @@ dependencies {
 dependencies {
     "componentTestImplementation"(project(":modules:storage:storage-api"))
     "componentTestImplementation"(project(":modules:users:users-api"))
+    // UpdateFromAlpha3ComponentTest runs the newer migrations after filling a database of the older release.
+    "componentTestImplementation"(libs.flyway.core)
 }
