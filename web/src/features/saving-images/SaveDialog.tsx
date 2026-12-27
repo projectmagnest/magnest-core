@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   collectionNameError,
+  HiddenTag,
   NAME_MAX,
   useCollection,
   useCollections,
@@ -16,7 +17,8 @@ import type { CheckedFile, Rejection } from './fileChecks';
 import type { Destination } from './uploads';
 import styles from './Saving.module.css';
 
-type Choice = { kind: 'unsorted' } | { kind: 'collection'; id: string; name: string } | { kind: 'new' };
+type Choice =
+  { kind: 'unsorted' } | { kind: 'collection'; id: string; name: string; hidden?: boolean } | { kind: 'new' };
 
 interface SaveDialogProps {
   files: CheckedFile[];
@@ -59,7 +61,7 @@ export function SaveDialog({ files, target, viewedId, onCancel, onSave }: SaveDi
   const choice: Choice =
     chosen ??
     (target.collectionId && currentName !== undefined
-      ? { kind: 'collection', id: target.collectionId, name: currentName }
+      ? { kind: 'collection', id: target.collectionId, name: currentName, hidden: current.data?.hidden ?? false }
       : { kind: 'unsorted' });
 
   const sectionId =
@@ -76,7 +78,12 @@ export function SaveDialog({ files, target, viewedId, onCancel, onSave }: SaveDi
     if (accepted.length === 0) return;
     let destination: Destination = {};
     if (choice.kind === 'collection') {
-      destination = { collectionId: choice.id, name: choice.name, ...(sectionId ? { sectionId } : {}) };
+      destination = {
+        collectionId: choice.id,
+        name: choice.name,
+        ...(choice.hidden ? { hidden: true } : {}),
+        ...(sectionId ? { sectionId } : {}),
+      };
     }
     if (choice.kind === 'new') {
       if (!newName.trim()) {
@@ -114,6 +121,7 @@ export function SaveDialog({ files, target, viewedId, onCancel, onSave }: SaveDi
           target={target}
           here={target.collectionId !== undefined && target.collectionId === viewedId}
           current={currentName}
+          currentHidden={current.data?.hidden ?? false}
           choice={choice}
           onChoose={(next) => {
             setChosen(next);
@@ -220,6 +228,7 @@ interface CollectionListProps {
   target: SaveTarget;
   here: boolean;
   current: string | undefined;
+  currentHidden: boolean;
   choice: Choice;
   onChoose: (choice: Choice) => void;
   newName: string;
@@ -232,6 +241,7 @@ function CollectionList({
   target,
   here,
   current,
+  currentHidden,
   choice,
   onChoose,
   newName,
@@ -257,9 +267,10 @@ function CollectionList({
         <Row
           label={current}
           {...(here ? { note: t('saving.youAreHere') } : {})}
+          hidden={currentHidden}
           checked={chosenId === target.collectionId}
           onCheck={() => {
-            onChoose({ kind: 'collection', id: target.collectionId ?? '', name: current });
+            onChoose({ kind: 'collection', id: target.collectionId ?? '', name: current, hidden: currentHidden });
           }}
         />
       )}
@@ -267,9 +278,10 @@ function CollectionList({
         <Row
           key={collection.id}
           label={collection.name}
+          hidden={collection.hidden}
           checked={chosenId === collection.id}
           onCheck={() => {
-            onChoose({ kind: 'collection', id: collection.id, name: collection.name });
+            onChoose({ kind: 'collection', id: collection.id, name: collection.name, hidden: collection.hidden });
           }}
         />
       ))}
@@ -372,11 +384,14 @@ function SectionChoice({
 function Row({
   label,
   note,
+  hidden = false,
   checked,
   onCheck,
 }: {
   label: string;
   note?: string;
+  /** A collection hidden from the library: the crossed-out eye and "Hidden" (CORE-HID-5). */
+  hidden?: boolean;
   checked: boolean;
   onCheck: () => void;
 }) {
@@ -385,6 +400,7 @@ function Row({
       <input type="radio" name="collection" checked={checked} onChange={onCheck} />
       <span className={styles['rowName']}>{label}</span>
       {note && <span className={styles['rowNote']}>{note}</span>}
+      {hidden && <HiddenTag />}
     </label>
   );
 }

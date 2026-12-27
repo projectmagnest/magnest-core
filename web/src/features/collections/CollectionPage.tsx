@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import {
   AddImagesButton,
   COLLECTIONS_PATH,
+  EyeOffIcon,
+  HiddenTag,
   ImageGrid,
   useCollection,
-  useTrashCollection,
-  useUndo,
   type Collection,
 } from '@/features/library';
 import { ApiError } from '@/shared/api';
-import { Alert, AppPage, BackLink, Menu, MoreIcon, useToast } from '@/shared/ui';
+import { Alert, AppPage, BackLink, Button, Menu, MoreIcon } from '@/shared/ui';
 import { EditCollectionDialog } from './CollectionDialogs';
+import { HiddenTrashDialog } from './HiddenTrashDialog';
+import { useCollectionHiding } from './useCollectionHiding';
+import { useCollectionTrash } from './useCollectionTrash';
 import { SectionCards } from './SectionCards';
 import { NewSectionDialog } from './SectionDialogs';
 import styles from './Collections.module.css';
@@ -46,44 +49,20 @@ export function CollectionPage() {
 
 function CollectionView({ collection, back }: { collection: Collection; back: React.ReactNode }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const toast = useToast();
-  const trash = useTrashCollection();
-  const undo = useUndo();
+  const trash = useCollectionTrash();
+  const toggleHidden = useCollectionHiding();
   const [editing, setEditing] = useState(false);
+  const [askingTrash, setAskingTrash] = useState(false);
   const [creatingSection, setCreatingSection] = useState(false);
   const hasSections = collection.sectionCount > 0;
   const newSection = () => {
     setCreatingSection(true);
   };
 
+  // A hidden collection asks first: its images may appear in the library (CORE-HID-6); others go at once.
   function moveToTrash() {
-    trash.mutate(collection.id, {
-      onSuccess: () => {
-        void navigate(COLLECTIONS_PATH);
-        toast({
-          text: t('collection.trashed', { name: collection.name }),
-          action: {
-            label: t('contentToasts.undo'),
-            onAction: () => {
-              undo.restoreCollection(collection.id).then(
-                (restored) => {
-                  if (restored.name !== collection.name) {
-                    toast({ text: t('collection.restoredAs', { name: restored.name }) });
-                  }
-                },
-                () => {
-                  toast({ text: t('contentToasts.failed') });
-                },
-              );
-            },
-          },
-        });
-      },
-      onError: () => {
-        toast({ text: t('contentToasts.failed') });
-      },
-    });
+    if (collection.hidden) setAskingTrash(true);
+    else trash.moveToTrash(collection);
   }
 
   return (
@@ -91,6 +70,7 @@ function CollectionView({ collection, back }: { collection: Collection; back: Re
       full
       back={back}
       title={collection.name}
+      titleExtra={collection.hidden && <HiddenTag />}
       description={
         <>
           <p>
@@ -119,12 +99,33 @@ function CollectionView({ collection, back }: { collection: Collection; back: Re
                 },
               },
               { label: t('collection.newSection'), onSelect: newSection },
+              {
+                label: collection.hidden ? t('hidden.show') : t('hidden.hide'),
+                onSelect: () => {
+                  toggleHidden(collection);
+                },
+              },
               { label: t('collection.trash'), tone: 'danger', onSelect: moveToTrash },
             ]}
           />
         </>
       }
     >
+      {collection.hidden && (
+        <p className={styles['hiddenNotice']}>
+          <EyeOffIcon size={18} />
+          <span>{t('hidden.notice')}</span>
+          <Button
+            variant="quiet"
+            size="small"
+            onClick={() => {
+              toggleHidden(collection);
+            }}
+          >
+            {t('hidden.show')}
+          </Button>
+        </p>
+      )}
       {hasSections ? (
         <>
           <SectionCards collection={collection} onNewSection={newSection} />
@@ -157,6 +158,18 @@ function CollectionView({ collection, back }: { collection: Collection; back: Re
           collection={collection}
           onClose={() => {
             setCreatingSection(false);
+          }}
+        />
+      )}
+      {askingTrash && (
+        <HiddenTrashDialog
+          collection={collection}
+          pending={trash.pending}
+          onClose={() => {
+            setAskingTrash(false);
+          }}
+          onConfirm={(choice) => {
+            trash.moveToTrash(collection, choice);
           }}
         />
       )}

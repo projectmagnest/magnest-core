@@ -7,6 +7,8 @@ export interface Destination {
   collectionId?: string;
   name?: string;
   sectionId?: string;
+  /** The collection is hidden from the library: the message after saving says so (CORE-HID-5). */
+  hidden?: boolean;
 }
 
 export type UploadStatus = 'waiting' | 'uploading' | 'saved' | 'duplicate' | 'failed';
@@ -23,7 +25,7 @@ export interface Upload {
   /** Bytes sent so far. */
   sent: number;
   /** The image already in the library (status `duplicate`). */
-  duplicateOf?: { itemId: string; savedAt: string } | undefined;
+  duplicateOf?: { itemId: string; savedAt: string; collectionId?: string | null | undefined } | undefined;
   /** Why it failed (status `failed`): the server's code or HTTP status, and whether trying again may help. */
   failure?: { code?: string | undefined; status: number; canRetry: boolean } | undefined;
 }

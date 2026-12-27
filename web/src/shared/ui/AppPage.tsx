@@ -3,6 +3,8 @@ import styles from './AppPage.module.css';
 
 interface AppPageProps {
   title: string;
+  /** Shown in the title after it, such as the "Hidden" label of a collection. */
+  titleExtra?: ReactNode;
   description?: ReactNode;
   /** Buttons on the right of the title, e.g. "Create invitation" (wraps below it on small screens). */
   actions?: ReactNode;
@@ -16,7 +18,16 @@ interface AppPageProps {
 }
 
 /** A page inside the app shell (next to the side menu): title, optional description and actions, content. */
-export function AppPage({ title, description, actions, wide = false, full = false, back, children }: AppPageProps) {
+export function AppPage({
+  title,
+  titleExtra,
+  description,
+  actions,
+  wide = false,
+  full = false,
+  back,
+  children,
+}: AppPageProps) {
   return (
     <div
       className={[styles['page'], wide ? styles['wide'] : undefined, full ? styles['full'] : undefined]
@@ -26,7 +37,10 @@ export function AppPage({ title, description, actions, wide = false, full = fals
       <header className={styles['header']}>
         <div className={styles['titles']}>
           {back}
-          <h1>{title}</h1>
+          <h1>
+            {title}
+            {titleExtra && <> {titleExtra}</>}
+          </h1>
           {description && <div className={styles['description']}>{description}</div>}
         </div>
         {actions && <div className={styles['actions']}>{actions}</div>}

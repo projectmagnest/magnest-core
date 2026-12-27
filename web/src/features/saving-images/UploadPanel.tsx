@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { itemPath, LIBRARY } from '@/features/library';
+import { collectionPath, itemPath, LIBRARY } from '@/features/library';
 import { useFormatBytes, useFormatDate } from '@/shared/lib';
 import { Button, CheckCircleIcon, ChevronIcon, CloseIcon, CrossCircleIcon, FileImageIcon } from '@/shared/ui';
 import { useImageLimits } from './api';
@@ -49,6 +49,10 @@ function Panel({ manager, uploads }: UploadPanelProps) {
   }, [allSaved, hovered, manager]);
 
   const target = destinationName(uploads, t('uploads.unsorted'));
+  // Saved only into a hidden collection: the images are not in the library, the message says so (CORE-HID-5).
+  const hiddenTarget = target === undefined ? undefined : uploads.find((upload) => upload.destination.hidden);
+  const savedTo = (name: string) =>
+    hiddenTarget ? t('uploads.savedHidden', { target: name }) : t('uploads.savedTo', { target: name });
   const totalBytes = uploads.reduce((sum, upload) => sum + upload.file.size, 0);
   const sentBytes = uploads.reduce(
     (sum, upload) =>
@@ -66,7 +70,7 @@ function Panel({ manager, uploads }: UploadPanelProps) {
         : t('uploads.progressTo', { saved: saved.length, total: uploads.length, target });
   } else if (failed.length > 0) {
     title = t('uploads.failedTitle', { saved: saved.length, failed: failed.length });
-    subtitle = target === undefined ? '' : t('uploads.savedTo', { target });
+    subtitle = target === undefined ? '' : savedTo(target);
   } else if (duplicates.length > 0) {
     title = t('uploads.duplicatesTitle', { count: duplicates.length });
     if (duplicates.length === 1 && saved.length === 0) subtitle = t('uploads.duplicatesOne');
@@ -74,7 +78,7 @@ function Panel({ manager, uploads }: UploadPanelProps) {
     else subtitle = t('uploads.duplicatesSavedTo', { count: saved.length, target: target ?? t('uploads.unsorted') });
   } else {
     title = t('uploads.doneTitle', { count: saved.length });
-    subtitle = target === undefined ? '' : t('uploads.savedTo', { target });
+    subtitle = target === undefined ? '' : savedTo(target);
   }
 
   // While files go out all of them are listed; afterwards only those that need the user.
@@ -97,6 +101,11 @@ function Panel({ manager, uploads }: UploadPanelProps) {
             {title}
           </h2>
           {subtitle && <p className={styles['panelSubtitle']}>{subtitle}</p>}
+          {!busy && saved.length > 0 && hiddenTarget?.destination.collectionId && (
+            <Link className={styles['panelLink']} to={collectionPath(hiddenTarget.destination.collectionId)}>
+              {t('uploads.openCollection', { target: hiddenTarget.destination.name ?? '' })}
+            </Link>
+          )}
         </div>
         {busy ? (
           <button
@@ -233,7 +242,13 @@ function UploadRow({ upload, manager }: { upload: Upload; manager: UploadManager
       end = upload.duplicateOf && (
         <Link
           className={styles['rowLink']}
-          to={itemPath(upload.duplicateOf.itemId, LIBRARY)}
+          to={itemPath(
+            upload.duplicateOf.itemId,
+            // A hidden image is not in the library: open it inside its hidden collection (CORE-HID-5).
+            upload.duplicateOf.collectionId
+              ? { kind: 'collection', collectionId: upload.duplicateOf.collectionId }
+              : LIBRARY,
+          )}
           aria-label={t('uploads.openName', { name })}
         >
           {t('uploads.open')}

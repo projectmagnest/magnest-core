@@ -72,8 +72,17 @@ library page itself is still read in order from `item_library_idx` and stops aft
 app, left out when shown), `TrashedCollection.hidden`, `imagesTrashedWithIt`, `DuplicateOf.collectionId`. Older
 apps ignore them (API 1.5.0, only additions).
 
+## Web app
+
+See [web structure](../../../web/docs/structure.md#routes): `HiddenTag` (library), `useCollectionHiding`,
+`useCollectionTrash` and `HiddenTrashDialog` (collections), the "Hidden" rows of the save popup and "Saved to Memes,
+hidden from the library" with a link to the collection (saving-images), the label and restore with images on the trash
+page. In the list of collections the "…" menu is on the large entries only (the mockup draws no menu there; the tiles
+are links).
+
 ## Tests
 
-`HiddenCollectionsComponentTest` (rule, counts, neighbours, duplicate link, trash with and without images, members
+Web: `collections/HiddenCollections.test.tsx`, two CORE-HID-5 tests in `SavingImages.test.tsx`, Playwright
+`e2e/hidden.spec.ts` (desktop and phone). Server: `HiddenCollectionsComponentTest` (rule, counts, neighbours, duplicate link, trash with and without images, members
 kept apart), `LibraryAtScaleComponentTest` (plan and times), `AndroidAppIntegrationTest` (MOB-LIB-15 through a
 token, contract checked), `ContentUseCasesTest`.

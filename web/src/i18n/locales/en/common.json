@@ -559,7 +559,8 @@
     "descriptionLabel": "Description (optional)",
     "descriptionInvalid": "A description has at most 2000 characters.",
     "save": "Save",
-    "failed": "That did not work. Try again."
+    "failed": "That did not work. Try again.",
+    "moreActionsFor": "More actions for {{name}}"
   },
   "collection": {
     "back": "Collections",
@@ -702,7 +703,9 @@
     "skip": "Skip",
     "skipAll": "Skip all",
     "saveAnyway": "Save anyway",
-    "saveAllAnyway": "Save all anyway"
+    "saveAllAnyway": "Save all anyway",
+    "savedHidden": "Saved to {{target}}, hidden from the library",
+    "openCollection": "Open {{target}}"
   },
   "diskSpace": {
     "lowTitle": "The server is running out of disk space.",
@@ -1007,5 +1010,33 @@
     "movedOut_other": "{{count, number}} images moved to Not in a section.",
     "chipActions": "Actions for {{name}}",
     "saveLabel": "Section in {{name}}"
+  },
+  "hidden": {
+    "tag": "Hidden",
+    "hide": "Hide from library",
+    "show": "Show in library",
+    "notice": "Hidden from the library. Its images are only shown here.",
+    "hiddenToast_one": "\"{{name}}\" is hidden. {{count, number}} image left the library.",
+    "hiddenToast_other": "\"{{name}}\" is hidden. {{count, number}} images left the library.",
+    "hiddenToastNone": "\"{{name}}\" is hidden. Its images are also in collections that are shown, so they stay in the library.",
+    "shownToast_one": "\"{{name}}\" is shown in the library again, with {{count, number}} image.",
+    "shownToast_other": "\"{{name}}\" is shown in the library again, with {{count, number}} images.",
+    "shownToastNone": "\"{{name}}\" is shown in the library again.",
+    "trashTitle": "Move \"{{name}}\" to the trash?",
+    "trashText_one": "{{count, number}} of its images is in no other collection. It would go to Unsorted and appear in your library.",
+    "trashText_other": "{{count, number}} of its images are in no other collection. They would go to Unsorted and appear in your library.",
+    "trashTextNone": "All of its images are also in other collections. They stay where they are.",
+    "alsoTrash_one": "Also move this image to the trash",
+    "alsoTrash_other": "Also move these {{count, number}} images to the trash",
+    "alsoTrashHint_one": "The {{count, number}} image that is also in other collections stays where it is.",
+    "alsoTrashHint_other": "The {{count, number}} images that are also in other collections stay where they are.",
+    "checking": "Checking its images…",
+    "checkFailed": "Its images could not be checked. Try again.",
+    "trashConfirm": "Move to trash",
+    "cancel": "Cancel",
+    "trashedWithImages_one": "\"{{name}}\" and {{count, number}} image moved to the trash.",
+    "trashedWithImages_other": "\"{{name}}\" and {{count, number}} images moved to the trash.",
+    "trashedToUnsorted_one": "\"{{name}}\" moved to the trash. {{count, number}} image is now in Unsorted and your library.",
+    "trashedToUnsorted_other": "\"{{name}}\" moved to the trash. {{count, number}} images are now in Unsorted and your library."
   }
 }

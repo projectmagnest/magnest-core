@@ -212,3 +212,77 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.entryActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+/* Hidden collections (CORE-HID-3): dimmed images in the list, the line under the name, the trash question. */
+.dimmed {
+  opacity: 0.55;
+}
+
+.hiddenNotice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--type-body-sm-size);
+  line-height: 20px;
+}
+
+.hiddenNotice > span {
+  flex: 1;
+  min-width: 200px;
+}
+
+.dialogText {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.checkCard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.checkCard input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--primary);
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.checkCard:has(:checked) {
+  background: var(--primary-soft);
+}
+
+.checkTitle {
+  display: block;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.checkHint {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--type-body-sm-size);
+}

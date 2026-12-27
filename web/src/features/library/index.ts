@@ -22,6 +22,9 @@ export {
   useUpdateCollection,
   useUndo,
   useUpdateItemDetails,
+  setCollectionHidden,
+  useSetCollectionHidden,
+  useTrashCheck,
   type Collection,
   type GridImage,
   type GridSource,
@@ -29,6 +32,7 @@ export {
   type Section,
 } from './api';
 export { AddImagesButton } from './addImages';
+export { EyeOffIcon, HiddenTag } from './HiddenTag';
 export { AddImagesContext, type AddImages, type SaveTarget } from './addImagesContext';
 export { contentQueryKey } from './api';
 export { ItemCollectionChoices } from './CollectionChooser';

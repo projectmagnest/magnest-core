@@ -125,9 +125,44 @@ export function useUpdateCollection(collectionId: string) {
 }
 
 /** Moves a collection to the trash; its images stay (CORE-COL-7). */
+/** CORE-COL-7; with `withImages` its images in no other collection go to the trash with it (CORE-HID-6). */
 export function useTrashCollection() {
-  return useContentMutation(async (collectionId: string) => {
-    unwrap(await api.DELETE('/api/v1/collections/{collectionId}', { params: { path: { collectionId } } }));
+  return useContentMutation(
+    async ({ collectionId, withImages = false }: { collectionId: string; withImages?: boolean }) => {
+      unwrap(
+        await api.DELETE('/api/v1/collections/{collectionId}', {
+          params: { path: { collectionId }, query: withImages ? { withImages } : {} },
+        }),
+      );
+    },
+  );
+}
+
+/**
+ * Hides a collection from the library or shows it again (CORE-HID-1, 2); answers how many images left the library or
+ * came back.
+ */
+export async function setCollectionHidden(collectionId: string, hidden: boolean): Promise<number> {
+  const params = { params: { path: { collectionId } } };
+  const answer = hidden
+    ? unwrap(await api.PUT('/api/v1/collections/{collectionId}/hidden', params))
+    : unwrap(await api.DELETE('/api/v1/collections/{collectionId}/hidden', params));
+  return answer.images;
+}
+
+export function useSetCollectionHidden() {
+  return useContentMutation(({ collectionId, hidden }: { collectionId: string; hidden: boolean }) =>
+    setCollectionHidden(collectionId, hidden),
+  );
+}
+
+/** For the question before moving a hidden collection to the trash (CORE-HID-6). */
+export function useTrashCheck(collectionId: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    enabled,
+    queryKey: [...contentQueryKey, 'trash-check', collectionId],
+    queryFn: async () =>
+      unwrap(await api.GET('/api/v1/collections/{collectionId}/trash-check', { params: { path: { collectionId } } })),
   });
 }
 
@@ -145,12 +180,25 @@ export function useUndo() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: contentQueryKey });
   return {
-    /** A collection out of the trash, possibly with a numbered name (CORE-COL-7). */
-    async restoreCollection(collectionId: string) {
+    /**
+     * A collection out of the trash, possibly with a numbered name (CORE-COL-7); with `withImages` also the images that
+     * went to the trash with it (CORE-HID-6).
+     */
+    async restoreCollection(collectionId: string, withImages = false) {
       try {
         return unwrap(
-          await api.POST('/api/v1/collections/{collectionId}/restore', { params: { path: { collectionId } } }),
+          await api.POST('/api/v1/collections/{collectionId}/restore', {
+            params: { path: { collectionId }, query: withImages ? { withImages } : {} },
+          }),
         );
+      } finally {
+        void refresh();
+      }
+    },
+    /** "Undo" of hiding or showing a collection (CORE-HID-1). */
+    async setHidden(collectionId: string, hidden: boolean) {
+      try {
+        return await setCollectionHidden(collectionId, hidden);
       } finally {
         void refresh();
       }

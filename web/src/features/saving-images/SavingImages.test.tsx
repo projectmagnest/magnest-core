@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { collection, fakeContent, withSections } from '@/test/content';
+import { collection, fakeContent, hidden, withSections } from '@/test/content';
 import { imageLimits, problem, signedIn } from '@/test/handlers';
 import { renderApp } from '@/test/render';
 import { server } from '@/test/server';
@@ -359,5 +359,52 @@ describe('"Add images" buttons', () => {
       expect(uploads(fake)).toHaveLength(1);
     });
     expect(uploads(fake)[0]?.query.get('sectionId')).toBeNull();
+  });
+
+  it('CORE-HID-5: the popup offers a hidden collection in its place with "Hidden"; saving into it says it stays out of the library', async () => {
+    signedIn();
+    const memes = hidden(collection(1, 'Memes'));
+    fakeContent({ collections: [collection(2, 'Night skies'), memes] });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Your library is empty' });
+
+    const events = await choose([png('cat.png')]);
+    const popup = await screen.findByRole('dialog', { name: 'Save 1 image' });
+    const rows = () =>
+      within(within(popup).getByRole('group', { name: 'Collection' }))
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent);
+    await waitFor(() => {
+      expect(rows()).toEqual(['Unsorted', 'Night skies', 'MemesHidden']);
+    });
+    await events.click(within(popup).getByRole('radio', { name: /Memes/ }));
+    await events.click(within(popup).getByRole('button', { name: 'Save' }));
+
+    const panel = await screen.findByRole('region', { name: 'Uploads' });
+    expect(await within(panel).findByText('Saved to Memes, hidden from the library')).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: 'Open Memes' })).toHaveAttribute('href', `/collections/${memes.id}`);
+    // The library does not show it.
+    expect(await screen.findByRole('heading', { name: 'Your library is empty' })).toBeInTheDocument();
+  });
+
+  it('CORE-HID-5: a duplicate that is hidden links to the image inside its hidden collection', async () => {
+    signedIn();
+    const memes = hidden(collection(1, 'Memes'));
+    const fake = fakeContent({ collections: [memes] });
+    renderApp(`/collections/${memes.id}`);
+    await screen.findByRole('heading', { name: /Memes/ });
+    let events = await choose([png('cat.png')]);
+    await events.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }));
+    const panel = await screen.findByRole('region', { name: 'Uploads' });
+    await within(panel).findByRole('heading', { name: '1 image saved' });
+    const cat = fake.images[0];
+
+    events = await choose([png('cat again.png', 'cat.png')]);
+    await events.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }));
+
+    expect(await within(panel).findByRole('link', { name: 'Open cat again.png' })).toHaveAttribute(
+      'href',
+      `/items/${cat?.id ?? ''}?in=collection&collectionId=${memes.id}`,
+    );
   });
 });

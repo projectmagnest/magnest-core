@@ -280,6 +280,14 @@
   font-size: var(--type-caption-size);
 }
 
+.panelLink {
+  display: inline-block;
+  margin-top: 2px;
+  color: var(--primary);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+}
+
 .iconButton {
   flex: none;
   width: 36px;

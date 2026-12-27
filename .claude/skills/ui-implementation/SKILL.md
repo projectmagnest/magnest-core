@@ -64,6 +64,8 @@ at `../magnest-docs`). The mockups are the visual target; match them.
   `@/shared/lib`; add new ones there instead of copying them between features.
 - Long lists (`<Thing>Page` answers): `usePagedQuery` (`@/shared/api`) with every filter in the query key and a
   debounced search, `LoadMore` (`@/shared/ui`) at the end; no client-side sorting or filtering of paged data.
+- Which images the library shows (hidden collections) is the server's rule: never filter or count hidden images in
+  the web app; mark a hidden collection wherever its name is listed with `HiddenTag` from `@/features/library`.
 - Content pages (images, collections, item view, trash) build on `@/features/library`: `ImageGrid` for any grid of
   the library (it brings selection, "…" menu, bar, dialogs); a grid with other actions or other links (the trash)
   composes `Masonry`, `GridTile` (`to`, `preview`, `badge`) and `useGridSelection` instead of copying them, the hooks in its `api.ts`, `useImageActions` for trash/remove with their
