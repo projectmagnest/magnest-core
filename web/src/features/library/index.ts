@@ -9,20 +9,30 @@ export {
   useCollection,
   useCollections,
   useCreateCollection,
+  useCreateSection,
+  useDeleteSection,
   useItem,
   useItemPrefetch,
   useLibraryCounts,
+  useRenameSection,
+  useSection,
+  useSections,
   useTrashCollection,
   useUnsortedNewest,
   useUpdateCollection,
   useUndo,
   useUpdateItemDetails,
+  setCollectionHidden,
+  useSetCollectionHidden,
+  useTrashCheck,
   type Collection,
   type GridImage,
   type GridSource,
   type ItemDetail,
+  type Section,
 } from './api';
 export { AddImagesButton } from './addImages';
+export { EyeOffIcon, HiddenTag } from './HiddenTag';
 export { AddImagesContext, type AddImages, type SaveTarget } from './addImagesContext';
 export { contentQueryKey } from './api';
 export { ItemCollectionChoices } from './CollectionChooser';
@@ -41,7 +51,11 @@ export {
   ITEM_PATH,
   itemPath,
   LIBRARY_PATH,
+  SECTION_PATH,
+  sectionPath,
   sourceFromQuery,
   UNSORTED_PATH,
 } from './paths';
 export { useImageActions } from './useImageActions';
+export { MoveToSectionDialog } from './MoveToSectionDialog';
+export { useSectionMoves, type SectionTarget } from './useSectionMoves';

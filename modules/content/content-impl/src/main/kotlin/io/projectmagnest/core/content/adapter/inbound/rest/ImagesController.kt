@@ -56,6 +56,7 @@ class ImagesController(
         mode: SaveMode,
         body: InputStreamResource,
         collectionId: UUID?,
+        sectionId: UUID?,
         duplicates: DuplicateHandling?,
         fileName: String?,
         sourceUrl: String?,
@@ -77,6 +78,7 @@ class ImagesController(
                         screenshot = screenshot == true,
                         screenshotApp = screenshotApp,
                         idempotencyKey = idempotencyKey,
+                        sectionId = sectionId,
                     ),
                 )
             }
@@ -91,7 +93,12 @@ class ImagesController(
             is UploadImageResult.HeldBack -> {
                 ResponseEntity.ok(
                     ImageUploadResult(
-                        duplicateOf = DuplicateOf(result.duplicate.itemId, result.duplicate.savedAt.toApi()),
+                        duplicateOf =
+                            DuplicateOf(
+                                result.duplicate.itemId,
+                                result.duplicate.savedAt.toApi(),
+                                collectionId = result.duplicate.hiddenIn,
+                            ),
                     ),
                 )
             }

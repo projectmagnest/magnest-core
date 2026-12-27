@@ -25,8 +25,36 @@ interface FakeCollection {
   name: string;
   description?: string;
   createdAt: string;
-  /** Item ids with the time each was added, newest first. */
-  items: { itemId: string; addedAt: string }[];
+  /** Item ids with the time each was added and its section, newest first. */
+  items: { itemId: string; addedAt: string; sectionId?: string | null }[];
+  /** Its sections (CORE-SEC-1). */
+  sections: FakeSection[];
+  /** Hidden from the library (CORE-HID-1). */
+  hidden?: boolean;
+}
+
+interface FakeSection {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+/** Puts sections into [one]: each with a name and the ids of its images (which must be in the collection). */
+export function withSections(one: FakeCollection, sections: { name: string; itemIds?: string[] }[]): FakeCollection {
+  sections.forEach((entry, index) => {
+    const id = `00000000-0000-0000-0004-${one.id.slice(-6)}${String(index + 1).padStart(6, '0')}`;
+    one.sections.push({ id, name: entry.name, createdAt: new Date(Date.UTC(2026, 11, 2, index)).toISOString() });
+    for (const itemId of entry.itemIds ?? []) {
+      const row = one.items.find((candidate) => candidate.itemId === itemId);
+      if (row) row.sectionId = id;
+    }
+  });
+  return one;
+}
+
+/** [one] hidden from the library (CORE-HID-1). */
+export function hidden(one: FakeCollection): FakeCollection {
+  return { ...one, hidden: true };
 }
 
 export function collection(n: number, name: string, itemIds: string[] = []): FakeCollection {
@@ -38,6 +66,7 @@ export function collection(n: number, name: string, itemIds: string[] = []): Fak
       itemId,
       addedAt: new Date(Date.UTC(2026, 11, 15, 10, 59 - index)).toISOString(),
     })),
+    sections: [],
   };
 }
 
@@ -170,7 +199,18 @@ export function fakeContent({
       const one = collections.find((candidate) => candidate.id === id);
       if (!one) return [];
       const all = collectionImages(one);
-      return [{ id, name: one.name, imageCount: all.length, newestImages: all.slice(0, 4), ...dates(id) }];
+      const withIt = (trashedWith.get(id) ?? []).filter((itemId) => trashedItems.has(itemId)).length;
+      return [
+        {
+          id,
+          name: one.name,
+          imageCount: all.length,
+          newestImages: all.slice(0, 4),
+          ...dates(id),
+          ...(one.hidden ? { hidden: true } : {}),
+          ...(withIt > 0 ? { imagesTrashedWithIt: withIt } : {}),
+        },
+      ];
     });
   const forget = (ids: Set<string>, id: string) => {
     ids.delete(id);
@@ -182,10 +222,26 @@ export function fakeContent({
   const inCollection = (itemId: string) =>
     liveCollections().filter((one) => one.items.some((entry) => entry.itemId === itemId));
   const unsorted = () => live().filter((one) => inCollection(one.id).length === 0);
+  /** The server's rule (CORE-HID-4): hidden when in a collection outside the trash and all such collections are hidden. */
+  const shownInLibrary = (itemId: string) => {
+    const holders = inCollection(itemId);
+    return holders.length === 0 || holders.some((one) => !one.hidden);
+  };
+  const library = () => live().filter((one) => shownInLibrary(one.id));
+  /** Images of [one], not in the trash, in no other collection outside the trash. */
+  const onlyIn = (one: FakeCollection) =>
+    collectionImages(one).filter((entry) => inCollection(entry.id).every((holder) => holder.id === one.id));
+  /** Images of [one] that no other shown collection holds: those that leave the library on hiding. */
+  const shownOnlyBy = (one: FakeCollection) =>
+    collectionImages(one).filter((entry) =>
+      inCollection(entry.id).every((holder) => holder.id === one.id || holder.hidden),
+    );
+  /** Images that went to the trash with a collection (CORE-HID-6), by collection id. */
+  const trashedWith = new Map<string, string[]>();
   const collectionImages = (one: FakeCollection) =>
     one.items.flatMap((entry) => {
       const found = live().find((candidate) => candidate.id === entry.itemId);
-      return found ? [{ ...found, addedAt: entry.addedAt }] : [];
+      return found ? [{ ...found, addedAt: entry.addedAt, sectionId: entry.sectionId ?? null }] : [];
     });
   const toApi = (one: FakeCollection): Schemas['Collection'] => {
     const all = collectionImages(one);
@@ -196,8 +252,39 @@ export function fakeContent({
       imageCount: all.length,
       newestImages: all.slice(0, 6),
       createdAt: one.createdAt,
+      sectionCount: one.sections.length,
+      imagesOutsideSections: all.filter((entry) => !entry.sectionId).length,
+      hidden: one.hidden ?? false,
     };
   };
+  /** Sections deleted, with the images that were in them, for "Undo" (CORE-SEC-8). */
+  const deletedSections = new Map<string, { section: FakeSection; collectionId: string; itemIds: string[] }>();
+  const sectionImages = (one: FakeCollection, sectionId: string) =>
+    collectionImages(one).filter((entry) => entry.sectionId === sectionId);
+  /** Newest addition first, else creation (CORE-SEC-1). */
+  const sectionsOf = (one: FakeCollection) =>
+    one.sections
+      .map((section) => {
+        const rows = one.items.filter((entry) => entry.sectionId === section.id);
+        const sortAt = [section.createdAt, ...rows.map((entry) => entry.addedAt)].sort().at(-1) ?? section.createdAt;
+        return { section, sortAt };
+      })
+      .sort((a, b) => b.sortAt.localeCompare(a.sortAt))
+      .map(({ section }) => section);
+  const sectionToApi = (one: FakeCollection, section: FakeSection): Schemas['Section'] => {
+    const all = sectionImages(one, section.id);
+    const [newest] = all;
+    return {
+      id: section.id,
+      collectionId: one.id,
+      name: section.name,
+      imageCount: all.length,
+      ...(newest ? { newestImage: newest } : {}),
+      createdAt: section.createdAt,
+    };
+  };
+  const sectionTaken = (one: FakeCollection, name: string, except?: string) =>
+    one.sections.some((section) => section.id !== except && section.name.toLowerCase() === name.trim().toLowerCase());
   const page = <T>(all: T[], query: URLSearchParams) => {
     const start = Number(query.get('after') ?? '0');
     const size = Number(query.get('limit') ?? String(pageSize));
@@ -359,21 +446,32 @@ export function fakeContent({
       if (answer) return answer;
       const earlier = uploaded.get(text);
       if (earlier && !trashedItems.has(earlier.id) && query.get('duplicates') !== 'save') {
-        return HttpResponse.json({ duplicateOf: { itemId: earlier.id, savedAt: earlier.savedAt } });
+        const holders = inCollection(earlier.id);
+        const hiddenIn = shownInLibrary(earlier.id) ? undefined : holders[0]?.id;
+        return HttpResponse.json({
+          duplicateOf: {
+            itemId: earlier.id,
+            savedAt: earlier.savedAt,
+            ...(hiddenIn ? { collectionId: hiddenIn } : {}),
+          },
+        });
       }
       const target = find(query.get('collectionId') ?? undefined);
       if (query.get('collectionId') && !target) return notFound('content.collection-not-found');
+      const sectionId = query.get('sectionId');
+      if (sectionId && !target?.sections.some((section) => section.id === sectionId))
+        return notFound('content.section-not-found');
       const saved = image(1000 + images.length, { title: null });
       images.unshift(saved);
       uploaded.set(text, saved);
-      target?.items.unshift({ itemId: saved.id, addedAt: saved.savedAt });
+      target?.items.unshift({ itemId: saved.id, addedAt: saved.savedAt, sectionId });
       return HttpResponse.json({ item: saved }, { status: 201 });
     }),
     http.get('*/api/v1/library/counts', () =>
-      HttpResponse.json({ images: live().length, unsorted: unsorted().length }),
+      HttpResponse.json({ images: library().length, unsorted: unsorted().length }),
     ),
     http.get('*/api/v1/library/items', ({ request }) =>
-      HttpResponse.json(page(live(), new URL(request.url).searchParams)),
+      HttpResponse.json(page(library(), new URL(request.url).searchParams)),
     ),
     http.get('*/api/v1/library/unsorted/items', ({ request }) =>
       HttpResponse.json(page(unsorted(), new URL(request.url).searchParams)),
@@ -402,32 +500,161 @@ export function fakeContent({
       one.description = body.description ?? '';
       return HttpResponse.json(toApi(one));
     }),
-    http.delete('*/api/v1/collections/:id', ({ params }) => {
+    http.delete('*/api/v1/collections/:id', ({ params, request }) => {
       const one = find(params['id']);
       if (!one) return notFound('content.collection-not-found');
+      if (new URL(request.url).searchParams.get('withImages') === 'true') {
+        const going = onlyIn(one).map((entry) => entry.id);
+        for (const id of going) moveToTrash(trashedItems, id);
+        trashedWith.set(one.id, going);
+      }
       moveToTrash(trashedCollections, one.id);
       return new HttpResponse(null, { status: 204 });
     }),
-    http.post('*/api/v1/collections/:id/restore', ({ params }) => {
+    http.put('*/api/v1/collections/:id/hidden', ({ params }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      const images = one.hidden ? 0 : shownOnlyBy(one).length;
+      one.hidden = true;
+      return HttpResponse.json({ images } satisfies Schemas['LibraryChange']);
+    }),
+    http.delete('*/api/v1/collections/:id/hidden', ({ params }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      const images = one.hidden ? shownOnlyBy(one).length : 0;
+      one.hidden = false;
+      return HttpResponse.json({ images } satisfies Schemas['LibraryChange']);
+    }),
+    http.get('*/api/v1/collections/:id/trash-check', ({ params }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      return HttpResponse.json({
+        imageCount: collectionImages(one).length,
+        imagesInNoOtherCollection: onlyIn(one).length,
+      } satisfies Schemas['CollectionTrashCheck']);
+    }),
+    http.post('*/api/v1/collections/:id/restore', ({ params, request }) => {
       const one = collections.find((candidate) => candidate.id === params['id']);
       if (!one || !trashedCollections.has(one.id)) return notFound('content.collection-not-found');
+      if (new URL(request.url).searchParams.get('withImages') === 'true') {
+        for (const id of trashedWith.get(one.id) ?? []) forget(trashedItems, id);
+        trashedWith.delete(one.id);
+      }
       forget(trashedCollections, one.id);
       if (taken(one.name, one.id)) one.name = `${one.name} 2`;
       return HttpResponse.json(toApi(one));
     }),
     http.get('*/api/v1/collections/:id/items', ({ params, request }) => {
       const one = find(params['id']);
+      const query = new URL(request.url).searchParams;
+      const all = one ? collectionImages(one) : [];
       return one
-        ? HttpResponse.json(page(collectionImages(one), new URL(request.url).searchParams))
+        ? HttpResponse.json(
+            page(query.get('outsideSections') === 'true' ? all.filter((entry) => !entry.sectionId) : all, query),
+          )
         : notFound('content.collection-not-found');
     }),
+    http.get('*/api/v1/collections/:id/sections', ({ params, request }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      return HttpResponse.json(
+        page(
+          sectionsOf(one).map((section) => sectionToApi(one, section)),
+          new URL(request.url).searchParams,
+        ),
+      );
+    }),
+    http.post('*/api/v1/collections/:id/sections', async ({ params, request }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      const body = (await request.json()) as Schemas['SectionDetails'];
+      if (sectionTaken(one, body.name))
+        return HttpResponse.json(problem(409, 'content.section-name-taken'), { status: 409 });
+      const created: FakeSection = {
+        id: `00000000-0000-0000-0005-${String(one.sections.length + deletedSections.size + 1).padStart(12, '0')}`,
+        name: body.name.trim(),
+        createdAt: new Date().toISOString(),
+      };
+      one.sections.push(created);
+      return HttpResponse.json(sectionToApi(one, created), { status: 201 });
+    }),
+    http.get('*/api/v1/collections/:id/sections/:sectionId', ({ params }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      const section = one.sections.find((candidate) => candidate.id === params['sectionId']);
+      return section ? HttpResponse.json(sectionToApi(one, section)) : notFound('content.section-not-found');
+    }),
+    http.put('*/api/v1/collections/:id/sections/:sectionId', async ({ params, request }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      const section = one.sections.find((candidate) => candidate.id === params['sectionId']);
+      if (!section) return notFound('content.section-not-found');
+      const body = (await request.json()) as Schemas['SectionDetails'];
+      if (sectionTaken(one, body.name, section.id))
+        return HttpResponse.json(problem(409, 'content.section-name-taken'), { status: 409 });
+      section.name = body.name.trim();
+      return HttpResponse.json(sectionToApi(one, section));
+    }),
+    http.delete('*/api/v1/collections/:id/sections/:sectionId', ({ params }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      const section = one.sections.find((candidate) => candidate.id === params['sectionId']);
+      if (!section) return notFound('content.section-not-found');
+      const rows = one.items.filter((entry) => entry.sectionId === section.id);
+      const imagesMovedBack = sectionImages(one, section.id).length;
+      for (const row of rows) row.sectionId = null;
+      one.sections = one.sections.filter((candidate) => candidate !== section);
+      deletedSections.set(section.id, { section, collectionId: one.id, itemIds: rows.map((row) => row.itemId) });
+      return HttpResponse.json({ imagesMovedBack } satisfies Schemas['SectionDeletion']);
+    }),
+    http.post('*/api/v1/collections/:id/sections/:sectionId/restore', ({ params }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      const deleted = deletedSections.get(String(params['sectionId']));
+      if (deleted?.collectionId !== one.id) return notFound('content.section-not-found');
+      deletedSections.delete(deleted.section.id);
+      if (sectionTaken(one, deleted.section.name)) deleted.section.name = `${deleted.section.name} 2`;
+      one.sections.push(deleted.section);
+      for (const row of one.items) {
+        if (deleted.itemIds.includes(row.itemId) && !row.sectionId) row.sectionId = deleted.section.id;
+      }
+      return HttpResponse.json(sectionToApi(one, deleted.section));
+    }),
+    http.get('*/api/v1/collections/:id/sections/:sectionId/items', ({ params, request }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      const sectionId = String(params['sectionId']);
+      if (!one.sections.some((section) => section.id === sectionId)) return notFound('content.section-not-found');
+      return HttpResponse.json(page(sectionImages(one, sectionId), new URL(request.url).searchParams));
+    }),
+    http.post('*/api/v1/collections/:id/item-sections', async ({ params, request }) => {
+      const one = find(params['id']);
+      if (!one) return notFound('content.collection-not-found');
+      const body = (await request.json()) as Schemas['SectionPlacements'];
+      const unknown = body.items.some(
+        (entry) => entry.sectionId && !one.sections.some((section) => section.id === entry.sectionId),
+      );
+      if (unknown) return notFound('content.section-not-found');
+      const before: Schemas['SectionPlacement'][] = [];
+      for (const entry of body.items) {
+        const row = one.items.find((candidate) => candidate.itemId === entry.itemId);
+        if (!row) continue;
+        before.push({ itemId: row.itemId, sectionId: row.sectionId ?? null });
+        row.sectionId = entry.sectionId ?? null;
+      }
+      return HttpResponse.json({ items: before } satisfies Schemas['SectionPlacements']);
+    }),
+
     http.post('*/api/v1/collections/:id/items', async ({ params, request }) => {
       const one = find(params['id']);
       if (!one) return notFound('content.collection-not-found');
       const body = (await request.json()) as Schemas['CollectionAdditions'];
       for (const entry of body.items) {
         if (!one.items.some((existing) => existing.itemId === entry.itemId)) {
-          one.items.unshift({ itemId: entry.itemId, addedAt: entry.addedAt ?? new Date().toISOString() });
+          const sectionId = one.sections.some((section) => section.id === entry.sectionId)
+            ? (entry.sectionId ?? null)
+            : null;
+          one.items.unshift({ itemId: entry.itemId, addedAt: entry.addedAt ?? new Date().toISOString(), sectionId });
         }
       }
       return new HttpResponse(null, { status: 204 });
@@ -444,21 +671,34 @@ export function fakeContent({
       const found = live().find((one) => one.id === params['id']);
       if (!found) return notFound('content.item-not-found');
       const query = new URL(request.url).searchParams;
+      const inGrid = find(query.get('collectionId') ?? '') ?? collection(0, '');
       const grid =
         query.get('in') === 'collection'
-          ? collectionImages(find(query.get('collectionId') ?? '') ?? collection(0, ''))
-          : query.get('in') === 'unsorted'
-            ? unsorted()
-            : query.get('in') === 'library'
-              ? live()
-              : [];
+          ? collectionImages(inGrid)
+          : query.get('in') === 'section'
+            ? sectionImages(inGrid, query.get('sectionId') ?? '')
+            : query.get('in') === 'outside-sections'
+              ? collectionImages(inGrid).filter((entry) => !entry.sectionId)
+              : query.get('in') === 'unsorted'
+                ? unsorted()
+                : query.get('in') === 'library'
+                  ? live()
+                  : [];
       const index = grid.findIndex((one) => one.id === found.id);
       return HttpResponse.json({
         image: found,
         size: sizeOf(found.id),
         screenshot: false,
         storage: storageOf(found),
-        collections: inCollection(found.id).map((one) => ({ id: one.id, name: one.name })),
+        collections: inCollection(found.id).map((one) => {
+          const sectionId = one.items.find((entry) => entry.itemId === found.id)?.sectionId;
+          const section = one.sections.find((candidate) => candidate.id === sectionId);
+          return {
+            id: one.id,
+            name: one.name,
+            ...(section ? { section: { id: section.id, name: section.name } } : {}),
+          };
+        }),
         previousId: index > 0 ? (grid[index - 1]?.id ?? null) : null,
         nextId: index >= 0 ? (grid[index + 1]?.id ?? null) : null,
         ...details[found.id],

@@ -79,6 +79,8 @@ data class ImageItem(
 data class Duplicate(
     val itemId: UUID,
     val savedAt: Instant,
+    /** When the image is hidden from the library: the hidden collection it was added to last (CORE-HID-5). */
+    val hiddenIn: UUID? = null,
 )
 
 /** A collection as lists and pages show it. */
@@ -89,18 +91,37 @@ data class Collection(
     val createdAt: Instant,
     val imageCount: Long,
     val newestImages: List<ImageItem>,
+    /** How many sections it has (CORE-SEC-1). */
+    val sectionCount: Long = 0,
+    /** Of [imageCount], the images in no section (CORE-SEC-2). */
+    val imagesOutsideSections: Long = imageCount,
+    /** Hidden from the library (CORE-HID-1). */
+    val hidden: Boolean = false,
 )
 
-/** A collection an item is in, for the item view (CORE-ITEM-4). */
+/** What moving a collection to the trash would do with its images (CORE-HID-6). */
+data class CollectionTrashCheck(
+    val imageCount: Long,
+    val imagesInNoOtherCollection: Long,
+)
+
+/** A collection an item is in, for the item view (CORE-ITEM-4), with the image's section there (CORE-SEC-6). */
 data class CollectionRef(
     val id: UUID,
     val name: String,
+    val section: SectionRef? = null,
+    /** Hidden from the library (CORE-HID-5), for the save popups. */
+    val hidden: Boolean = false,
 )
 
-/** An image taken out of a collection, with the time it had been added (for "Undo", CORE-COL-6). */
+/**
+ * An image put into or taken out of a collection, with the time it had been added and its section (for "Undo",
+ * CORE-COL-6).
+ */
 data class CollectionEntry(
     val itemId: UUID,
     val addedAt: Instant?,
+    val sectionId: UUID? = null,
 )
 
 /** Counts for the library and Unsorted. */
@@ -116,6 +137,17 @@ sealed interface Grid {
     data object Unsorted : Grid
 
     data class InCollection(
+        val collectionId: UUID,
+    ) : Grid
+
+    /** The images of one section (CORE-SEC-3). */
+    data class InSection(
+        val collectionId: UUID,
+        val sectionId: UUID,
+    ) : Grid
+
+    /** The images of a collection that are in no section (CORE-SEC-2). */
+    data class OutsideSections(
         val collectionId: UUID,
     ) : Grid
 }

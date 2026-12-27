@@ -1,0 +1,17 @@
+/* The "Hidden" label of PRD collections-hidden.html: a pill on the border colour. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line-height);
+  font-weight: 600;
+  vertical-align: middle;
+  white-space: nowrap;
+  flex: none;
+}

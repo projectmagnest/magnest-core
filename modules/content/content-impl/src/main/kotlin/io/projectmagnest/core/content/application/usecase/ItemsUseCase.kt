@@ -3,6 +3,7 @@ package io.projectmagnest.core.content.application.usecase
 import io.projectmagnest.core.content.application.port.CollectionRepository
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.application.port.ItemRepository
+import io.projectmagnest.core.content.application.port.SectionRepository
 import io.projectmagnest.core.content.domain.CollectionNotFoundException
 import io.projectmagnest.core.content.domain.CollectionRef
 import io.projectmagnest.core.content.domain.Grid
@@ -12,6 +13,7 @@ import io.projectmagnest.core.content.domain.ItemNotFoundException
 import io.projectmagnest.core.content.domain.ItemSelection
 import io.projectmagnest.core.content.domain.ItemTitle
 import io.projectmagnest.core.content.domain.Neighbours
+import io.projectmagnest.core.content.domain.SectionNotFoundException
 import io.projectmagnest.core.content.domain.TrashPeriod
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -33,6 +35,7 @@ open class ItemsUseCase(
     private val items: ItemRepository,
     private val listings: ItemListings,
     private val collections: CollectionRepository,
+    private val sections: SectionRepository,
     private val period: TrashPeriod,
     private val clock: Clock,
 ) {
@@ -42,9 +45,7 @@ open class ItemsUseCase(
         id: UUID,
         grid: Grid?,
     ): ItemDetailResult {
-        if (grid is Grid.InCollection && !collections.exists(owner, grid.collectionId)) {
-            throw CollectionNotFoundException()
-        }
+        grid?.let { checkGrid(owner, it) }
         val image = items.findImage(owner, id) ?: throw ItemNotFoundException()
         val neighbours = grid?.let { listings.neighbours(image, it) } ?: Neighbours.NONE
         return ItemDetailResult(image, items.collectionsOf(id), neighbours)
@@ -96,6 +97,24 @@ open class ItemsUseCase(
         owner: UUID,
         ids: List<UUID>,
     ): Int = items.countInCollections(owner, ItemSelection.of(ids))
+
+    /** The collection or section of [grid] must be the owner's, outside the trash. */
+    private fun checkGrid(
+        owner: UUID,
+        grid: Grid,
+    ) {
+        val collectionId =
+            when (grid) {
+                is Grid.InCollection -> grid.collectionId
+                is Grid.OutsideSections -> grid.collectionId
+                is Grid.InSection -> grid.collectionId
+                Grid.Library, Grid.Unsorted -> return
+            }
+        if (!collections.exists(owner, collectionId)) throw CollectionNotFoundException()
+        if (grid is Grid.InSection && sections.existing(collectionId, setOf(grid.sectionId)).isEmpty()) {
+            throw SectionNotFoundException()
+        }
+    }
 
     private companion object {
         val MICROS: ChronoUnit = ChronoUnit.MICROS

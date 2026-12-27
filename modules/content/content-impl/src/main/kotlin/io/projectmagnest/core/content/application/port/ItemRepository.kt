@@ -11,13 +11,15 @@ import java.util.UUID
 /** Items of users and their stored files (`content.item`, `content.image_item`). */
 interface ItemRepository {
     /**
-     * Records [image] and, when [collectionId] is given, puts it into that collection of the same owner, all or
-     * nothing. Returns `false` (and records nothing) if that collection does not exist, is in the trash or belongs
-     * to someone else.
+     * Records [image] and, when [collectionId] is given, puts it into that collection of the same owner, and into
+     * its section [sectionId] if given, all or nothing. Returns `false` (and records nothing) if that collection
+     * does not exist, is in the trash or belongs to someone else; throws `content.section-not-found` if the section
+     * is not one of that collection.
      */
     fun insertImage(
         image: NewImage,
         collectionId: UUID?,
+        sectionId: UUID? = null,
     ): Boolean
 
     /** The owner's image [id], `null` if it does not exist, is in the trash or belongs to someone else. */
@@ -60,7 +62,7 @@ interface ItemRepository {
         ids: Set<UUID>,
     ): Int
 
-    /** The collections outside the trash that hold the item, by name. */
+    /** The collections outside the trash that hold the item, by name, each with the item's section there. */
     fun collectionsOf(itemId: UUID): List<CollectionRef>
 
     /** Which of the stored [files] any item points to, items in the trash included. */

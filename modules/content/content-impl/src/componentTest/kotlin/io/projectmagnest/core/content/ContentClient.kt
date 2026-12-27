@@ -31,12 +31,14 @@ class ContentClient(
         screenshot: Boolean? = null,
         idempotencyKey: String? = null,
         screenshotApp: String? = null,
+        sectionId: UUID? = null,
     ): ResultActionsDsl =
         mockMvc.post("/api/v1/images") {
             with(signedInAs(user))
             with(csrf())
             param("mode", mode)
             collectionId?.let { param("collectionId", it.toString()) }
+            sectionId?.let { param("sectionId", it.toString()) }
             duplicates?.let { param("duplicates", it) }
             fileName?.let { param("fileName", it) }
             sourceUrl?.let { param("sourceUrl", it) }

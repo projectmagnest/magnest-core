@@ -1,6 +1,7 @@
 package io.projectmagnest.core.content.config
 
 import io.projectmagnest.core.content.application.port.ContentCleanupRepository
+import io.projectmagnest.core.content.application.port.DeletedSectionRepository
 import io.projectmagnest.core.content.application.port.ItemRepository
 import io.projectmagnest.core.content.application.port.TrashRepository
 import io.projectmagnest.core.content.application.port.UploadRequestRepository
@@ -27,8 +28,9 @@ class ContentTrashConfiguration {
         cleanup: ContentCleanupRepository,
         release: FileRelease,
         uploadRequests: UploadRequestRepository,
+        deletedSections: DeletedSectionRepository,
         clock: Clock,
-    ) = PurgeContentUseCase(cleanup, release, uploadRequests, clock)
+    ) = PurgeContentUseCase(cleanup, release, uploadRequests, deletedSections, clock)
 
     @Bean
     fun trashUseCase(

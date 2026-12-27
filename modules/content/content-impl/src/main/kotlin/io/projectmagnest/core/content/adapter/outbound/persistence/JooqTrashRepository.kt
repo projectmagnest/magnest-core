@@ -63,7 +63,16 @@ class JooqTrashRepository(
         owner: UUID,
         request: PageRequest,
     ): Page<TrashedCollection> {
-        val columns = listOf(COLLECTION.ID, COLLECTION.NAME, COLLECTION.DELETED_AT, COLLECTION.PURGE_AT, IMAGE_COUNT)
+        val columns =
+            listOf(
+                COLLECTION.ID,
+                COLLECTION.NAME,
+                COLLECTION.DELETED_AT,
+                COLLECTION.PURGE_AT,
+                COLLECTION.HIDDEN_AT,
+                IMAGE_COUNT,
+                TRASHED_WITH_IT,
+            )
         val page =
             collectionList.fetch(request, mapOf("owner" to owner.toString())) { keyColumns ->
                 dsl
@@ -81,6 +90,8 @@ class JooqTrashRepository(
                 imageCount = it.get(IMAGE_COUNT).toLong(),
                 newestImages = newest[id].orEmpty(),
                 dates = it.collectionTrashDates(),
+                hidden = it.get(COLLECTION.HIDDEN_AT) != null,
+                imagesTrashedWithIt = it.get(TRASHED_WITH_IT).toLong(),
             )
         }
     }
@@ -136,5 +147,16 @@ class JooqTrashRepository(
                     .where(COLLECTION_ITEM.COLLECTION_ID.eq(COLLECTION.ID))
                     .and(ITEM.DELETED_AT.isNull),
             ).`as`("image_count")
+
+        /** Images that went to the trash with the collection: in the trash since the same moment (CORE-HID-6). */
+        val TRASHED_WITH_IT: Field<Int> =
+            field(
+                selectCount()
+                    .from(COLLECTION_ITEM)
+                    .join(ITEM)
+                    .on(ITEM.ID.eq(COLLECTION_ITEM.ITEM_ID))
+                    .where(COLLECTION_ITEM.COLLECTION_ID.eq(COLLECTION.ID))
+                    .and(ITEM.DELETED_AT.eq(COLLECTION.DELETED_AT)),
+            ).`as`("trashed_with_it")
     }
 }

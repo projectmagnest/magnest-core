@@ -6,6 +6,7 @@ import io.projectmagnest.core.content.application.usecase.ItemFilesUseCase
 import io.projectmagnest.core.content.application.usecase.ItemsUseCase
 import io.projectmagnest.core.content.domain.CollectionNotFoundException
 import io.projectmagnest.core.content.domain.Grid
+import io.projectmagnest.core.content.domain.SectionNotFoundException
 import io.projectmagnest.core.openapi.content.api.ItemsApi
 import io.projectmagnest.core.openapi.content.model.CollectionRef
 import io.projectmagnest.core.openapi.content.model.DownloadFormat
@@ -39,8 +40,9 @@ class ItemsController(
         itemId: UUID,
         `in`: GridContext?,
         collectionId: UUID?,
+        sectionId: UUID?,
     ): ResponseEntity<ItemDetail> =
-        ResponseEntity.ok(items.get(currentOwner(), itemId, gridOf(`in`, collectionId)).toApi())
+        ResponseEntity.ok(items.get(currentOwner(), itemId, gridOf(`in`, collectionId, sectionId)).toApi())
 
     override fun updateItemDetails(
         itemId: UUID,
@@ -116,13 +118,18 @@ class ItemsController(
     private fun gridOf(
         context: GridContext?,
         collectionId: UUID?,
-    ): Grid? =
-        when (context) {
+        sectionId: UUID?,
+    ): Grid? {
+        fun collection() = collectionId ?: throw CollectionNotFoundException()
+        return when (context) {
             null -> null
             GridContext.LIBRARY -> Grid.Library
             GridContext.UNSORTED -> Grid.Unsorted
-            GridContext.COLLECTION -> Grid.InCollection(collectionId ?: throw CollectionNotFoundException())
+            GridContext.COLLECTION -> Grid.InCollection(collection())
+            GridContext.SECTION -> Grid.InSection(collection(), sectionId ?: throw SectionNotFoundException())
+            GridContext.OUTSIDE_SECTIONS -> Grid.OutsideSections(collection())
         }
+    }
 
     /** Reads a temporary file and removes it once the answer is sent. */
     private class DeleteOnClose(

@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component
  * Runs [PurgeContentUseCase.purgeTrash] (CORE-TRASH-5): once when the server has started, which catches up on what
  * fell due while it was switched off, and then every hour (`magnest.content.cleanup-cron`, default at minute 20).
  * Items and collections whose time in the trash is over are deleted for good, and their files released; upload keys
- * older than 90 days are forgotten ([PurgeContentUseCase.forgetOldUploadKeys]).
+ * older than 90 days are forgotten ([PurgeContentUseCase.forgetOldUploadKeys]), and so are deleted sections that
+ * "Undo" can no longer put back ([PurgeContentUseCase.forgetDeletedSections]).
  */
 @Component
 class ContentCleanupJob(
@@ -30,6 +31,7 @@ class ContentCleanupJob(
             log.info("Removed {} items and {} collections from the trash for good", result.items, result.collections)
         }
         purge.forgetOldUploadKeys()
+        purge.forgetDeletedSections()
     }
 
     private companion object {

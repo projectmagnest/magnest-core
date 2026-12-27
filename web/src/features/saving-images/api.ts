@@ -112,6 +112,8 @@ export function useChangeServerImageSettings() {
 export interface UploadOptions {
   mode: SaveMode;
   collectionId?: string | undefined;
+  /** A section of that collection (CORE-SEC-9). */
+  sectionId?: string | undefined;
   /** Save a file the user already has (CORE-IMG-7); otherwise it is held back. */
   saveDuplicate?: boolean;
   onProgress?: ((sent: number) => void) | undefined;
@@ -122,6 +124,7 @@ export interface UploadOptions {
 export async function uploadImage(file: File, options: UploadOptions): Promise<UploadResult> {
   const query = new URLSearchParams({ mode: options.mode, fileName: file.name });
   if (options.collectionId) query.set('collectionId', options.collectionId);
+  if (options.collectionId && options.sectionId) query.set('sectionId', options.sectionId);
   if (options.saveDuplicate) query.set('duplicates', 'save');
   const { data } = await upload({
     path: `/api/v1/images?${query.toString()}`,

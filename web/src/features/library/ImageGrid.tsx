@@ -2,25 +2,42 @@ import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, 
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useFormatShortDate } from '@/shared/lib';
-import { Alert, Button, Checkbox, LoadMore, Menu, MoreIcon, SelectionBar, type MenuItem } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  buttonClassName,
+  Checkbox,
+  LoadMore,
+  Menu,
+  MoreIcon,
+  SelectionBar,
+  type MenuItem,
+} from '@/shared/ui';
 import { previewUrl, useGrid, type GridImage, type GridSource } from './api';
 import { AddManyDialog, ItemCollectionsDialog } from './CollectionChooser';
 import { CompressDialog } from './CompressDialog';
 import { DownloadDialog } from './DownloadChoices';
 import { itemPath } from './paths';
+import { MoveToSectionDialog } from './MoveToSectionDialog';
+import { useSectionMoves, type CurrentSection } from './useSectionMoves';
 import { useGridSelection } from './useGridSelection';
 import { useImageActions } from './useImageActions';
 import styles from './ImageGrid.module.css';
 
 const MIN_COLUMN = 200;
+/** Actions shown in the bar for selected images besides "Move to trash"; the rest are under "…". */
+const BAR_ACTIONS = 2;
 /** Only extremely tall or wide images are cropped, to the nearest of 1:2 and 2:1 (CORE-LIB-1). */
 const TALLEST = 2;
 const WIDEST = 0.5;
 
 interface ImageGridProps {
   source: GridSource;
-  /** In a collection: it, for "Remove from collection" (CORE-COL-6). */
-  collection?: { id: string; name: string } | undefined;
+  /**
+   * In a collection: it, for "Remove from collection" (CORE-COL-6) and, when it has sections, "Move to section"
+   * (CORE-SEC-5).
+   */
+  collection?: { id: string; name: string; sectionCount?: number } | undefined;
   /** Shown when the grid has no images. */
   empty: ReactNode;
 }
@@ -29,7 +46,15 @@ type Open =
   | { kind: 'collections'; itemId: string }
   | { kind: 'download'; itemId: string }
   | { kind: 'addMany' }
-  | { kind: 'compress' };
+  | { kind: 'compress' }
+  | { kind: 'sections'; itemIds: string[] };
+
+/** The section of every image in [source], if one grid has a single one. */
+function currentSection(source: GridSource): CurrentSection {
+  if (source.kind === 'section') return source.sectionId;
+  if (source.kind === 'outside-sections') return null;
+  return undefined;
+}
 
 /**
  * A grid of images in columns of equal width, newest first, loading more while scrolling (CORE-LIB-1). Each image has
@@ -43,6 +68,10 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
   const [open, setOpen] = useState<Open>();
   const [busy, setBusy] = useState(false);
   const { selected, selecting, chosen, toggle, clear } = useGridSelection(grid.items, open !== undefined);
+  const moves = useSectionMoves(collection ?? { id: '', name: '' }, {
+    enabled: collection !== undefined && (collection.sectionCount ?? 1) > 0,
+  });
+  const current = currentSection(source);
 
   async function run(action: () => Promise<boolean>) {
     setBusy(true);
@@ -72,6 +101,16 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
         },
       },
     ];
+    const move = collection
+      ? moves.menuItem(
+          () => [image.id],
+          current,
+          () => {
+            setOpen({ kind: 'sections', itemIds: [image.id] });
+          },
+        )
+      : undefined;
+    if (move) items.push(move);
     if (collection) {
       items.push({
         label: t('grid.removeFromCollection'),
@@ -81,6 +120,51 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
     items.push({ label: t('grid.trash'), tone: 'danger', onSelect: () => void actions.trashOne(image.id) });
     return items;
   }
+
+  const selectionMove =
+    collection && chosen.length > 0
+      ? moves.menuItem(
+          () => chosen,
+          current,
+          () => {
+            setOpen({ kind: 'sections', itemIds: chosen });
+          },
+          clear,
+        )
+      : undefined;
+
+  // The bar shows two actions and "Move to trash"; the others are under "…" so that it stays one row
+  // (PRD library-selected.html).
+  const barActions: MenuItem[] = [
+    {
+      label: t('grid.addToCollection'),
+      onSelect: () => {
+        setOpen({ kind: 'addMany' });
+      },
+    },
+    ...(selectionMove ? [selectionMove] : []),
+    {
+      label: t('grid.compress'),
+      onSelect: () => {
+        setOpen({ kind: 'compress' });
+      },
+    },
+    ...(collection
+      ? [
+          {
+            label: t('grid.removeFromCollection'),
+            onSelect: () => void run(() => actions.removeFromCollection(collection, chosen)),
+          },
+        ]
+      : []),
+  ];
+  const shownActions = barActions.slice(0, BAR_ACTIONS);
+  const moreActions = barActions.slice(BAR_ACTIONS);
+  const trashChosen = () =>
+    void run(() => {
+      const [only] = chosen;
+      return chosen.length === 1 && only ? actions.trashOne(only) : actions.trashMany(chosen);
+    });
 
   if (grid.error) {
     return (
@@ -123,49 +207,39 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
           clearLabel={t('grid.clearSelection')}
           onClear={clear}
         >
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy}
-            onClick={() => {
-              setOpen({ kind: 'addMany' });
-            }}
-          >
-            {t('grid.addToCollection')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy}
-            onClick={() => {
-              setOpen({ kind: 'compress' });
-            }}
-          >
-            {t('grid.compress')}
-          </Button>
-          {collection && (
-            <Button
-              variant="secondary"
-              size="small"
-              disabled={busy}
-              onClick={() => void run(() => actions.removeFromCollection(collection, chosen))}
-            >
-              {t('grid.removeFromCollection')}
-            </Button>
+          {shownActions.map((action, index) =>
+            action.items ? (
+              <Menu
+                key={action.label}
+                label={action.label}
+                trigger={action.label}
+                triggerClassName={buttonClassName(index === 0 ? 'secondary' : 'quiet', 'small')}
+                align="start"
+                items={action.items}
+              />
+            ) : (
+              <Button
+                key={action.label}
+                variant={index === 0 ? 'secondary' : 'quiet'}
+                size="small"
+                disabled={busy}
+                onClick={action.onSelect}
+              >
+                {action.label}
+              </Button>
+            ),
           )}
-          <Button
-            variant="danger-outline"
-            size="small"
-            disabled={busy}
-            onClick={() =>
-              void run(() => {
-                const [only] = chosen;
-                return chosen.length === 1 && only ? actions.trashOne(only) : actions.trashMany(chosen);
-              })
-            }
-          >
+          <Button variant="quiet" size="small" className={styles['danger']} disabled={busy} onClick={trashChosen}>
             {t('grid.trash')}
           </Button>
+          {moreActions.length > 0 && (
+            <Menu
+              label={t('grid.moreForSelection')}
+              trigger={<MoreIcon />}
+              triggerClassName={styles['barMore']}
+              items={moreActions}
+            />
+          )}
         </SelectionBar>
       )}
       {open?.kind === 'collections' && (
@@ -193,6 +267,21 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
           onDone={() => {
             setOpen(undefined);
             clear();
+          }}
+        />
+      )}
+      {open?.kind === 'sections' && collection && (
+        <MoveToSectionDialog
+          collection={collection}
+          current={current}
+          onChoose={(target) => {
+            void moves.moveTo(open.itemIds, target).then((done) => {
+              setOpen(undefined);
+              if (done) clear();
+            });
+          }}
+          onClose={() => {
+            setOpen(undefined);
           }}
         />
       )}

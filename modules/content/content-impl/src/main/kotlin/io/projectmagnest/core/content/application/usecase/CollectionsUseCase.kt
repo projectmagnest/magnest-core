@@ -3,6 +3,7 @@ package io.projectmagnest.core.content.application.usecase
 import io.projectmagnest.core.common.paging.Page
 import io.projectmagnest.core.common.paging.PageRequest
 import io.projectmagnest.core.content.application.port.CollectionRepository
+import io.projectmagnest.core.content.application.port.CollectionVisibility
 import io.projectmagnest.core.content.application.port.ItemListings
 import io.projectmagnest.core.content.domain.Collection
 import io.projectmagnest.core.content.domain.CollectionDescription
@@ -32,6 +33,7 @@ data class CollectionCommand(
 open class CollectionsUseCase(
     private val collections: CollectionRepository,
     private val listings: ItemListings,
+    private val visibility: CollectionVisibility,
     private val period: TrashPeriod,
     private val clock: Clock,
     private val newId: () -> UUID = UUID::randomUUID,
@@ -71,43 +73,56 @@ open class CollectionsUseCase(
         return get(owner, id)
     }
 
-    /** CORE-COL-7: the images stay in the library and in their other collections. */
+    /**
+     * CORE-COL-7: the images stay in the library and in their other collections. With [withImages] those in no other
+     * collection go to the trash with it, at the same moment (CORE-HID-6).
+     */
     @Transactional
     open fun trash(
         owner: UUID,
         id: UUID,
+        withImages: Boolean = false,
     ) {
-        if (!collections.trash(owner, id, period.movedAt(now()))) throw CollectionNotFoundException()
+        val dates = period.movedAt(now())
+        if (!collections.exists(owner, id)) throw CollectionNotFoundException()
+        if (withImages) visibility.trashImagesOnlyIn(owner, id, dates)
+        if (!collections.trash(owner, id, dates)) throw CollectionNotFoundException()
     }
 
     /**
      * "Undo" and restoring from the trash (CORE-TRASH-1, 3): back with its images (those deleted forever are gone),
-     * under a numbered name if its name was taken meanwhile.
+     * under a numbered name if its name was taken meanwhile, hidden if it was (CORE-HID-6). With [withImages] the
+     * images that went to the trash with it come back too.
      */
     @Transactional
     open fun restore(
         owner: UUID,
         id: UUID,
+        withImages: Boolean = false,
     ): Collection {
         val name = collections.trashedName(owner, id) ?: throw CollectionNotFoundException()
+        if (withImages) visibility.restoreImagesTrashedWith(owner, id)
         val free = CollectionName.of(name).firstFree(collections.liveNames(owner))
         if (!collections.restore(owner, id, free)) throw CollectionNotFoundException()
         return get(owner, id)
     }
 
+    /** CORE-COL-4: every image; with [outsideSections] only those in no section (CORE-SEC-2). */
     @Transactional(readOnly = true)
     open fun items(
         owner: UUID,
         id: UUID,
         request: PageRequest,
+        outsideSections: Boolean = false,
     ): Page<ImageItem> {
         if (!collections.exists(owner, id)) throw CollectionNotFoundException()
-        return listings.collection(id, request)
+        return if (outsideSections) listings.outsideSections(id, request) else listings.collection(id, request)
     }
 
     /**
-     * Adds images; an [CollectionEntry.addedAt] puts one back at its old place ("Undo", CORE-COL-6), but never in the
-     * future. Images already in the collection keep their place.
+     * Adds images; an [CollectionEntry.addedAt] puts one back at its old place and [CollectionEntry.sectionId] into its
+     * old section ("Undo", CORE-COL-6), the time never in the future, a section that is gone ignored. Images already
+     * in the collection keep their place and section.
      */
     @Transactional
     open fun add(
@@ -118,13 +133,20 @@ open class CollectionsUseCase(
         val now = now()
         val chosen = ItemSelection.of(entries.map { it.itemId })
         if (!collections.exists(owner, id)) throw CollectionNotFoundException()
-        val times = entries.associate { it.itemId to minOf(it.addedAt?.truncatedTo(ChronoUnit.MICROS) ?: now, now) }
-        if (!collections.addItems(owner, id, chosen.associateWith { times.getValue(it) })) {
-            throw ItemNotFoundException()
-        }
+        val byItem = entries.associateBy { it.itemId }
+        val resolved =
+            chosen.map { itemId ->
+                val entry = byItem.getValue(itemId)
+                CollectionEntry(
+                    itemId,
+                    minOf(entry.addedAt?.truncatedTo(ChronoUnit.MICROS) ?: now, now),
+                    entry.sectionId,
+                )
+            }
+        if (!collections.addItems(owner, id, resolved)) throw ItemNotFoundException()
     }
 
-    /** CORE-COL-6: answers the images that were in the collection with their times, for "Undo". */
+    /** CORE-COL-6: answers the images that were in the collection with their times and sections, for "Undo". */
     @Transactional
     open fun remove(
         owner: UUID,

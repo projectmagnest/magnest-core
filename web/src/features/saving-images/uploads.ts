@@ -2,10 +2,13 @@ import { ApiError, CONNECTION_LOST } from '@/shared/api';
 import type { SaveMode, UploadOptions, UploadResult } from './api';
 import { revoke } from './objectUrl';
 
-/** Where a group of files goes: a collection with its name, or Unsorted (no `collectionId`). */
+/** Where a group of files goes: a collection with its name, or Unsorted (no `collectionId`); maybe a section. */
 export interface Destination {
   collectionId?: string;
   name?: string;
+  sectionId?: string;
+  /** The collection is hidden from the library: the message after saving says so (CORE-HID-5). */
+  hidden?: boolean;
 }
 
 export type UploadStatus = 'waiting' | 'uploading' | 'saved' | 'duplicate' | 'failed';
@@ -22,7 +25,7 @@ export interface Upload {
   /** Bytes sent so far. */
   sent: number;
   /** The image already in the library (status `duplicate`). */
-  duplicateOf?: { itemId: string; savedAt: string } | undefined;
+  duplicateOf?: { itemId: string; savedAt: string; collectionId?: string | null | undefined } | undefined;
   /** Why it failed (status `failed`): the server's code or HTTP status, and whether trying again may help. */
   failure?: { code?: string | undefined; status: number; canRetry: boolean } | undefined;
 }
@@ -158,6 +161,7 @@ export class UploadManager {
       const result = await this.send(upload.file, {
         mode: upload.mode,
         collectionId: upload.destination.collectionId,
+        sectionId: upload.destination.sectionId,
         saveDuplicate: upload.saveDuplicate,
         signal: controller.signal,
         onProgress: (sent) => {

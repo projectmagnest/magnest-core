@@ -13,7 +13,9 @@ hourly).
 - Images: `POST /api/v1/items/trash {itemIds}` (1 to 500) sets `item.deleted_at` and `item.purge_at`. They disappear
   from every grid, count, cover and the item view at once; images that are someone else's or already in the trash are
   ignored. `POST /api/v1/items/collection-count {itemIds}` says how many of them are in collections, for the message.
-- A collection: `DELETE /api/v1/collections/{id}` sets `collection.deleted_at` and `purge_at`; its images stay.
+- A collection: `DELETE /api/v1/collections/{id}` sets `collection.deleted_at` and `purge_at`; its images stay. With
+  `?withImages=true` its images in no other collection go to the trash with it, at the same moment
+  ([hidden collections](hidden-collections.md#moving-a-hidden-collection-to-the-trash-core-hid-6)).
 - `collection_item` rows stay in both cases, so a later restore brings everything back where it was. Its name is free
   for a new collection at once (the unique index ignores the trash).
 - Items in the trash still point to their files: storage keeps them, and they still count as the user's storage.
@@ -50,7 +52,8 @@ Only the user's own entries: anyone else's is `content.item-not-found` / `conten
 - A collection: `POST /api/v1/collections/{id}/restore` answers the collection. Images that were in it are in it again,
   unless they were deleted forever. If the user gave its name to another collection meanwhile, it gets the first free
   number (`CollectionName.firstFree`: "Autumn palette 2", shortened to fit 100 characters), the rule of CORE-COL-7; a
-  name taken at the same moment ends at the unique index (`content.collection-name-taken`).
+  name taken at the same moment ends at the unique index (`content.collection-name-taken`). A hidden collection comes
+  back hidden; `?withImages=true` also restores the images that went to the trash with it.
 
 ## Deleting forever (CORE-TRASH-4)
 

@@ -35,7 +35,11 @@ class CollectionsController(
     }
 
     override fun listCollectionNames(): ResponseEntity<List<ApiCollectionName>> =
-        ResponseEntity.ok(collectionNames.execute(currentOwner()).map { ApiCollectionName(it.id, it.name) })
+        ResponseEntity.ok(
+            collectionNames.execute(currentOwner()).map {
+                ApiCollectionName(it.id, it.name, hidden = it.hidden.takeIf { hidden -> hidden })
+            },
+        )
 
     override fun createCollection(collectionDetails: CollectionDetails): ResponseEntity<ApiCollection> =
         ResponseEntity
@@ -51,26 +55,44 @@ class CollectionsController(
     ): ResponseEntity<ApiCollection> =
         ResponseEntity.ok(collections.update(currentOwner(), collectionId, collectionDetails.toCommand()).toApi())
 
-    override fun trashCollection(collectionId: UUID): ResponseEntity<Unit> {
-        collections.trash(currentOwner(), collectionId)
+    override fun trashCollection(
+        collectionId: UUID,
+        withImages: Boolean,
+    ): ResponseEntity<Unit> {
+        collections.trash(currentOwner(), collectionId, withImages)
         return ResponseEntity.noContent().build()
     }
 
-    override fun restoreCollection(collectionId: UUID): ResponseEntity<ApiCollection> =
-        ResponseEntity.ok(collections.restore(currentOwner(), collectionId).toApi())
+    override fun restoreCollection(
+        collectionId: UUID,
+        withImages: Boolean,
+    ): ResponseEntity<ApiCollection> =
+        ResponseEntity.ok(collections.restore(currentOwner(), collectionId, withImages).toApi())
 
     override fun listCollectionItems(
         collectionId: UUID,
+        outsideSections: Boolean?,
         limit: Int?,
         after: String?,
     ): ResponseEntity<GridImagePage> =
-        ResponseEntity.ok(collections.items(currentOwner(), collectionId, PageRequest.of(limit, after)).toApi())
+        ResponseEntity.ok(
+            collections
+                .items(currentOwner(), collectionId, PageRequest.of(limit, after), outsideSections == true)
+                .toApi(),
+        )
 
     override fun addToCollection(
         collectionId: UUID,
         collectionAdditions: CollectionAdditions,
     ): ResponseEntity<Unit> {
-        val entries = collectionAdditions.items.map { CollectionEntry(it.itemId, it.addedAt?.toInstant()) }
+        val entries =
+            collectionAdditions.items.map {
+                CollectionEntry(
+                    it.itemId,
+                    it.addedAt?.toInstant(),
+                    it.sectionId,
+                )
+            }
         collections.add(currentOwner(), collectionId, entries)
         return ResponseEntity.noContent().build()
     }
@@ -81,7 +103,9 @@ class CollectionsController(
     ): ResponseEntity<CollectionRemovals> {
         val removed = collections.remove(currentOwner(), collectionId, itemIds.itemIds)
         return ResponseEntity.ok(
-            CollectionRemovals(items = removed.map { CollectionAddition(it.itemId, it.addedAt?.toApi()) }),
+            CollectionRemovals(
+                items = removed.map { CollectionAddition(it.itemId, it.addedAt?.toApi(), it.sectionId) },
+            ),
         )
     }
 

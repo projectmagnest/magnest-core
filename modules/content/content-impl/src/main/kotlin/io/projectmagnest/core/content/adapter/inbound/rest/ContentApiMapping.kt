@@ -6,12 +6,14 @@ import io.projectmagnest.core.content.domain.Collection
 import io.projectmagnest.core.content.domain.CompressionRules
 import io.projectmagnest.core.content.domain.ImageFile
 import io.projectmagnest.core.content.domain.ImageItem
+import io.projectmagnest.core.content.domain.Section
 import io.projectmagnest.core.openapi.content.model.CollectionRef
 import io.projectmagnest.core.openapi.content.model.GridImage
 import io.projectmagnest.core.openapi.content.model.GridImagePage
 import io.projectmagnest.core.openapi.content.model.ImageFormat
 import io.projectmagnest.core.openapi.content.model.ImageStorage
 import io.projectmagnest.core.openapi.content.model.ItemDetail
+import io.projectmagnest.core.openapi.content.model.SectionRef
 import io.projectmagnest.core.openapi.content.model.StoredAs
 import io.projectmagnest.core.storage.api.FileContent
 import org.springframework.core.io.InputStreamResource
@@ -25,6 +27,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import io.projectmagnest.core.openapi.content.model.Collection as ApiCollection
+import io.projectmagnest.core.openapi.content.model.Section as ApiSection
 
 /** Stored files and previews never change: the browser may keep them for a year. */
 private val FILE_CACHE_TIME: Duration = Duration.ofDays(365)
@@ -54,6 +57,19 @@ internal fun Collection.toApi() =
         newestImages = newestImages.map { it.toGridImage() },
         createdAt = createdAt.toApi(),
         description = description,
+        sectionCount = sectionCount,
+        imagesOutsideSections = imagesOutsideSections,
+        hidden = hidden,
+    )
+
+internal fun Section.toApi() =
+    ApiSection(
+        id = id,
+        collectionId = collectionId,
+        name = name,
+        imageCount = imageCount,
+        createdAt = createdAt.toApi(),
+        newestImage = newestImage?.toGridImage(),
     )
 
 /**
@@ -96,7 +112,10 @@ internal fun ItemDetailResult.toApi() =
     ItemDetail(
         image = image.toGridImage(),
         propertySize = image.file.size,
-        collections = collections.map { CollectionRef(it.id, it.name) },
+        collections =
+            collections.map { ref ->
+                CollectionRef(ref.id, ref.name, ref.section?.let { SectionRef(it.id, it.name) })
+            },
         description = image.description,
         fileName = image.fileName,
         sourceUrl = image.sourceUrl,

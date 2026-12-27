@@ -28,6 +28,19 @@ interface ItemListings {
         request: PageRequest,
     ): Page<ImageItem>
 
+    /** Images of a section, newest addition to the collection first (CORE-SEC-3); the caller checked both. */
+    fun section(
+        collectionId: UUID,
+        sectionId: UUID,
+        request: PageRequest,
+    ): Page<ImageItem>
+
+    /** Images of a collection in no section, newest addition first (CORE-SEC-2); the caller checked it. */
+    fun outsideSections(
+        collectionId: UUID,
+        request: PageRequest,
+    ): Page<ImageItem>
+
     fun counts(owner: UUID): LibraryCounts
 
     /** The images before and after [item] in [grid]'s order; none if the item is not in that grid. */

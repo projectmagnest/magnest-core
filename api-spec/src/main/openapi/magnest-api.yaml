@@ -5,7 +5,7 @@ openapi: 3.0.3
 info:
   title: Magnest API
   description: HTTP API of a Magnest server, used by the web app, the browser extension and the mobile apps.
-  version: 1.4.0
+  version: 1.5.0
 servers:
   - url: /
 tags:
@@ -41,6 +41,10 @@ tags:
     description: The user's library and Unsorted (CORE-LIB, CORE-COL-8). Owned by the content context.
   - name: collections
     description: The user's collections (CORE-COL). Owned by the content context.
+  - name: sections
+    description: The sections inside a collection (CORE-SEC). Owned by the content context.
+  - name: hidden-collections
+    description: Hiding collections from the library (CORE-HID). Owned by the content context.
   - name: items
     description: One saved image, its files and details (CORE-ITEM). Owned by the content context.
   - name: compression
@@ -152,10 +156,24 @@ paths:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections'
   /api/v1/collections/{collectionId}:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}'
+  /api/v1/collections/{collectionId}/hidden:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1hidden'
+  /api/v1/collections/{collectionId}/trash-check:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1trash-check'
   /api/v1/collections/{collectionId}/items:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1items'
   /api/v1/collections/{collectionId}/items/removal:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1items~1removal'
+  /api/v1/collections/{collectionId}/sections:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1sections'
+  /api/v1/collections/{collectionId}/sections/{sectionId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1sections~1{sectionId}'
+  /api/v1/collections/{collectionId}/sections/{sectionId}/restore:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1sections~1{sectionId}~1restore'
+  /api/v1/collections/{collectionId}/sections/{sectionId}/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1sections~1{sectionId}~1items'
+  /api/v1/collections/{collectionId}/item-sections:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1item-sections'
   /api/v1/items/{itemId}:
     $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}'
   /api/v1/items/{itemId}/details:

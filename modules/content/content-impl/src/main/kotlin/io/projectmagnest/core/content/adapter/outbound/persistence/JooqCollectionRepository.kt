@@ -2,24 +2,25 @@ package io.projectmagnest.core.content.adapter.outbound.persistence
 
 import io.projectmagnest.core.common.paging.Page
 import io.projectmagnest.core.common.paging.PageRequest
-import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.records.CollectionRecord
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.COLLECTION_ITEM
 import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.ITEM
+import io.projectmagnest.core.content.adapter.outbound.persistence.jooq.tables.references.SECTION
 import io.projectmagnest.core.content.application.port.CollectionRepository
 import io.projectmagnest.core.content.domain.Collection
 import io.projectmagnest.core.content.domain.CollectionEntry
 import io.projectmagnest.core.content.domain.CollectionName
 import io.projectmagnest.core.content.domain.CollectionNameTakenException
-import io.projectmagnest.core.content.domain.ImageItem
 import io.projectmagnest.core.content.domain.TrashDates
 import io.projectmagnest.core.persistence.KeysetListing
 import io.projectmagnest.core.persistence.SortKey
 import org.jooq.Condition
 import org.jooq.DSLContext
-import org.jooq.impl.DSL.count
+import org.jooq.Field
+import org.jooq.impl.DSL.field
 import org.jooq.impl.DSL.greatest
 import org.jooq.impl.DSL.lower
+import org.jooq.impl.DSL.select
 import org.jooq.impl.DSL.`val`
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Repository
@@ -32,6 +33,7 @@ class JooqCollectionRepository(
     private val dsl: DSLContext,
 ) : CollectionRepository {
     private val details = CollectionDetailsReader(dsl)
+    private val sections = JooqSectionRepository(dsl)
 
     /** Newest addition (else creation) first; index `collection_list_idx`. */
     private val collections =
@@ -160,13 +162,13 @@ class JooqCollectionRepository(
     override fun addItems(
         owner: UUID,
         collectionId: UUID,
-        entries: Map<UUID, Instant>,
+        entries: List<CollectionEntry>,
     ): Boolean {
         val found =
             dsl.fetchCount(
                 ITEM,
                 ITEM.ID
-                    .`in`(entries.keys)
+                    .`in`(entries.map { it.itemId })
                     .and(ITEM.OWNER_ID.eq(owner))
                     .and(ITEM.DELETED_AT.isNull),
             )
@@ -177,15 +179,24 @@ class JooqCollectionRepository(
                     COLLECTION_ITEM.COLLECTION_ID,
                     COLLECTION_ITEM.ITEM_ID,
                     COLLECTION_ITEM.ADDED_AT,
+                    COLLECTION_ITEM.SECTION_ID,
                 )
-            entries.forEach { (itemId, addedAt) -> insert.values(collectionId, itemId, addedAt.utc()) }
-            val added = insert.onConflictDoNothing().execute()
-            if (added > 0) {
+            entries.forEach {
+                insert.values(
+                    `val`(collectionId),
+                    `val`(it.itemId),
+                    `val`(it.addedAt!!.utc()),
+                    sectionOf(collectionId, it.sectionId),
+                )
+            }
+            val added = insert.onConflictDoNothing().returning(COLLECTION_ITEM.SECTION_ID).fetch()
+            if (added.isNotEmpty()) {
                 dsl
                     .update(COLLECTION)
-                    .set(COLLECTION.SORT_AT, greatest(COLLECTION.SORT_AT, `val`(entries.values.max().utc())))
+                    .set(COLLECTION.SORT_AT, greatest(COLLECTION.SORT_AT, `val`(entries.maxOf { it.addedAt!! }.utc())))
                     .where(COLLECTION.ID.eq(collectionId))
                     .execute()
+                sections.refreshOrder(added.mapNotNull { it.sectionId }.toSet())
             }
         }
         return found == entries.size
@@ -194,19 +205,40 @@ class JooqCollectionRepository(
     override fun removeItems(
         collectionId: UUID,
         ids: Set<UUID>,
-    ): List<CollectionEntry> =
-        dsl
-            .deleteFrom(COLLECTION_ITEM)
-            .where(COLLECTION_ITEM.COLLECTION_ID.eq(collectionId))
-            .and(COLLECTION_ITEM.ITEM_ID.`in`(ids))
-            .returning(COLLECTION_ITEM.ITEM_ID, COLLECTION_ITEM.ADDED_AT)
-            .fetch {
-                CollectionEntry(
-                    it.get(COLLECTION_ITEM.ITEM_ID)!!,
-                    it.get(COLLECTION_ITEM.ADDED_AT)!!.toInstant(),
-                )
-            }
+    ): List<CollectionEntry> {
+        val removed =
+            dsl
+                .deleteFrom(COLLECTION_ITEM)
+                .where(COLLECTION_ITEM.COLLECTION_ID.eq(collectionId))
+                .and(COLLECTION_ITEM.ITEM_ID.`in`(ids))
+                .returning(COLLECTION_ITEM.ITEM_ID, COLLECTION_ITEM.ADDED_AT, COLLECTION_ITEM.SECTION_ID)
+                .fetch {
+                    CollectionEntry(
+                        it.get(COLLECTION_ITEM.ITEM_ID)!!,
+                        it.get(COLLECTION_ITEM.ADDED_AT)!!.toInstant(),
+                        it.get(COLLECTION_ITEM.SECTION_ID),
+                    )
+                }
+        sections.refreshOrder(removed.mapNotNull { it.sectionId }.toSet())
+        return removed
+    }
 }
+
+/** [sectionId] if it is a section of [collectionId] at the moment of the write, else no section. */
+internal fun sectionOf(
+    collectionId: UUID,
+    sectionId: UUID?,
+): Field<UUID?> =
+    if (sectionId == null) {
+        `val`(null, COLLECTION_ITEM.SECTION_ID)
+    } else {
+        field(
+            select(SECTION.ID)
+                .from(SECTION)
+                .where(SECTION.ID.eq(sectionId))
+                .and(SECTION.COLLECTION_ID.eq(collectionId)),
+        )
+    }
 
 private fun <T> nameMustBeFree(write: () -> T): T =
     try {

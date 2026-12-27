@@ -49,6 +49,10 @@ data class TrashedCollection(
     val imageCount: Long,
     val newestImages: List<ImageItem>,
     val dates: TrashDates,
+    /** It was hidden and comes back hidden (CORE-HID-6). */
+    val hidden: Boolean = false,
+    /** Images that went to the trash with it and are still there (CORE-HID-6). */
+    val imagesTrashedWithIt: Long = 0,
 )
 
 /** How many of the user's images and collections are in the trash. */

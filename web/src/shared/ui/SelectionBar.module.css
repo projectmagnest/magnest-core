@@ -4,6 +4,10 @@
   left: calc(50% + 120px);
   transform: translateX(-50%);
   z-index: 12;
+  /* Its own width, not the room right of its left edge (which would wrap the actions much too early). */
+  width: max-content;
+  max-width: calc(100vw - 240px - 2 * var(--space-6));
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -48,6 +52,8 @@
     right: var(--space-3);
     bottom: var(--space-3);
     transform: none;
+    width: auto;
+    max-width: none;
     flex-wrap: wrap;
     padding-left: var(--space-4);
   }

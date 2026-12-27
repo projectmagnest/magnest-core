@@ -50,10 +50,17 @@ export function useTrashActions() {
       return true;
     },
 
-    /** A collection with its images; under a numbered name if its name was taken meanwhile. */
-    async restoreCollection(collection: { id: string; name: string }): Promise<boolean> {
+    /**
+     * A collection with its images; under a numbered name if its name was taken meanwhile. A hidden collection also
+     * brings back the images that went to the trash with it (CORE-HID-6, decision Q2 A).
+     */
+    async restoreCollection(collection: {
+      id: string;
+      name: string;
+      imagesTrashedWithIt?: number | null | undefined;
+    }): Promise<boolean> {
       try {
-        const restored = await undo.restoreCollection(collection.id);
+        const restored = await undo.restoreCollection(collection.id, (collection.imagesTrashedWithIt ?? 0) > 0);
         toast({
           text:
             restored.name === collection.name

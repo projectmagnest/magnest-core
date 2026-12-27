@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { previewUrl } from '@/features/library';
+import { HiddenTag, previewUrl } from '@/features/library';
 import { Alert, Button, LoadMore, useToast } from '@/shared/ui';
 import { useDeleteCollectionForever, useTrashedCollections, type TrashedCollection } from './api';
 import { DaysLeft } from './DaysLeft';
@@ -46,7 +46,15 @@ export function TrashCollections({ empty }: { empty: ReactNode }) {
                 ))}
               </span>
               <span className={styles['entryText']}>
-                <span className={styles['entryName']}>{collection.name}</span>
+                <span className={styles['entryName']}>
+                  {collection.name}
+                  {collection.hidden && (
+                    <>
+                      {' '}
+                      <HiddenTag />
+                    </>
+                  )}
+                </span>
                 <span className={styles['muted']}>
                   {t('trash.collectionImages', { count: collection.imageCount })}
                   {' · '}

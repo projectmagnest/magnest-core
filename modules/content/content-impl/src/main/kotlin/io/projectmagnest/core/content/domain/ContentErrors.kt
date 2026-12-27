@@ -13,6 +13,17 @@ class ItemNotFoundException : NotFoundException("content.item-not-found", "The i
 class CollectionNotFoundException :
     NotFoundException("content.collection-not-found", "The collection was not found.")
 
+/** Not a section of this collection, or a deleted one that can no longer be put back (CORE-SEC-3, 8). */
+class SectionNotFoundException : NotFoundException("content.section-not-found", "The section was not found.")
+
+/** A section name is empty or longer than 100 characters (CORE-SEC-4). */
+class SectionNameInvalidException :
+    RuleViolationException("content.section-name-invalid", "A name needs 1 to 100 characters.")
+
+/** The collection already has a section with this name, ignoring upper and lower case (CORE-SEC-4). */
+class SectionNameTakenException :
+    ConflictException("content.section-name-taken", "This collection already has a section with this name.")
+
 /** The image has no preview of this kind (an animated preview of a still image). */
 class PreviewNotFoundException : NotFoundException("content.preview-not-found", "The preview was not found.")
 

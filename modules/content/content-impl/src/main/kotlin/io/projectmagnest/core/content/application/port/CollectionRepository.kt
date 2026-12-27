@@ -73,16 +73,18 @@ interface CollectionRepository {
     ): Page<Collection>
 
     /**
-     * Puts the owner's images into the collection, each with its time; images already in it stay as they are.
-     * Returns `false` (and adds nothing) if one of them is not the owner's or is in the trash.
+     * Puts the owner's images into the collection, each with its time and section ([CollectionEntry.addedAt] is
+     * set); images already in it stay as they are. A section that is not (or no longer) one of this collection is
+     * left out: the image goes into no section. Returns `false` (and adds nothing) if one of the images is not the
+     * owner's or is in the trash.
      */
     fun addItems(
         owner: UUID,
         collectionId: UUID,
-        entries: Map<UUID, Instant>,
+        entries: List<CollectionEntry>,
     ): Boolean
 
-    /** Takes the images out of the collection and answers those that were in it, with their times. */
+    /** Takes the images out of the collection and answers those that were in it, with their times and sections. */
     fun removeItems(
         collectionId: UUID,
         ids: Set<UUID>,

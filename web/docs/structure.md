@@ -32,11 +32,19 @@ web/src
   grids with other actions, like the trash),
   the content hooks (`api.ts`: grids, counts, collections, items, and `useUndo` for "Undo" from a message), the
   collection chooser, download choices, `useImageActions` (trash, remove from a collection, each with its message),
+  sections of a collection (`useSections`, `useSectionMoves` for "Move to section" with its message and "Undo",
+  `MoveToSectionDialog` for every section; the grid sources `section` and `outside-sections`),
   compressing (`compression.ts` hooks, `CompressDialog` for one image or a selection, and `CompressionRunNotices`,
   mounted once in the app shell, which shows the summary of each finished run, also on the next visit, and asks the
   server only while a run is going) and the paths (`itemPath`, `gridPath`). `collections`, `item-view` and `trash` import them from `@/features/library`;
   `library` never imports them, so there is no cycle. Content mutations invalidate everything under `['content']`
   without waiting, so a page can leave a collection or image it just moved to the trash before it is loaded again.
+- **Hidden collections** (CORE-HID-1 to 6): the server decides what the library shows; the web app only shows
+  `Collection.hidden`. `HiddenTag` and `EyeOffIcon` (the crossed-out eye with "Hidden") come from `library` and are
+  used by `collections` (list, page, trash question), `saving-images` (save popup) and `trash`. `collections` holds
+  `useCollectionHiding` (hide or show at once, message with "Undo") and `useCollectionTrash` with `HiddenTrashDialog`
+  (a hidden collection asks first, `trash-check`, "Also move these images to the trash"; "Undo" and the trash page
+  restore it with `withImages=true`). A duplicate that is hidden opens inside its collection (`DuplicateOf.collectionId`).
 - **Trash** (`trash`, CORE-TRASH-2 to 4): its queries live under `['content', 'trash']`, so moving anything to the
   trash or restoring it refreshes the trash too. Images in the trash use their own preview URL
   (`/api/v1/trash/items/{id}/preview/{size}`); restoring goes through `useUndo` (`useTrashActions`), so the message
@@ -94,9 +102,10 @@ web/src
 | Path | Page | Feature |
 | --- | --- | --- |
 | `/` | Library: all images, newest first, loads in parts; empty state; HTTP hint for admins on a home server and the second factor recommendation above the grid; selection bar with Compress (CORE-LIB-1 to 4, CORE-COMP-4, CORE-START-6, CORE-AUTH-4). In the app shell. | `library` |
-| `/collections` | Collections: Unsorted first, large entries or tiles (remembered per browser), New collection (CORE-COL-1, 2, 3). | `collections` |
+| `/collections` | Collections: Unsorted first, large entries or tiles (remembered per browser), New collection (CORE-COL-1, 2, 3); hidden ones with "Hidden" and dimmed images, "…" on large entries with Hide from library / Show in library (CORE-HID-1 to 3). | `collections` |
 | `/collections/unsorted` | Unsorted: images in no collection (CORE-COL-8). | `collections` |
-| `/collections/:collectionId` | One collection: grid, Edit, Move to trash with "Undo", remove images (CORE-COL-4 to 7). | `collections` |
+| `/collections/:collectionId` | One collection: grid, Edit, Move to trash with "Undo", remove images (CORE-COL-4 to 7); with sections their cards (two rows, "Show all"), "New section" and the images in no section (CORE-SEC-1, 2, 4); Hide from library / Show in library, the line under the name of a hidden one, the question before moving it to the trash (CORE-HID-1 to 3, 6). | `collections` |
+| `/collections/:collectionId/sections/:sectionId` | One section: its images, "Add images" into it, Rename, Delete section with "Undo" (CORE-SEC-3, 7, 8, 9). | `collections` |
 | `/trash?tab=images\|collections` | Trash: images and collections on tabs with numbers, last deleted first, days left, Restore, Delete forever, Empty trash, the empty state (CORE-TRASH-2 to 4). | `trash` |
 | `/trash/items/:itemId` | One image in the trash: preview, days left, dates, the collections it was in, Restore, Delete forever; no editing (CORE-TRASH-2 to 4). | `trash` |
 | (any page in the app shell) | Saving images: "Add images" buttons, drop and paste anywhere, the save popup (collection, new collection, save mode), the upload panel with progress, retry, duplicates; the disk warning at the top (CORE-IMG-1 to 7, 11, 12). No route of its own. | `saving-images` |

@@ -494,7 +494,8 @@
     "selected_other": "{{count}} selected",
     "clearSelection": "Clear the selection",
     "loadFailed": "These images could not be loaded.",
-    "compress": "Compress"
+    "compress": "Compress",
+    "moreForSelection": "More actions for the selected images"
   },
   "contentToasts": {
     "trashed": "Moved to the trash.",
@@ -558,7 +559,8 @@
     "descriptionLabel": "Description (optional)",
     "descriptionInvalid": "A description has at most 2000 characters.",
     "save": "Save",
-    "failed": "That did not work. Try again."
+    "failed": "That did not work. Try again.",
+    "moreActionsFor": "More actions for {{name}}"
   },
   "collection": {
     "back": "Collections",
@@ -572,7 +574,12 @@
     "notFoundText": "It does not exist, or it is not yours.",
     "loadFailed": "The collection could not be loaded.",
     "trashed": "\"{{name}}\" moved to the trash. Its images stay in your library.",
-    "restoredAs": "Restored as \"{{name}}\", because the name was taken."
+    "restoredAs": "Restored as \"{{name}}\", because the name was taken.",
+    "descriptionSections_one": "{{images}} · {{count, number}} section",
+    "descriptionSections_other": "{{images}} · {{count, number}} sections",
+    "images_one": "{{count, number}} image",
+    "images_other": "{{count, number}} images",
+    "newSection": "New section"
   },
   "unsorted": {
     "title": "Unsorted",
@@ -609,7 +616,8 @@
     "closeFullSize": "Close the full size",
     "notFound": "Image not found",
     "notFoundText": "It does not exist, or it is not yours.",
-    "loadFailed": "The image could not be loaded."
+    "loadFailed": "The image could not be loaded.",
+    "inSection": "{{collection}} › {{section}}"
   },
   "saving": {
     "addImages": "Add images",
@@ -695,7 +703,9 @@
     "skip": "Skip",
     "skipAll": "Skip all",
     "saveAnyway": "Save anyway",
-    "saveAllAnyway": "Save all anyway"
+    "saveAllAnyway": "Save all anyway",
+    "savedHidden": "Saved to {{target}}, hidden from the library",
+    "openCollection": "Open {{target}}"
   },
   "diskSpace": {
     "lowTitle": "The server is running out of disk space.",
@@ -951,5 +961,82 @@
       "updaterMissing": "The updater does not answer, so Magnest cannot update itself. Reload the page to see how to update by hand.",
       "alreadyRunning": "An update is already running."
     }
+  },
+  "sections": {
+    "heading": "Sections",
+    "showAll": "Show all {{count, number}} sections",
+    "showFewer": "Show fewer",
+    "images_one": "{{count, number}} image",
+    "images_other": "{{count, number}} images",
+    "cardActions": "Actions for the section {{name}}",
+    "rename": "Rename",
+    "delete": "Delete section",
+    "newSection": "New section",
+    "outside_one": "Not in a section · {{count, number}} image",
+    "outside_other": "Not in a section · {{count, number}} images",
+    "allSorted": "Every image of this collection is in a section.",
+    "loadFailed": "The sections could not be loaded.",
+    "back": "{{name}}",
+    "description_one": "{{count, number}} image · newest first",
+    "description_other": "{{count, number}} images · newest first",
+    "moreActions": "More actions for this section",
+    "empty": "Nothing here yet. Move images here from the collection, or add images.",
+    "notFound": "Section not found",
+    "notFoundText": "It was deleted, or it is not yours.",
+    "createTitle": "New section",
+    "createText": "Inside \"{{name}}\". Images can be moved into it afterwards.",
+    "create": "Create section",
+    "renameTitle": "Rename section",
+    "save": "Save",
+    "cancel": "Cancel",
+    "nameRequired": "Enter a name.",
+    "nameInvalid": "A name has at most 100 characters.",
+    "nameTaken": "This collection already has a section called \"{{name}}\".",
+    "deleted_one": "\"{{name}}\" deleted. Its {{count, number}} image is back under Not in a section.",
+    "deleted_other": "\"{{name}}\" deleted. Its {{count, number}} images are back under Not in a section.",
+    "deletedEmpty": "\"{{name}}\" deleted.",
+    "restoredAs": "Restored as \"{{name}}\", because the name was taken.",
+    "undoGone": "The section can no longer be put back. Its images are under Not in a section.",
+    "moveTo": "Move to section",
+    "moveTitle": "Move to section",
+    "moveSubtitle": "Sections of \"{{name}}\"",
+    "listLabel": "Sections of {{name}}",
+    "allInMenu": "All {{count, number}} sections…",
+    "none": "No section",
+    "now": "{{name}} (now)",
+    "movedTo_one": "Moved to \"{{name}}\".",
+    "movedTo_other": "{{count, number}} images moved to \"{{name}}\".",
+    "movedOut_one": "Moved to Not in a section.",
+    "movedOut_other": "{{count, number}} images moved to Not in a section.",
+    "chipActions": "Actions for {{name}}",
+    "saveLabel": "Section in {{name}}"
+  },
+  "hidden": {
+    "tag": "Hidden",
+    "hide": "Hide from library",
+    "show": "Show in library",
+    "notice": "Hidden from the library. Its images are only shown here.",
+    "hiddenToast_one": "\"{{name}}\" is hidden. {{count, number}} image left the library.",
+    "hiddenToast_other": "\"{{name}}\" is hidden. {{count, number}} images left the library.",
+    "hiddenToastNone": "\"{{name}}\" is hidden. Its images are also in collections that are shown, so they stay in the library.",
+    "shownToast_one": "\"{{name}}\" is shown in the library again, with {{count, number}} image.",
+    "shownToast_other": "\"{{name}}\" is shown in the library again, with {{count, number}} images.",
+    "shownToastNone": "\"{{name}}\" is shown in the library again.",
+    "trashTitle": "Move \"{{name}}\" to the trash?",
+    "trashText_one": "{{count, number}} of its images is in no other collection. It would go to Unsorted and appear in your library.",
+    "trashText_other": "{{count, number}} of its images are in no other collection. They would go to Unsorted and appear in your library.",
+    "trashTextNone": "All of its images are also in other collections. They stay where they are.",
+    "alsoTrash_one": "Also move this image to the trash",
+    "alsoTrash_other": "Also move these {{count, number}} images to the trash",
+    "alsoTrashHint_one": "The {{count, number}} image that is also in other collections stays where it is.",
+    "alsoTrashHint_other": "The {{count, number}} images that are also in other collections stay where they are.",
+    "checking": "Checking its images…",
+    "checkFailed": "Its images could not be checked. Try again.",
+    "trashConfirm": "Move to trash",
+    "cancel": "Cancel",
+    "trashedWithImages_one": "\"{{name}}\" and {{count, number}} image moved to the trash.",
+    "trashedWithImages_other": "\"{{name}}\" and {{count, number}} images moved to the trash.",
+    "trashedToUnsorted_one": "\"{{name}}\" moved to the trash. {{count, number}} image is now in Unsorted and your library.",
+    "trashedToUnsorted_other": "\"{{name}}\" moved to the trash. {{count, number}} images are now in Unsorted and your library."
   }
 }
