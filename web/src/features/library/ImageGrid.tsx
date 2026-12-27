@@ -25,6 +25,8 @@ import { useImageActions } from './useImageActions';
 import styles from './ImageGrid.module.css';
 
 const MIN_COLUMN = 200;
+/** Actions shown in the bar for selected images besides "Move to trash"; the rest are under "…". */
+const BAR_ACTIONS = 2;
 /** Only extremely tall or wide images are cropped, to the nearest of 1:2 and 2:1 (CORE-LIB-1). */
 const TALLEST = 2;
 const WIDEST = 0.5;
@@ -131,6 +133,39 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
         )
       : undefined;
 
+  // The bar shows two actions and "Move to trash"; the others are under "…" so that it stays one row
+  // (PRD library-selected.html).
+  const barActions: MenuItem[] = [
+    {
+      label: t('grid.addToCollection'),
+      onSelect: () => {
+        setOpen({ kind: 'addMany' });
+      },
+    },
+    ...(selectionMove ? [selectionMove] : []),
+    {
+      label: t('grid.compress'),
+      onSelect: () => {
+        setOpen({ kind: 'compress' });
+      },
+    },
+    ...(collection
+      ? [
+          {
+            label: t('grid.removeFromCollection'),
+            onSelect: () => void run(() => actions.removeFromCollection(collection, chosen)),
+          },
+        ]
+      : []),
+  ];
+  const shownActions = barActions.slice(0, BAR_ACTIONS);
+  const moreActions = barActions.slice(BAR_ACTIONS);
+  const trashChosen = () =>
+    void run(() => {
+      const [only] = chosen;
+      return chosen.length === 1 && only ? actions.trashOne(only) : actions.trashMany(chosen);
+    });
+
   if (grid.error) {
     return (
       <Alert tone="danger">
@@ -172,58 +207,39 @@ export function ImageGrid({ source, collection, empty }: ImageGridProps) {
           clearLabel={t('grid.clearSelection')}
           onClear={clear}
         >
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy}
-            onClick={() => {
-              setOpen({ kind: 'addMany' });
-            }}
-          >
-            {t('grid.addToCollection')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="small"
-            disabled={busy}
-            onClick={() => {
-              setOpen({ kind: 'compress' });
-            }}
-          >
-            {t('grid.compress')}
-          </Button>
-          {selectionMove && (
-            <Menu
-              label={t('sections.moveTo')}
-              trigger={t('sections.moveTo')}
-              triggerClassName={buttonClassName('secondary', 'small')}
-              align="start"
-              items={selectionMove.items ?? []}
-            />
+          {shownActions.map((action, index) =>
+            action.items ? (
+              <Menu
+                key={action.label}
+                label={action.label}
+                trigger={action.label}
+                triggerClassName={buttonClassName(index === 0 ? 'secondary' : 'quiet', 'small')}
+                align="start"
+                items={action.items}
+              />
+            ) : (
+              <Button
+                key={action.label}
+                variant={index === 0 ? 'secondary' : 'quiet'}
+                size="small"
+                disabled={busy}
+                onClick={action.onSelect}
+              >
+                {action.label}
+              </Button>
+            ),
           )}
-          {collection && (
-            <Button
-              variant="secondary"
-              size="small"
-              disabled={busy}
-              onClick={() => void run(() => actions.removeFromCollection(collection, chosen))}
-            >
-              {t('grid.removeFromCollection')}
-            </Button>
-          )}
-          <Button
-            variant="danger-outline"
-            size="small"
-            disabled={busy}
-            onClick={() =>
-              void run(() => {
-                const [only] = chosen;
-                return chosen.length === 1 && only ? actions.trashOne(only) : actions.trashMany(chosen);
-              })
-            }
-          >
+          <Button variant="quiet" size="small" className={styles['danger']} disabled={busy} onClick={trashChosen}>
             {t('grid.trash')}
           </Button>
+          {moreActions.length > 0 && (
+            <Menu
+              label={t('grid.moreForSelection')}
+              trigger={<MoreIcon />}
+              triggerClassName={styles['barMore']}
+              items={moreActions}
+            />
+          )}
         </SelectionBar>
       )}
       {open?.kind === 'collections' && (

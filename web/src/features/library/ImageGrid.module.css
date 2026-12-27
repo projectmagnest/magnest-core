@@ -111,3 +111,25 @@
     height: 44px;
   }
 }
+
+/* The bar for selected images (PRD library-selected.html). */
+.danger.danger,
+.danger.danger:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.barMore {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.barMore:hover {
+  background: var(--surface);
+}

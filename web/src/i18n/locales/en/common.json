@@ -494,7 +494,8 @@
     "selected_other": "{{count}} selected",
     "clearSelection": "Clear the selection",
     "loadFailed": "These images could not be loaded.",
-    "compress": "Compress"
+    "compress": "Compress",
+    "moreForSelection": "More actions for the selected images"
   },
   "contentToasts": {
     "trashed": "Moved to the trash.",

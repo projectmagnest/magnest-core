@@ -150,11 +150,21 @@ describe('ImageGrid', () => {
     renderApp(`/collections/${skies.id}`);
 
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Image 2' }));
-    await userEvent.click(
-      within(screen.getByRole('region', { name: 'Selected images' })).getByRole('button', {
-        name: 'Remove from collection',
-      }),
-    );
+    // The bar shows "Add to collection", "Compress" and "Move to trash"; the rest is under "…".
+    const bar = screen.getByRole('region', { name: 'Selected images' });
+    expect(
+      within(bar)
+        .getAllByRole('button')
+        .map((button) => button.textContent || button.getAttribute('aria-label')),
+    ).toEqual([
+      'Add to collection',
+      'Compress',
+      'Move to trash',
+      'More actions for the selected images',
+      'Clear the selection',
+    ]);
+    await userEvent.click(within(bar).getByRole('button', { name: 'More actions for the selected images' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Remove from collection' }));
 
     expect(await screen.findByText('Removed from "Skies".')).toBeInTheDocument();
     await waitFor(() => {
