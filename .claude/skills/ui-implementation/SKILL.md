@@ -89,6 +89,9 @@ at `../magnest-docs`). The mockups are the visual target; match them.
 - CSRF is handled by the API client (`X-XSRF-TOKEN` on state-changing calls); never call the API another way.
 - One filled primary button per view (PRD). Dark theme only.
 - Fonts and assets are bundled; never load from a CDN.
+- The logo is `Logo` (path in `shared/ui/logoMark.ts`, the PRD's unchanged); never copy the mark into another
+  component. Browser icons are files in `web/public/` with fixed names; after changing one, remake the others as
+  `web/docs/ui-kit.md` ("Logo and browser icons") describes.
 - Images of users are content: no coloured fills or overlays behind them.
 
 ## Keep in sync
