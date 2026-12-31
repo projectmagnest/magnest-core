@@ -11,7 +11,7 @@ the Docker image. It holds no business logic.
 | `command/` | `AdminCommandLine`, `AdminCommandRunner`, `ResetAdminCommand`, `CopyBeforeUpdateCommand`: see [admin command](admin-command.md). |
 | `database/` | How the database is updated on start: all or nothing, older versions refuse a newer database, a requested copy is restored first. See [database updates](database-updates.md). |
 | `SchedulingConfiguration.kt` | Switches on the contexts' daily jobs (not in command mode). |
-| `web/WebAppConfiguration.kt` | Serves the web app from `classpath:/static`; unknown paths outside `/api` and `/actuator` return `index.html`, so the web app handles its own routes. |
+| `web/WebAppConfiguration.kt` | Serves the web app from `classpath:/static`; unknown paths outside `/api` and `/actuator` without a file extension return `index.html`, so the web app handles its own routes; missing files answer 404. See [serving the web app](web-app.md). |
 | `src/main/resources/application.yml` | Configuration, see [configuration.md](configuration.md). |
 | `src/test/.../ArchitectureTest.kt` | Architecture rule A12 over all contexts. |
 | `src/main/resources/application-local*.yml` | Profiles for running on a developer machine, see [running-locally.md](running-locally.md). |

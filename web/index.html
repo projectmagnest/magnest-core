@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
+    <!-- Browser icons from public/; the build adds ?v=<content hash> to each address (vite.config.ts). -->
+    <!-- sizes="32x32" (not "any" or every size), so Chromium takes the SVG and the ICO stays the fallback. -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Magnest</title>
   </head>
   <body>

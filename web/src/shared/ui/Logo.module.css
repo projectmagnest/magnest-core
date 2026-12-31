@@ -4,6 +4,10 @@
   gap: 10px;
 }
 
+.mark {
+  flex: none;
+}
+
 .name {
   font-family: var(--font-display);
   font-size: 20px;

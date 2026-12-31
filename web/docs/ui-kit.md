@@ -39,7 +39,7 @@ never loads anything from Google (PRD rule).
 | `Dialog` | Confirm dialog | Modal on a dimmed page, 480px: optional icon in a soft square, title, content. Focus moves in (first field) and back afterwards; Escape and a click outside call `onClose`. Render only while open. |
 | `TextField` | Input | Label, 44px input, hint or error (`aria-invalid`, `aria-describedby`); `mono` for codes. |
 | `LoadMore` | — (end of a long list) | Loads the next part when the end of a list comes within 400px of the screen (`IntersectionObserver`), and always shows a small secondary "Show more" button for keyboards and screen readers; a polite live region says how many items are shown. Not watched while loading or after a failure (shown as text, the button retries). With `usePagedQuery`. |
-| `Logo` | Logo | Temporary mark plus "Magnest" in Space Grotesk 600. |
+| `Logo` | Logo | The white mark alone (28px, no tile or frame, `aria-hidden`) and "Magnest" in Space Grotesk 600, gap 10px. The path is in `logoMark.ts`, see [Logo and browser icons](#logo-and-browser-icons). |
 | `Tag` | Tag | Tones: primary, secondary, accent, success, warning, danger, neutral (e.g. the Member role). |
 | `Tabs` | Tabs | Pill tabs with an optional count (`role="tablist"`, arrow keys, Home and End; only the selected tab is in the tab order). The content below belongs to the selected tab (Admin › Users: Users, Deleted). |
 | `RadioCards` | Option rows of settings-images.html | One choice in a form, applied when it is saved: bordered rows with a radio, the chosen one tinted; `inline` for short labels side by side, `hint` per option, `footnote` under the group. |
@@ -104,6 +104,53 @@ container (`container-type: size`) and bound the image with `max-width: 100cqw; 
 
 The release artwork comes from the PRD (`design/artworks/`). It is stored as a JPEG of at most 1400px width in
 `src/assets/artworks/` (`sips -s format jpeg -Z 1400 ...`), to keep the bundle small.
+
+## Logo and browser icons
+
+The mark comes from the PRD's `design/logo/` (`magnest-logo-white.svg`, `magnest-logo.svg` in violet `#5234C4`): one
+path, viewBox `71.5 64.5 290 290`. Take it unchanged; never redraw, simplify or trace it.
+
+- **In the app:** `src/shared/ui/logoMark.ts` holds the path and viewBox, the only copy in the app's code. `Logo`
+  draws it white (`#FFFFFF`, as in the PRD file) at 28 × 28, so the name and the header heights stay where they were.
+- **Browser icons** in `public/`. Vite copies them unchanged to the root of `dist/`, and from there they go into
+  the jar's `static/` and the Docker image. Browsers load them on their own, so each holds its own copy of the path:
+
+| File | What it is |
+| --- | --- |
+| `favicon.svg` | Tab icon: the mark on transparent, violet, white under `prefers-color-scheme: dark`. Chromium browsers and Firefox use it; Chromium follows the system or browser colour scheme, Firefox its theme. |
+| `favicon.ico` | 16, 32 and 48px, violet on transparent (one colour, like the PRD's mark on light surfaces Magnest does not draw). For browsers without SVG icons (older Safari) and for requests of `/favicon.ico` without a link. |
+| `apple-touch-icon.png` | Home screen icon, 180 × 180, white mark on `bg` `#0B0F1A`, no transparency and no own rounded corners (the system rounds them). It is centred on the hexagon, not on the outline. |
+
+The centre of the hexagon in the path's coordinates is **(234.3, 209.6)**. x is the middle of the left and right
+sides (114.4 and 354.24), and y is the middle of the top and bottom corners (66.75 and 352.48). The tail tip
+(78.57, 338.56) is outside the hexagon, so a square centred on the hexagon must be at least 311.4 units wide. The home
+screen icon uses a square of 400 units (`viewBox="34.3 9.6 400 400"`): the hexagon is about 108px wide and the tail
+tip is about 20px from the edge. The PRD's Android icon is centred on the same point.
+
+**How the files were made** (once; `rsvg-convert` from librsvg and ImageMagick 7, neither is part of the project).
+Run from `web/`, with `LOGO=../../magnest-docs/design/logo` and `D` the path's `d` value:
+
+```bash
+D=$(sed -E 's/.* d="([^"]+)".*/\1/' $LOGO/magnest-logo.svg)
+printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="71.5 64.5 290 290"><style>path{fill:#5234C4}@media (prefers-color-scheme:dark){path{fill:#FFFFFF}}</style><path d="%s"/></svg>\n' "$D" > public/favicon.svg
+for s in 16 32 48; do rsvg-convert -w $s -h $s $LOGO/magnest-logo.svg -o /tmp/ico$s.png; done
+magick /tmp/ico16.png /tmp/ico32.png /tmp/ico48.png public/favicon.ico
+printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="34.3 9.6 400 400"><rect x="34.3" y="9.6" width="400" height="400" fill="#0B0F1A"/><path fill="#FFFFFF" d="%s"/></svg>\n' "$D" > /tmp/apple.svg
+rsvg-convert -w 180 -h 180 /tmp/apple.svg -o /tmp/apple.png
+magick /tmp/apple.png -background '#0B0F1A' -alpha remove -alpha off -define png:color-type=2 public/apple-touch-icon.png
+```
+
+`Logo.test.tsx` checks that `favicon.svg` has the same path and viewBox as `logoMark.ts`.
+
+**How a changed icon reaches browsers:**
+- `index.html` links the three files. The build (`iconVersions` in `vite.config.ts`) adds `?v=<8 hex digits of the
+  file's SHA-256>` to each link, so a changed file has a new address.
+- The server sends `index.html` and the icons with `Cache-Control: no-cache`
+  ([web app serving](../../app/docs/web-app.md)). After an update the browser sees the new links, and a direct
+  `/favicon.ico` is checked again (a cheap 304 when it did not change).
+- Browsers also keep their own store of tab icons (Chrome's favicon database, Safari's icon cache). It is updated
+  when the page is loaded again, and Safari is known to keep old icons for a long time. Bookmarks and an icon
+  already added to a home screen keep the old picture until they are added again.
 
 ## Principles (from the PRD)
 

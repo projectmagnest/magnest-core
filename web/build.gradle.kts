@@ -19,7 +19,7 @@ node {
 
 val sources =
     fileTree(projectDir) {
-        include("src/**", "e2e/**", "scripts/**", "*.json", "*.ts", "*.js", "index.html", ".prettierrc.json")
+        include("src/**", "public/**", "e2e/**", "scripts/**", "*.json", "*.ts", "*.js", "index.html", ".prettierrc.json")
         exclude("src/shared/api/generated/**", "src/design/generated/**")
     }
 val openApiSources = rootProject.layout.projectDirectory.dir("api-spec/src/main/openapi")
