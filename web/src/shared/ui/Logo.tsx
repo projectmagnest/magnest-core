@@ -1,21 +1,17 @@
 import { useTranslation } from 'react-i18next';
 import styles from './Logo.module.css';
+import { LOGO_PATH, LOGO_VIEW_BOX } from './logoMark';
 
-/** Temporary logo from the UI kit: a simple mark and "Magnest" in Space Grotesk 600. */
+/**
+ * The logo from the UI kit: the white mark alone (28px, no tile or frame) and "Magnest" in Space Grotesk 600.
+ * The mark is decorative, so screen readers read the name once.
+ */
 export function Logo() {
   const { t } = useTranslation();
   return (
     <div className={styles.logo}>
-      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-        <rect x="1" y="1" width="26" height="26" rx="8" fill="none" stroke="var(--primary)" strokeWidth="2" />
-        <path
-          d="M8 19V9l6 6 6-6v10"
-          fill="none"
-          stroke="var(--text)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+      <svg className={styles.mark} width="28" height="28" viewBox={LOGO_VIEW_BOX} aria-hidden="true" focusable="false">
+        <path fill="#FFFFFF" d={LOGO_PATH} />
       </svg>
       <span className={styles.name}>{t('app.name')}</span>
     </div>
